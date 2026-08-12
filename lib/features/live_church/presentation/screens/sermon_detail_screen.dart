@@ -1,0 +1,195 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+
+import '../../../../core/theming/app_radii.dart';
+import '../../../../core/theming/app_spacing.dart';
+import '../../../../core/widgets/max_width_center.dart';
+import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_button.dart';
+import '../../../auth/domain/entities/auth_status.dart';
+import '../../../auth/presentation/providers/auth_state_provider.dart';
+import '../../data/repositories/live_church_repository_impl.dart';
+import '../../domain/entities/sermon.dart';
+import '../providers/audio_player_view_model.dart';
+import '../providers/sermon_detail_provider.dart';
+import '../utils/sermon_formatting.dart';
+import '../widgets/bookmark_button.dart';
+import '../widgets/download_button.dart';
+
+const Duration _progressSaveInterval = Duration(seconds: 15);
+
+/// Video does not get a persistent global controller (unlike audio) — it
+/// stops when the user navigates away, and this screen owns its
+/// `youtube_player_iframe` controller locally, saving progress the same
+/// way `AudioPlayerViewModel` does.
+class SermonDetailScreen extends ConsumerStatefulWidget {
+  const SermonDetailScreen({required this.sermonId, super.key});
+
+  final String sermonId;
+
+  @override
+  ConsumerState<SermonDetailScreen> createState() =>
+      _SermonDetailScreenState();
+}
+
+class _SermonDetailScreenState extends ConsumerState<SermonDetailScreen> {
+  YoutubePlayerController? _videoController;
+  Timer? _progressTimer;
+  String? _loadedVideoForSermonId;
+
+  @override
+  void dispose() {
+    _progressTimer?.cancel();
+    unawaited(_videoController?.close());
+    super.dispose();
+  }
+
+  void _ensureVideoController(Sermon sermon) {
+    if (!sermon.hasVideo || _loadedVideoForSermonId == sermon.id) return;
+    _loadedVideoForSermonId = sermon.id;
+    _videoController = YoutubePlayerController.fromVideoId(
+      videoId: sermon.videoUrl!,
+      params: const YoutubePlayerParams(showFullscreenButton: true),
+    );
+    _progressTimer?.cancel();
+    _progressTimer = Timer.periodic(
+      _progressSaveInterval,
+      (_) => _saveVideoProgress(sermon),
+    );
+  }
+
+  Future<void> _saveVideoProgress(Sermon sermon) async {
+    final controller = _videoController;
+    final String? userId = _currentUserId();
+    if (controller == null || userId == null) return;
+    final double position = await controller.currentTime;
+    final double duration = await controller.duration;
+    await ref
+        .read(liveChurchRepositoryProvider)
+        .savePlaybackProgress(
+          userId: userId,
+          sermonId: sermon.id,
+          positionSeconds: position.round(),
+          durationSeconds: duration > 0 ? duration.round() : null,
+        );
+  }
+
+  /// Best-effort, non-throwing — same reasoning as
+  /// `AudioPlayerViewModel._currentUserId`.
+  String? _currentUserId() {
+    final status = ref.read(authStateChangesProvider).value;
+    return switch (status) {
+      AuthStatusAuthenticated(:final user) => user.id,
+      _ => null,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final asyncSermon = ref.watch(sermonDetailProvider(widget.sermonId));
+    final Sermon? sermon = asyncSermon.value;
+
+    return Scaffold(
+      appBar: PremiumAppBar(
+        title: sermon?.title ?? 'Sermon',
+        actions: sermon == null
+            ? null
+            : [BookmarkButton(sermonId: sermon.id), DownloadButton(sermon: sermon)],
+      ),
+      body: asyncSermon.when(
+        data: (data) {
+          _ensureVideoController(data);
+          return _SermonDetailBody(
+            sermon: data,
+            videoController: _videoController,
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xxl),
+            child: Text(
+              "Couldn't load this sermon.",
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SermonDetailBody extends StatelessWidget {
+  const _SermonDetailBody({required this.sermon, required this.videoController});
+
+  final Sermon sermon;
+  final YoutubePlayerController? videoController;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: MaxWidthCenter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (sermon.hasVideo && videoController != null)
+              ClipRRect(
+                borderRadius: AppRadii.lgRadius,
+                child: YoutubePlayer(controller: videoController!),
+              )
+            else if (sermon.hasAudio)
+              _ListenCallToAction(sermon: sermon),
+            const SizedBox(height: AppSpacing.lg),
+            Text(sermon.title, style: textTheme.headlineSmall),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              [
+                if (sermon.speaker != null) sermon.speaker!,
+                formatSermonDate(sermon.publishedAt),
+              ].join(' · '),
+              style: textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+            if (sermon.categoryName != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Chip(label: Text(sermon.categoryName!)),
+            ],
+            if (sermon.description != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Text(sermon.description!, style: textTheme.bodyMedium),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ListenCallToAction extends ConsumerWidget {
+  const _ListenCallToAction({required this.sermon});
+
+  final Sermon sermon;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool isPlayingThis = ref.watch(
+      audioPlayerViewModelProvider.select(
+        (state) => state.sermon?.id == sermon.id && state.isPlaying,
+      ),
+    );
+    return PremiumButton(
+      label: isPlayingThis ? 'Playing' : 'Listen',
+      onPressed: () =>
+          ref.read(audioPlayerViewModelProvider.notifier).play(sermon),
+    );
+  }
+}

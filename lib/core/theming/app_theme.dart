@@ -1,0 +1,68 @@
+import 'package:flutter/material.dart';
+
+import 'app_color_scheme.dart';
+import 'app_radii.dart';
+import 'app_typography.dart';
+
+/// Assembles the app's light and dark [ThemeData] from the design tokens
+/// in this directory. This is the only place `ThemeData` is constructed —
+/// screens should read colors/text styles from `Theme.of(context)`, never
+/// from [AppColorScheme] directly.
+abstract final class AppTheme {
+  static ThemeData get light => _build(AppColorScheme.light);
+
+  static ThemeData get dark => _build(AppColorScheme.dark);
+
+  static ThemeData _build(ColorScheme scheme) {
+    final TextTheme textTheme = AppTypography.textTheme(scheme.onSurface);
+
+    return ThemeData(
+      useMaterial3: true,
+      brightness: scheme.brightness,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: scheme.surface,
+      textTheme: textTheme,
+      appBarTheme: AppBarTheme(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        foregroundColor: scheme.onSurface,
+        titleTextStyle: textTheme.titleLarge,
+      ),
+      cardTheme: CardThemeData(
+        color: scheme.surfaceContainer,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.lgRadius),
+        clipBehavior: Clip.antiAlias,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadii.pillRadius,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: const RoundedRectangleBorder(
+            borderRadius: AppRadii.pillRadius,
+          ),
+          side: BorderSide(color: scheme.outline),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          textStyle: textTheme.labelLarge,
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (states) =>
+              states.contains(WidgetState.selected)
+                  ? scheme.tertiary
+                  : scheme.outline,
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),
+    );
+  }
+}

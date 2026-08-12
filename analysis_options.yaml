@@ -1,0 +1,23 @@
+include: package:very_good_analysis/analysis_options.yaml
+
+analyzer:
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+
+linter:
+  rules:
+    # This is an application, not a published package — API docs on every
+    # public member add noise without a consumer who needs them.
+    public_member_api_docs: false
+    # Relative imports within lib/ are the more common Flutter convention
+    # and keep feature-first paths readable.
+    always_use_package_imports: false
+    # Explicit local-variable types aid readability in a large codebase.
+    omit_local_variable_types: false
+    # dart format already wraps most lines; this is purely stylistic and
+    # fights Riverpod/Freezed generic signatures.
+    lines_longer_than_80_chars: false
+    # Single-method repository interfaces are the intended Clean
+    # Architecture contract shape, not an accidental abstraction.
+    one_member_abstracts: false

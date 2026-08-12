@@ -1,0 +1,121 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+
+import '../../../../core/theming/app_radii.dart';
+import '../../../../core/theming/app_spacing.dart';
+import '../../../../core/widgets/max_width_center.dart';
+import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../church_hub/domain/entities/live_stream_status.dart';
+import '../../../church_hub/presentation/providers/live_stream_status_provider.dart';
+
+/// Reads `church_hub`'s `liveStreamStatusProvider` directly — a
+/// one-directional dependency, not a duplicated fetch (see the Phase 3
+/// plan for why live-stream status stays owned by `church_hub`).
+class WatchLiveScreen extends ConsumerStatefulWidget {
+  const WatchLiveScreen({super.key});
+
+  @override
+  ConsumerState<WatchLiveScreen> createState() => _WatchLiveScreenState();
+}
+
+class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> {
+  YoutubePlayerController? _controller;
+  String? _loadedVideoId;
+
+  @override
+  void dispose() {
+    unawaited(_controller?.close());
+    super.dispose();
+  }
+
+  void _ensureController(String videoId) {
+    if (_loadedVideoId == videoId) return;
+    _loadedVideoId = videoId;
+    _controller = YoutubePlayerController.fromVideoId(
+      videoId: videoId,
+      autoPlay: true,
+      params: const YoutubePlayerParams(showFullscreenButton: true),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final asyncStatus = ref.watch(liveStreamStatusProvider);
+
+    return Scaffold(
+      appBar: const PremiumAppBar(title: 'Watch Live'),
+      body: asyncStatus.when(
+        data: (status) => _buildBody(context, status),
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.xxl),
+            child: Text(
+              "Couldn't check the live stream. Pull to refresh the dashboard and try again.",
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, LiveStreamStatus status) {
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String? videoId = status.youtubeVideoId;
+
+    if (!status.isLive || videoId == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xxl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.live_tv_outlined,
+                size: 48,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Text('Not live right now', style: textTheme.titleMedium),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Check back during a service — this screen updates '
+                'automatically once we go live.',
+                textAlign: TextAlign.center,
+                style: textTheme.bodySmall?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    _ensureController(videoId);
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.lg),
+      child: MaxWidthCenter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: AppRadii.lgRadius,
+              child: YoutubePlayer(controller: _controller!),
+            ),
+            if (status.title != null) ...[
+              const SizedBox(height: AppSpacing.lg),
+              Text(status.title!, style: textTheme.titleMedium),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

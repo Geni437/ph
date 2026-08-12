@@ -1,0 +1,5 @@
+# Phase 9 — Bugs Fixed
+
+1. **An `avoid_positional_boolean_parameters` lint** on `CheckInViewModel.setCheckedIn(bool checked)` — a positional boolean argument is harder to read at the call site (`setCheckedIn(true)` doesn't say what "true" means without checking the signature) than a named one. Caught by `flutter analyze` before running anything; fixed by making it a required named parameter (`setCheckedIn({required bool checked})`) and updating the one call site in `HabitTile`.
+
+No other bugs were found or fixed this phase. The code review pass — specifically checking for any client-side path that could read another user's `growth_habit_logs` rows, since this phase's whole point is stricter privacy than every prior table — found none: every fetch is scoped through `currentUserIdProvider`, and the double-check-in race concern was already covered by the same `isLoading`-disables-control pattern plus the database's `unique` constraint every prior toggle-style feature has used. This is the second consecutive phase (after Phase 8) with zero product-code bugs and zero test-writing mistakes.

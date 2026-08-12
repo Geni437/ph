@@ -1,0 +1,35 @@
+# Phase 10 — Architecture Summary (Dream Journal)
+
+## Scope
+
+A personal dream journal: a member records dreams with structured fields (title, description, date, mood, personal interpretation notes, an admin-managed tag), can fully edit or delete their own past entries, and can optionally share a specific entry with admins for interpretation help — who can then leave a single reply. No detailed spec for this phase survived from the original brief (confirmed by a repo/docs search — the same situation every phase since Phase 4 has been in). Scope was confirmed directly with the client via clarifying questions before implementation:
+- **Entry content**: structured fields, not pure free-form.
+- **Editing**: full edit and delete of a member's own past entries.
+- **Visibility**: private by default, with an explicit per-entry share toggle.
+- **Sharing scope**: any admin, not a ministry leader — a dream has no natural ministry relationship.
+- **Admin reply**: yes, a single reply field.
+
+## The first real CRUD over member-authored content
+
+Every prior phase's member-facing write was either insert-only (`prayer_requests`, `prayer_wall_posts`) or a simple insert/delete toggle (`ministry_members`, `growth_habit_logs`, reactions). Phase 10 is the first to give a member a genuine **update** on their own past record — `dream_entries_self_update` and `DreamJournalRepository.updateEntry`. `DreamEntryFormViewModel` deliberately backs both the create and edit forms with one view model rather than two, since the fields are identical either way; only whether an `id` is passed decides which repository method runs.
+
+This is also the first date-*input* UI in this codebase (`showDatePicker` in `DreamEntryForm`) — every prior date usage (event start times, sermon dates, dream-adjacent seed content) has been display-only.
+
+## The middle ground between Phase 7 and Phase 9's privacy models
+
+Phase 7 (`prayer_requests`) gave admins unconditional visibility into every request. Phase 9 (`growth_habit_logs`) gave admins none at all. Phase 10 is the first table to land in between: **admins can see a dream entry if, and only if, the member has explicitly marked it shared** (`is_shared = true`). This needed its own scoped policy shape (`using (is_admin(auth.uid()) and is_shared)`) rather than either prior pattern, and — critically — needed live verification proving *both halves*: a shared entry is visible to (and reply-able by) admins, and an unshared entry from the very same member is invisible to the very same admin, confirmed by direct id lookup, not just absent from a list query. This is the specific proof neither Phase 7 nor Phase 9 needed, since each of them only ever had one state to prove (always-visible, or never-visible).
+
+No new additive `profiles` policy was needed for the admin-reply feature (unlike Phases 6/7): Phase 1's `profiles_select_admin` policy already grants any admin full read access to `profiles`, since the sharing relationship here is member-to-admin, not member-to-leader.
+
+## New Flutter feature: `lib/features/dream_journal/`
+
+- **Domain**: `DreamMood` enum (`peaceful`, `unsettling`, `confusing`, `joyful`, `other`, with `.raw`/`.fromRaw`, and a `.label` for display — the first enum in this codebase with a separate human-readable label distinct from its raw/Postgres value). `DreamTag` (id, name) — same authenticated-read/admin-write catalog shape as `MinistryCategory`/`EventCategory`/`GrowthHabit`, single-select via `tagId` rather than a many-to-many join table, consistent with every prior category relationship in this codebase. `DreamEntry` (the member's own full view) and `AdminDreamEntry` (the admin-facing view of one shared entry) — two entities, the same reasoning Phase 7's `PrayerRequest`/`AdminPrayerRequest` split used, since an admin's view needs the requester's name joined in and never needs `userId` directly.
+- **Data**: `DreamJournalRemoteDataSource` + `DreamJournalRepositoryImpl`. `dream_entries` has two FKs to `profiles` (`user_id`, `replied_by`), needing the now-familiar `profiles!user_id(display_name)` disambiguation Phase 6 first hit with `ministry_members` and Phase 7 hit again with `prayer_requests`. `updateEntryRow`/`insertEntry` are kept strictly to the dream's own content fields — neither ever touches `interpretation_reply`/`replied_at`/`replied_by`, which only `updateReply` writes.
+- **Presentation**: `dreamTagsProvider`, `myDreamEntriesProvider` (plain fetches). `DreamEntryFormViewModel` (one-shot, non-family — only one compose/edit form exists on screen at a time). `DeleteEntryViewModel(entryId)` (family). `sharedEntriesForReviewProvider`, `InterpretationReplyViewModel(entryId)` (admin-side, mirror `prayerRequestsForReviewProvider`/`PrayerRequestDecisionViewModel`'s shapes).
+- **Widgets**: `DreamEntryTile` (a member's own entry — title, mood/tag chips, a share indicator icon), `DreamEntryForm` (the single form backing both create and edit — title, description, a date picker, mood chips, tag chips, interpretation notes, the share toggle, Save, and — only when editing — Delete behind a confirm dialog), `AdminDreamEntryTile` (review-row — mirrors `AdminPrayerRequestTile`'s shape minus a status selector, since dreams have no status concept; the reply field carries forward Phase 7's empty/whitespace-reply guard, wrapped in `unawaited()` for the same `discarded_futures`-lint reason that fix originally needed).
+- **Screens**: `DreamJournalScreen` (the member's own list, an "Add Entry" action, and — for an admin — a "Review Shared Dreams" entry point gated the same `currentProfileProvider`-role-check way Phase 7's admin nav entry was), `DreamEntryFormScreen` (create/edit, reusing one form; the existing entry arrives via go_router's `extra` parameter from the list screen, which already has it in memory, rather than re-fetching by id — the first use of `extra` in this codebase's routing), `DreamReviewScreen` (admin-only in practice).
+- **Routing**: `AppRoutes.dreamJournal`, `.newDreamEntry` (`/dream-journal/new`), `.dreamJournalReview` (`/dream-journal/review`), and `.dreamEntry(id)` (`/dream-journal/:entryId`) — `new`/`review` listed before `:entryId` in the route tree, the same ordering-sensitive pattern used for every literal-vs-dynamic segment pair so far.
+
+## What's different about this phase's verification
+
+This phase's live verification is the most complete single-session RLS proof in this codebase to date: it covers self-select, self-insert (including a blocked impersonation attempt), self-update, self-delete, admin-select-when-shared, admin-select-blocked-when-unshared (checked by direct id, not just a list), admin-reply-when-shared, admin-reply-blocked-when-unshared, a second unrelated member's total invisibility to the data, and that same second member's legitimate ability to create their own, entirely separate entries. No prior phase exercised every one of a table's CRUD verbs against real accounts in one pass — Phases 6–9 each proved the specific relationship novel to that phase, but none needed to prove insert *and* update *and* delete *and* two different read-visibility boundaries all at once.

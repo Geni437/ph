@@ -1,0 +1,57 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Thin wrapper over the `bible_study_courses`/`bible_study_lessons`/
+/// `bible_study_lesson_progress` tables. Throws raw exceptions — never
+/// catches; the repository is responsible for converting them to a
+/// `Failure`.
+class BibleStudyRemoteDataSource {
+  BibleStudyRemoteDataSource(this._client);
+
+  final SupabaseClient _client;
+
+  Future<List<Map<String, dynamic>>> getCourseRows() async {
+    final rows = await _client
+        .from('bible_study_courses')
+        .select()
+        .order('sort_order');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<List<Map<String, dynamic>>> getLessonRows() async {
+    final rows = await _client
+        .from('bible_study_lessons')
+        .select()
+        .order('course_id')
+        .order('sort_order');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<List<Map<String, dynamic>>> getMyCompletionRows(String userId) async {
+    final rows = await _client
+        .from('bible_study_lesson_progress')
+        .select('lesson_id')
+        .eq('user_id', userId);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> insertCompletion({
+    required String userId,
+    required String lessonId,
+  }) {
+    return _client.from('bible_study_lesson_progress').insert({
+      'user_id': userId,
+      'lesson_id': lessonId,
+    });
+  }
+
+  Future<void> deleteCompletion({
+    required String userId,
+    required String lessonId,
+  }) {
+    return _client
+        .from('bible_study_lesson_progress')
+        .delete()
+        .eq('user_id', userId)
+        .eq('lesson_id', lessonId);
+  }
+}

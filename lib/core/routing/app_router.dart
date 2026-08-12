@@ -1,0 +1,289 @@
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:riverpod_annotation/riverpod_annotation.dart';
+
+import '../../features/auth/data/repositories/auth_repository_impl.dart';
+import '../../features/auth/domain/entities/auth_status.dart';
+import '../../features/auth/presentation/screens/forgot_password_screen.dart';
+import '../../features/auth/presentation/screens/login_screen.dart';
+import '../../features/auth/presentation/screens/register_screen.dart';
+import '../../features/auth/presentation/screens/reset_password_screen.dart';
+import '../../features/bible_study/domain/entities/bible_study_course.dart';
+import '../../features/bible_study/domain/entities/bible_study_lesson.dart';
+import '../../features/bible_study/presentation/screens/bible_study_courses_screen.dart';
+import '../../features/bible_study/presentation/screens/course_lessons_screen.dart';
+import '../../features/bible_study/presentation/screens/lesson_detail_screen.dart';
+import '../../features/church_hub/presentation/screens/home_dashboard_screen.dart';
+import '../../features/dream_journal/domain/entities/dream_entry.dart';
+import '../../features/dream_journal/presentation/screens/dream_entry_form_screen.dart';
+import '../../features/dream_journal/presentation/screens/dream_journal_screen.dart';
+import '../../features/dream_journal/presentation/screens/dream_review_screen.dart';
+import '../../features/events/presentation/screens/event_detail_screen.dart';
+import '../../features/events/presentation/screens/events_screen.dart';
+import '../../features/events/presentation/screens/my_events_screen.dart';
+import '../../features/giving/presentation/screens/giving_history_screen.dart';
+import '../../features/giving/presentation/screens/giving_screen.dart';
+import '../../features/growth_tracker/presentation/screens/growth_tracker_screen.dart';
+import '../../features/live_church/presentation/screens/my_sermons_screen.dart';
+import '../../features/live_church/presentation/screens/sermon_detail_screen.dart';
+import '../../features/live_church/presentation/screens/sermons_screen.dart';
+import '../../features/live_church/presentation/screens/watch_live_screen.dart';
+import '../../features/ministries/presentation/screens/ministries_screen.dart';
+import '../../features/ministries/presentation/screens/ministry_detail_screen.dart';
+import '../../features/ministries/presentation/screens/ministry_members_screen.dart';
+import '../../features/ministries/presentation/screens/my_ministries_screen.dart';
+import '../../features/prayer_requests/presentation/screens/my_prayer_requests_screen.dart';
+import '../../features/prayer_requests/presentation/screens/prayer_requests_review_screen.dart';
+import '../../features/prayer_requests/presentation/screens/submit_prayer_request_screen.dart';
+import '../../features/prayer_wall/presentation/screens/prayer_wall_screen.dart';
+import '../../features/prayer_wall/presentation/screens/submit_wall_post_screen.dart';
+import '../../features/testimony_tracker/domain/entities/testimony.dart';
+import '../../features/testimony_tracker/presentation/screens/my_testimonies_screen.dart';
+import '../../features/testimony_tracker/presentation/screens/public_testimonies_screen.dart';
+import '../../features/testimony_tracker/presentation/screens/testimony_form_screen.dart';
+import '../../features/testimony_tracker/presentation/screens/testimony_review_screen.dart';
+import 'app_routes.dart';
+import 'go_router_refresh_stream.dart';
+
+part 'app_router.g.dart';
+
+const Set<String> _authRoutes = {
+  AppRoutes.login,
+  AppRoutes.register,
+  AppRoutes.forgotPassword,
+};
+
+@Riverpod(keepAlive: true)
+GoRouter appRouter(Ref ref) {
+  final refreshStream = GoRouterRefreshStream<AuthStatus>(
+    ref.watch(authRepositoryProvider).authStateChanges,
+    initialValue: const AuthStatus.unknown(),
+  );
+  ref.onDispose(refreshStream.dispose);
+
+  return GoRouter(
+    initialLocation: AppRoutes.home,
+    refreshListenable: refreshStream,
+    redirect: (context, state) {
+      final AuthStatus status = refreshStream.value;
+      final bool onAuthRoute = _authRoutes.contains(state.matchedLocation);
+      final bool onResetRoute =
+          state.matchedLocation == AppRoutes.resetPassword;
+
+      switch (status) {
+        case AuthStatusUnknown():
+          return null;
+        case AuthStatusUnauthenticated():
+          if (!onAuthRoute && !onResetRoute) return AppRoutes.login;
+          return null;
+        case AuthStatusAuthenticated():
+          if (onAuthRoute) return AppRoutes.home;
+          return null;
+      }
+    },
+    routes: [
+      GoRoute(
+        path: AppRoutes.home,
+        builder: (context, state) => const HomeDashboardScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.login,
+        builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.register,
+        builder: (context, state) => const RegisterScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.forgotPassword,
+        builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.resetPassword,
+        builder: (context, state) => const ResetPasswordScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.sermons,
+        builder: (context, state) => const SermonsScreen(),
+        routes: [
+          // Listed before ':sermonId' so '/sermons/my' matches this
+          // literal route rather than being captured as a sermon id.
+          GoRoute(
+            path: 'my',
+            builder: (context, state) => const MySermonsScreen(),
+          ),
+          GoRoute(
+            path: ':sermonId',
+            builder: (context, state) => SermonDetailScreen(
+              sermonId: state.pathParameters['sermonId']!,
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.live,
+        builder: (context, state) => const WatchLiveScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.giving,
+        builder: (context, state) => const GivingScreen(),
+        routes: [
+          GoRoute(
+            path: 'history',
+            builder: (context, state) => const GivingHistoryScreen(),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.events,
+        builder: (context, state) => const EventsScreen(),
+        routes: [
+          // Listed before ':eventId' so '/events/my' matches this literal
+          // route rather than being captured as an event id.
+          GoRoute(
+            path: 'my',
+            builder: (context, state) => const MyEventsScreen(),
+          ),
+          GoRoute(
+            path: ':eventId',
+            builder: (context, state) => EventDetailScreen(
+              eventId: state.pathParameters['eventId']!,
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.ministries,
+        builder: (context, state) => const MinistriesScreen(),
+        routes: [
+          // Listed before ':ministryId' so '/ministries/my' matches this
+          // literal route rather than being captured as a ministry id.
+          GoRoute(
+            path: 'my',
+            builder: (context, state) => const MyMinistriesScreen(),
+          ),
+          GoRoute(
+            path: ':ministryId',
+            builder: (context, state) => MinistryDetailScreen(
+              ministryId: state.pathParameters['ministryId']!,
+            ),
+            routes: [
+              GoRoute(
+                path: 'members',
+                builder: (context, state) => MinistryMembersScreen(
+                  ministryId: state.pathParameters['ministryId']!,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.prayerRequests,
+        builder: (context, state) => const SubmitPrayerRequestScreen(),
+        routes: [
+          GoRoute(
+            path: 'my',
+            builder: (context, state) => const MyPrayerRequestsScreen(),
+          ),
+          GoRoute(
+            path: 'review',
+            builder: (context, state) => const PrayerRequestsReviewScreen(),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.prayerWall,
+        builder: (context, state) => const PrayerWallScreen(),
+        routes: [
+          GoRoute(
+            path: 'post',
+            builder: (context, state) => const SubmitWallPostScreen(),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.growthTracker,
+        builder: (context, state) => const GrowthTrackerScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.dreamJournal,
+        builder: (context, state) => const DreamJournalScreen(),
+        routes: [
+          // Listed before ':entryId' so '/dream-journal/new' and
+          // '/dream-journal/review' match these literal routes rather
+          // than being captured as an entry id.
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const DreamEntryFormScreen(),
+          ),
+          GoRoute(
+            path: 'review',
+            builder: (context, state) => const DreamReviewScreen(),
+          ),
+          GoRoute(
+            path: ':entryId',
+            builder: (context, state) => DreamEntryFormScreen(
+              existingEntry: state.extra as DreamEntry?,
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.testimonies,
+        builder: (context, state) => const PublicTestimoniesScreen(),
+        routes: [
+          // Listed before ':testimonyId' so '/testimonies/my',
+          // '/testimonies/new' and '/testimonies/review' match these
+          // literal routes rather than being captured as a testimony id.
+          GoRoute(
+            path: 'my',
+            builder: (context, state) => const MyTestimoniesScreen(),
+          ),
+          GoRoute(
+            path: 'new',
+            builder: (context, state) => const TestimonyFormScreen(),
+          ),
+          GoRoute(
+            path: 'review',
+            builder: (context, state) => const TestimonyReviewScreen(),
+          ),
+          GoRoute(
+            path: ':testimonyId',
+            builder: (context, state) => TestimonyFormScreen(
+              existingTestimony: state.extra as Testimony?,
+            ),
+          ),
+        ],
+      ),
+      GoRoute(
+        path: AppRoutes.bibleStudy,
+        builder: (context, state) => const BibleStudyCoursesScreen(),
+        routes: [
+          GoRoute(
+            path: ':courseId',
+            builder: (context, state) => CourseLessonsScreen(
+              course: state.extra! as BibleStudyCourse,
+            ),
+            routes: [
+              GoRoute(
+                path: ':lessonId',
+                builder: (context, state) => LessonDetailScreen(
+                  lesson: state.extra! as BibleStudyLesson,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ],
+    errorBuilder: (context, state) => Scaffold(
+      body: Center(
+        child: Text(
+          'Page not found: ${state.uri.path}',
+          style: Theme.of(context).textTheme.bodyLarge,
+        ),
+      ),
+    ),
+  );
+}

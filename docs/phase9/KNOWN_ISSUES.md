@@ -1,0 +1,9 @@
+# Phase 9 — Known Issues
+
+1. **The three seeded `growth_habits` rows are sample/placeholder content, not the client's real discipline list.** Replace or confirm with the client before real use, same pattern as every prior phase's sample-content caveat.
+2. **No history or calendar view — only the current streak number is shown.** A deliberate scope decision (see `ARCHITECTURE_SUMMARY.md`), not an oversight. A member can't see, for example, "which days last month did I miss?" — only "how many days in a row, right now."
+3. **No in-app admin UI for managing the habit catalog.** `growth_habits` has an admin-write RLS policy ready for one, but creating/editing/reordering habits today requires direct SQL, the same gap every prior phase's own category table has had.
+4. **No notification/reminder to check in.** Firebase Cloud Messaging is in the tech stack mandate but still unused project-wide — the same gap every prior phase has flagged, arguably more relevant here than anywhere else, since a daily habit tracker's entire value proposition depends on remembering to open it.
+5. **`getMyLogDates` fetches every log the member has ever recorded, across all habits, in one unbounded query.** Fine at the sample scale exercised this phase, but a member who's used the tracker daily for a year will eventually be fetching hundreds of rows just to compute a streak that only looks a few days back. Flagged as a near-term scale risk, not fixed speculatively now — see `REMAINING_RISKS.md`.
+6. **Not even an admin can help a member who loses track of their own streak** (e.g., a support request "can you check what my Bible Reading streak was last week") — by design, since `growth_habit_logs` has no admin visibility at all. Worth being aware of as a real support-workflow limitation, not just a privacy win with no tradeoff.
+7. **iOS unverified live**, same as every phase so far in this Windows-only environment.
