@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/bible_study_course.dart';
 import '../../domain/entities/bible_study_lesson.dart';
 import '../providers/bible_study_lessons_provider.dart';
@@ -28,8 +28,8 @@ class CourseLessonsScreen extends ConsumerWidget {
     final Set<String> completedIds =
         ref.watch(myCompletedLessonIdsProvider).value ?? const {};
 
-    return Scaffold(
-      appBar: PremiumAppBar(title: course.title),
+    return PremiumScaffold(
+      title: course.title,
       body: asyncLessons.when(
         data: (allLessons) {
           final List<BibleStudyLesson> lessons = allLessons

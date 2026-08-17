@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/bible_study_lesson.dart';
 import '../providers/lesson_completion_view_model.dart';
 import '../providers/my_completed_lesson_ids_provider.dart';
@@ -29,8 +29,8 @@ class LessonDetailScreen extends ConsumerWidget {
       ).select((state) => state.isLoading),
     );
 
-    return Scaffold(
-      appBar: PremiumAppBar(title: lesson.title),
+    return PremiumScaffold(
+      title: lesson.title,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),
@@ -56,12 +56,12 @@ class LessonDetailScreen extends ConsumerWidget {
                   onChanged: isSaving
                       ? null
                       : (value) => ref
-                          .read(
-                            lessonCompletionViewModelProvider(
-                              lesson.id,
-                            ).notifier,
-                          )
-                          .setCompleted(completed: value ?? false),
+                            .read(
+                              lessonCompletionViewModelProvider(
+                                lesson.id,
+                              ).notifier,
+                            )
+                            .setCompleted(completed: value ?? false),
                   title: const Text('Mark as complete'),
                 ),
               ],

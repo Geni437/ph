@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../profile/domain/entities/profile.dart';
 import '../../../profile/presentation/providers/current_profile_provider.dart';
 import '../../domain/entities/dream_entry.dart';
@@ -25,23 +25,21 @@ class DreamJournalScreen extends ConsumerWidget {
     final bool isAdmin =
         ref.watch(currentProfileProvider).value?.role == UserRole.admin;
 
-    return Scaffold(
-      appBar: PremiumAppBar(
-        title: 'Dream Journal',
-        actions: [
-          if (isAdmin)
-            IconButton(
-              tooltip: 'Review Shared Dreams',
-              icon: const Icon(Icons.forum_outlined),
-              onPressed: () => context.push(AppRoutes.dreamJournalReview),
-            ),
+    return PremiumScaffold(
+      title: 'Dream Journal',
+      actions: [
+        if (isAdmin)
           IconButton(
-            tooltip: 'Add Entry',
-            icon: const Icon(Icons.add),
-            onPressed: () => context.push(AppRoutes.newDreamEntry),
+            tooltip: 'Review Shared Dreams',
+            icon: const Icon(Icons.forum_outlined),
+            onPressed: () => context.push(AppRoutes.dreamJournalReview),
           ),
-        ],
-      ),
+        IconButton(
+          tooltip: 'Add Entry',
+          icon: const Icon(Icons.add),
+          onPressed: () => context.push(AppRoutes.newDreamEntry),
+        ),
+      ],
       body: asyncEntries.when(
         data: (entries) {
           if (entries.isEmpty) {

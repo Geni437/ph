@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/event.dart';
 import '../providers/my_upcoming_events_provider.dart';
 import '../widgets/event_card.dart';
@@ -20,8 +20,8 @@ class MyEventsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncEvents = ref.watch(myUpcomingEventsProvider);
 
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'My Events'),
+    return PremiumScaffold(
+      title: 'My Events',
       body: asyncEvents.when(
         data: (events) {
           if (events.isEmpty) {
@@ -39,8 +39,7 @@ class MyEventsScreen extends ConsumerWidget {
                 final Event event = events[index];
                 return EventCard(
                   event: event,
-                  onTap: () =>
-                      context.push(AppRoutes.eventDetail(event.id)),
+                  onTap: () => context.push(AppRoutes.eventDetail(event.id)),
                 );
               },
             ),

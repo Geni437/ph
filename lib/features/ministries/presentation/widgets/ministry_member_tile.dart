@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/premium_card.dart';
+import '../../../../core/widgets/premium_confirm_sheet.dart';
 import '../../domain/entities/ministry_member.dart';
 import '../../domain/entities/ministry_membership.dart';
 import '../providers/membership_decision_view_model.dart';
@@ -20,24 +21,14 @@ class MinistryMemberTile extends ConsumerWidget {
   final MinistryMember member;
 
   Future<void> _confirmRemove(BuildContext context, WidgetRef ref) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Remove member?'),
-        content: Text('This removes ${member.displayName} from this ministry.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+    final bool confirmed = await showPremiumConfirmSheet(
+      context,
+      title: 'Remove member?',
+      message: 'This removes ${member.displayName} from this ministry.',
+      confirmLabel: 'Remove',
+      isDestructive: true,
     );
-    if (confirmed ?? false) {
+    if (confirmed) {
       await ref
           .read(
             membershipDecisionViewModelProvider(

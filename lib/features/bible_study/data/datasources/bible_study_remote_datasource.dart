@@ -54,4 +54,28 @@ class BibleStudyRemoteDataSource {
         .eq('user_id', userId)
         .eq('lesson_id', lessonId);
   }
+
+  Future<void> insertCourse(Map<String, dynamic> data) {
+    return _client.from('bible_study_courses').insert(data);
+  }
+
+  Future<void> updateCourseRow(String courseId, Map<String, dynamic> data) {
+    return _client.from('bible_study_courses').update(data).eq('id', courseId);
+  }
+
+  Future<void> deleteCourseRow(String courseId) {
+    return _client.from('bible_study_courses').delete().eq('id', courseId);
+  }
+
+  Future<void> insertLesson(Map<String, dynamic> data) {
+    return _client.from('bible_study_lessons').insert(data);
+  }
+
+  Future<void> updateLessonRow(String lessonId, Map<String, dynamic> data) {
+    return _client.from('bible_study_lessons').update(data).eq('id', lessonId);
+  }
+
+  Future<void> deleteLessonRow(String lessonId) {
+    return _client.from('bible_study_lessons').delete().eq('id', lessonId);
+  }
 }

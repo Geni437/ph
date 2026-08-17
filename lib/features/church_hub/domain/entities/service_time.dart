@@ -13,5 +13,7 @@ sealed class ServiceTime with _$ServiceTime {
     required int dayOfWeek,
     required String startTime,
     String? location,
+    @Default(true) bool isActive,
+    @Default(0) int sortOrder,
   }) = _ServiceTime;
 }

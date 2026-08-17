@@ -5,10 +5,15 @@ import 'package:kingdom_platform/core/error/failure.dart';
 import 'package:kingdom_platform/core/theming/app_theme.dart';
 import 'package:kingdom_platform/features/church_hub/data/repositories/church_hub_repository_impl.dart';
 import 'package:kingdom_platform/features/church_hub/presentation/widgets/announcements_section.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fakes/fake_church_hub_repository.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   Widget wrap(FakeChurchHubRepository repository) {
     return ProviderScope(
       overrides: [

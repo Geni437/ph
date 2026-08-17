@@ -63,6 +63,21 @@ void main() {
       );
       expect(result.failureOrNull, isA<NetworkFailure>());
     });
+
+    test('createSermon returns a network Failure', () async {
+      final result = await repository.createSermon({'title': 'New'});
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('updateSermon returns a network Failure', () async {
+      final result = await repository.updateSermon('s1', {'title': 'New'});
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('deleteSermon returns a network Failure', () async {
+      final result = await repository.deleteSermon('s1');
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
   });
 
   group('LiveChurchRepositoryImpl (configured — mocked datasource)', () {
@@ -110,6 +125,68 @@ void main() {
       expect(result.dataOrNull?.categoryName, 'Sunday Service');
       expect(result.dataOrNull?.hasAudio, isTrue);
       expect(result.dataOrNull?.hasVideo, isFalse);
+      expect(result.dataOrNull?.isFeatured, isFalse);
+    });
+
+    test('maps is_featured: true through to the domain entity', () async {
+      when(() => mockDataSource.getSermonRow('s1')).thenAnswer(
+        (_) async => {
+          'id': 's1',
+          'title': 'Grace Abounds',
+          'published_at': '2026-01-04T00:00:00.000Z',
+          'description': null,
+          'speaker': null,
+          'series': null,
+          'category_id': null,
+          'thumbnail_url': null,
+          'video_url': null,
+          'audio_url': null,
+          'duration_seconds': null,
+          'is_featured': true,
+          'categories': null,
+        },
+      );
+
+      final result = await repository.getSermon('s1');
+
+      expect(result.dataOrNull?.isFeatured, isTrue);
+    });
+
+    test('createSermon forwards data to the datasource', () async {
+      when(() => mockDataSource.insertSermon(any())).thenAnswer(
+        (_) async {},
+      );
+
+      final result = await repository.createSermon({'title': 'New Sermon'});
+
+      expect(result.isSuccess, isTrue);
+      verify(
+        () => mockDataSource.insertSermon({'title': 'New Sermon'}),
+      ).called(1);
+    });
+
+    test('updateSermon forwards id and data to the datasource', () async {
+      when(
+        () => mockDataSource.updateSermonRow(any(), any()),
+      ).thenAnswer((_) async {});
+
+      final result = await repository.updateSermon('s1', {'title': 'Edited'});
+
+      expect(result.isSuccess, isTrue);
+      verify(
+        () => mockDataSource.updateSermonRow('s1', {'title': 'Edited'}),
+      ).called(1);
+    });
+
+    test('deleteSermon forwards the id to the datasource', () async {
+      when(() => mockDataSource.deleteSermonRow(any())).thenAnswer(
+        (_) async {},
+      );
+
+      final result = await repository.deleteSermon('s1');
+
+      expect(result.isSuccess, isTrue);
+      verify(() => mockDataSource.deleteSermonRow('s1')).called(1);
     });
 
     test(

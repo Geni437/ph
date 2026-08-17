@@ -25,4 +25,17 @@ abstract class BibleStudyRepository {
     required String lessonId,
     required bool completed,
   });
+
+  /// Admin authoring.
+  Future<Result<void>> createCourse(Map<String, dynamic> data);
+
+  Future<Result<void>> updateCourse(String courseId, Map<String, dynamic> data);
+
+  Future<Result<void>> deleteCourse(String courseId);
+
+  Future<Result<void>> createLesson(Map<String, dynamic> data);
+
+  Future<Result<void>> updateLesson(String lessonId, Map<String, dynamic> data);
+
+  Future<Result<void>> deleteLesson(String lessonId);
 }

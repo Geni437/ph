@@ -14,6 +14,7 @@ import '../../features/bible_study/presentation/screens/bible_study_courses_scre
 import '../../features/bible_study/presentation/screens/course_lessons_screen.dart';
 import '../../features/bible_study/presentation/screens/lesson_detail_screen.dart';
 import '../../features/church_hub/presentation/screens/home_dashboard_screen.dart';
+import '../../features/church_hub/presentation/screens/more_screen.dart';
 import '../../features/dream_journal/domain/entities/dream_entry.dart';
 import '../../features/dream_journal/presentation/screens/dream_entry_form_screen.dart';
 import '../../features/dream_journal/presentation/screens/dream_journal_screen.dart';
@@ -36,12 +37,13 @@ import '../../features/prayer_requests/presentation/screens/my_prayer_requests_s
 import '../../features/prayer_requests/presentation/screens/prayer_requests_review_screen.dart';
 import '../../features/prayer_requests/presentation/screens/submit_prayer_request_screen.dart';
 import '../../features/prayer_wall/presentation/screens/prayer_wall_screen.dart';
-import '../../features/prayer_wall/presentation/screens/submit_wall_post_screen.dart';
+import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/testimony_tracker/domain/entities/testimony.dart';
 import '../../features/testimony_tracker/presentation/screens/my_testimonies_screen.dart';
 import '../../features/testimony_tracker/presentation/screens/public_testimonies_screen.dart';
 import '../../features/testimony_tracker/presentation/screens/testimony_form_screen.dart';
 import '../../features/testimony_tracker/presentation/screens/testimony_review_screen.dart';
+import '../widgets/app_shell_scaffold.dart';
 import 'app_routes.dart';
 import 'go_router_refresh_stream.dart';
 
@@ -52,6 +54,20 @@ const Set<String> _authRoutes = {
   AppRoutes.register,
   AppRoutes.forgotPassword,
 };
+
+final GlobalKey<NavigatorState> _homeNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'home',
+);
+final GlobalKey<NavigatorState> _sermonsNavigatorKey =
+    GlobalKey<NavigatorState>(debugLabel: 'sermons');
+final GlobalKey<NavigatorState> _eventsNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'events',
+);
+final GlobalKey<NavigatorState> _moreNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'more',
+);
+final GlobalKey<NavigatorState> _profileNavigatorKey =
+    GlobalKey<NavigatorState>(debugLabel: 'profile');
 
 @Riverpod(keepAlive: true)
 GoRouter appRouter(Ref ref) {
@@ -83,10 +99,6 @@ GoRouter appRouter(Ref ref) {
     },
     routes: [
       GoRoute(
-        path: AppRoutes.home,
-        builder: (context, state) => const HomeDashboardScreen(),
-      ),
-      GoRoute(
         path: AppRoutes.login,
         builder: (context, state) => const LoginScreen(),
       ),
@@ -102,175 +114,222 @@ GoRouter appRouter(Ref ref) {
         path: AppRoutes.resetPassword,
         builder: (context, state) => const ResetPasswordScreen(),
       ),
-      GoRoute(
-        path: AppRoutes.sermons,
-        builder: (context, state) => const SermonsScreen(),
-        routes: [
-          // Listed before ':sermonId' so '/sermons/my' matches this
-          // literal route rather than being captured as a sermon id.
-          GoRoute(
-            path: 'my',
-            builder: (context, state) => const MySermonsScreen(),
-          ),
-          GoRoute(
-            path: ':sermonId',
-            builder: (context, state) => SermonDetailScreen(
-              sermonId: state.pathParameters['sermonId']!,
-            ),
-          ),
-        ],
-      ),
-      GoRoute(
-        path: AppRoutes.live,
-        builder: (context, state) => const WatchLiveScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.giving,
-        builder: (context, state) => const GivingScreen(),
-        routes: [
-          GoRoute(
-            path: 'history',
-            builder: (context, state) => const GivingHistoryScreen(),
-          ),
-        ],
-      ),
-      GoRoute(
-        path: AppRoutes.events,
-        builder: (context, state) => const EventsScreen(),
-        routes: [
-          // Listed before ':eventId' so '/events/my' matches this literal
-          // route rather than being captured as an event id.
-          GoRoute(
-            path: 'my',
-            builder: (context, state) => const MyEventsScreen(),
-          ),
-          GoRoute(
-            path: ':eventId',
-            builder: (context, state) => EventDetailScreen(
-              eventId: state.pathParameters['eventId']!,
-            ),
-          ),
-        ],
-      ),
-      GoRoute(
-        path: AppRoutes.ministries,
-        builder: (context, state) => const MinistriesScreen(),
-        routes: [
-          // Listed before ':ministryId' so '/ministries/my' matches this
-          // literal route rather than being captured as a ministry id.
-          GoRoute(
-            path: 'my',
-            builder: (context, state) => const MyMinistriesScreen(),
-          ),
-          GoRoute(
-            path: ':ministryId',
-            builder: (context, state) => MinistryDetailScreen(
-              ministryId: state.pathParameters['ministryId']!,
-            ),
+      StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) =>
+            AppShellScaffold(navigationShell: navigationShell),
+        branches: [
+          // Home + Watch Live.
+          StatefulShellBranch(
+            navigatorKey: _homeNavigatorKey,
             routes: [
               GoRoute(
-                path: 'members',
-                builder: (context, state) => MinistryMembersScreen(
-                  ministryId: state.pathParameters['ministryId']!,
-                ),
+                path: AppRoutes.home,
+                builder: (context, state) => const HomeDashboardScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.live,
+                builder: (context, state) => const WatchLiveScreen(),
               ),
             ],
           ),
-        ],
-      ),
-      GoRoute(
-        path: AppRoutes.prayerRequests,
-        builder: (context, state) => const SubmitPrayerRequestScreen(),
-        routes: [
-          GoRoute(
-            path: 'my',
-            builder: (context, state) => const MyPrayerRequestsScreen(),
-          ),
-          GoRoute(
-            path: 'review',
-            builder: (context, state) => const PrayerRequestsReviewScreen(),
-          ),
-        ],
-      ),
-      GoRoute(
-        path: AppRoutes.prayerWall,
-        builder: (context, state) => const PrayerWallScreen(),
-        routes: [
-          GoRoute(
-            path: 'post',
-            builder: (context, state) => const SubmitWallPostScreen(),
-          ),
-        ],
-      ),
-      GoRoute(
-        path: AppRoutes.growthTracker,
-        builder: (context, state) => const GrowthTrackerScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.dreamJournal,
-        builder: (context, state) => const DreamJournalScreen(),
-        routes: [
-          // Listed before ':entryId' so '/dream-journal/new' and
-          // '/dream-journal/review' match these literal routes rather
-          // than being captured as an entry id.
-          GoRoute(
-            path: 'new',
-            builder: (context, state) => const DreamEntryFormScreen(),
-          ),
-          GoRoute(
-            path: 'review',
-            builder: (context, state) => const DreamReviewScreen(),
-          ),
-          GoRoute(
-            path: ':entryId',
-            builder: (context, state) => DreamEntryFormScreen(
-              existingEntry: state.extra as DreamEntry?,
-            ),
-          ),
-        ],
-      ),
-      GoRoute(
-        path: AppRoutes.testimonies,
-        builder: (context, state) => const PublicTestimoniesScreen(),
-        routes: [
-          // Listed before ':testimonyId' so '/testimonies/my',
-          // '/testimonies/new' and '/testimonies/review' match these
-          // literal routes rather than being captured as a testimony id.
-          GoRoute(
-            path: 'my',
-            builder: (context, state) => const MyTestimoniesScreen(),
-          ),
-          GoRoute(
-            path: 'new',
-            builder: (context, state) => const TestimonyFormScreen(),
-          ),
-          GoRoute(
-            path: 'review',
-            builder: (context, state) => const TestimonyReviewScreen(),
-          ),
-          GoRoute(
-            path: ':testimonyId',
-            builder: (context, state) => TestimonyFormScreen(
-              existingTestimony: state.extra as Testimony?,
-            ),
-          ),
-        ],
-      ),
-      GoRoute(
-        path: AppRoutes.bibleStudy,
-        builder: (context, state) => const BibleStudyCoursesScreen(),
-        routes: [
-          GoRoute(
-            path: ':courseId',
-            builder: (context, state) => CourseLessonsScreen(
-              course: state.extra! as BibleStudyCourse,
-            ),
+          // Sermons.
+          StatefulShellBranch(
+            navigatorKey: _sermonsNavigatorKey,
             routes: [
               GoRoute(
-                path: ':lessonId',
-                builder: (context, state) => LessonDetailScreen(
-                  lesson: state.extra! as BibleStudyLesson,
-                ),
+                path: AppRoutes.sermons,
+                builder: (context, state) => const SermonsScreen(),
+                routes: [
+                  // Listed before ':sermonId' so '/sermons/my' matches
+                  // this literal route rather than being captured as a
+                  // sermon id.
+                  GoRoute(
+                    path: 'my',
+                    builder: (context, state) => const MySermonsScreen(),
+                  ),
+                  GoRoute(
+                    path: ':sermonId',
+                    builder: (context, state) => SermonDetailScreen(
+                      sermonId: state.pathParameters['sermonId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // Events.
+          StatefulShellBranch(
+            navigatorKey: _eventsNavigatorKey,
+            routes: [
+              GoRoute(
+                path: AppRoutes.events,
+                builder: (context, state) => const EventsScreen(),
+                routes: [
+                  // Listed before ':eventId' so '/events/my' matches
+                  // this literal route rather than being captured as an
+                  // event id.
+                  GoRoute(
+                    path: 'my',
+                    builder: (context, state) => const MyEventsScreen(),
+                  ),
+                  GoRoute(
+                    path: ':eventId',
+                    builder: (context, state) => EventDetailScreen(
+                      eventId: state.pathParameters['eventId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // More: every remaining section, plus Giving.
+          StatefulShellBranch(
+            navigatorKey: _moreNavigatorKey,
+            routes: [
+              GoRoute(
+                path: AppRoutes.more,
+                builder: (context, state) => const MoreScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.giving,
+                builder: (context, state) => const GivingScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'history',
+                    builder: (context, state) => const GivingHistoryScreen(),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: AppRoutes.ministries,
+                builder: (context, state) => const MinistriesScreen(),
+                routes: [
+                  // Listed before ':ministryId' so '/ministries/my'
+                  // matches this literal route rather than being
+                  // captured as a ministry id.
+                  GoRoute(
+                    path: 'my',
+                    builder: (context, state) => const MyMinistriesScreen(),
+                  ),
+                  GoRoute(
+                    path: ':ministryId',
+                    builder: (context, state) => MinistryDetailScreen(
+                      ministryId: state.pathParameters['ministryId']!,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: 'members',
+                        builder: (context, state) => MinistryMembersScreen(
+                          ministryId: state.pathParameters['ministryId']!,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: AppRoutes.prayerRequests,
+                builder: (context, state) => const SubmitPrayerRequestScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'my',
+                    builder: (context, state) => const MyPrayerRequestsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'review',
+                    builder: (context, state) =>
+                        const PrayerRequestsReviewScreen(),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: AppRoutes.prayerWall,
+                builder: (context, state) => const PrayerWallScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.growthTracker,
+                builder: (context, state) => const GrowthTrackerScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.dreamJournal,
+                builder: (context, state) => const DreamJournalScreen(),
+                routes: [
+                  // Listed before ':entryId' so '/dream-journal/new'
+                  // and '/dream-journal/review' match these literal
+                  // routes rather than being captured as an entry id.
+                  GoRoute(
+                    path: 'new',
+                    builder: (context, state) => const DreamEntryFormScreen(),
+                  ),
+                  GoRoute(
+                    path: 'review',
+                    builder: (context, state) => const DreamReviewScreen(),
+                  ),
+                  GoRoute(
+                    path: ':entryId',
+                    builder: (context, state) => DreamEntryFormScreen(
+                      existingEntry: state.extra as DreamEntry?,
+                    ),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: AppRoutes.testimonies,
+                builder: (context, state) => const PublicTestimoniesScreen(),
+                routes: [
+                  // Listed before ':testimonyId' so '/testimonies/my',
+                  // '/testimonies/new' and '/testimonies/review' match
+                  // these literal routes rather than being captured as
+                  // a testimony id.
+                  GoRoute(
+                    path: 'my',
+                    builder: (context, state) => const MyTestimoniesScreen(),
+                  ),
+                  GoRoute(
+                    path: 'new',
+                    builder: (context, state) => const TestimonyFormScreen(),
+                  ),
+                  GoRoute(
+                    path: 'review',
+                    builder: (context, state) => const TestimonyReviewScreen(),
+                  ),
+                  GoRoute(
+                    path: ':testimonyId',
+                    builder: (context, state) => TestimonyFormScreen(
+                      existingTestimony: state.extra as Testimony?,
+                    ),
+                  ),
+                ],
+              ),
+              GoRoute(
+                path: AppRoutes.bibleStudy,
+                builder: (context, state) => const BibleStudyCoursesScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':courseId',
+                    builder: (context, state) => CourseLessonsScreen(
+                      course: state.extra! as BibleStudyCourse,
+                    ),
+                    routes: [
+                      GoRoute(
+                        path: ':lessonId',
+                        builder: (context, state) => LessonDetailScreen(
+                          lesson: state.extra! as BibleStudyLesson,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // Profile.
+          StatefulShellBranch(
+            navigatorKey: _profileNavigatorKey,
+            routes: [
+              GoRoute(
+                path: AppRoutes.profile,
+                builder: (context, state) => const ProfileScreen(),
               ),
             ],
           ),

@@ -8,9 +8,14 @@ part of 'sermons_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 @ProviderFor(sermons)
 final sermonsProvider = SermonsProvider._();
+
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 final class SermonsProvider
     extends
@@ -20,6 +25,8 @@ final class SermonsProvider
           FutureOr<List<Sermon>>
         >
     with $FutureModifier<List<Sermon>>, $FutureProvider<List<Sermon>> {
+  /// Relatively static content — loads instantly from cache, then syncs
+  /// with Supabase in the background (see `staleWhileRevalidate`).
   SermonsProvider._()
     : super(
         from: null,
@@ -46,4 +53,4 @@ final class SermonsProvider
   }
 }
 
-String _$sermonsHash() => r'482d914445f3a9266777ea7dd2bab869f6262e03';
+String _$sermonsHash() => r'f42d6b3bc1ad771ee2e9b75f6c4595be90a074cd';

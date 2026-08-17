@@ -79,6 +79,26 @@ void main() {
       );
       expect(result.failureOrNull, isA<NetworkFailure>());
     });
+
+    test('createMinistry returns a network Failure', () async {
+      final result = await repository.createMinistry({'name': 'New'});
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('updateMinistry returns a network Failure', () async {
+      final result = await repository.updateMinistry('m1', {'name': 'New'});
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('deleteMinistry returns a network Failure', () async {
+      final result = await repository.deleteMinistry('m1');
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('getPendingMembershipCount returns a network Failure', () async {
+      final result = await repository.getPendingMembershipCount();
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
   });
 
   group('MinistriesRepositoryImpl (configured — mocked datasource)', () {
@@ -208,5 +228,53 @@ void main() {
         expect(result.dataOrNull?.last.displayName, 'Member');
       },
     );
+
+    test('createMinistry forwards data to the datasource', () async {
+      when(() => mockDataSource.insertMinistry(any())).thenAnswer(
+        (_) async {},
+      );
+
+      final result = await repository.createMinistry({'name': 'New'});
+
+      expect(result.isSuccess, isTrue);
+      verify(() => mockDataSource.insertMinistry({'name': 'New'})).called(1);
+    });
+
+    test('updateMinistry forwards id and data to the datasource', () async {
+      when(
+        () => mockDataSource.updateMinistryRow(any(), any()),
+      ).thenAnswer((_) async {});
+
+      final result = await repository.updateMinistry('m1', {
+        'name': 'Edited',
+      });
+
+      expect(result.isSuccess, isTrue);
+      verify(
+        () => mockDataSource.updateMinistryRow('m1', {'name': 'Edited'}),
+      ).called(1);
+    });
+
+    test('deleteMinistry forwards the id to the datasource', () async {
+      when(() => mockDataSource.deleteMinistryRow(any())).thenAnswer(
+        (_) async {},
+      );
+
+      final result = await repository.deleteMinistry('m1');
+
+      expect(result.isSuccess, isTrue);
+      verify(() => mockDataSource.deleteMinistryRow('m1')).called(1);
+    });
+
+    test('getPendingMembershipCount returns the datasource count', () async {
+      when(
+        () => mockDataSource.getPendingMembershipCount(),
+      ).thenAnswer((_) async => 3);
+
+      final result = await repository.getPendingMembershipCount();
+
+      expect(result.isSuccess, isTrue);
+      expect(result.dataOrNull, 3);
+    });
   });
 }

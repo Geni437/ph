@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -6,8 +7,8 @@ import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
 import '../../../../core/widgets/premium_button.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../auth/presentation/providers/current_user_id_provider.dart';
 import '../../domain/entities/ministry.dart';
 import '../providers/ministry_detail_provider.dart';
@@ -23,8 +24,8 @@ class MinistryDetailScreen extends ConsumerWidget {
     final asyncMinistry = ref.watch(ministryDetailProvider(ministryId));
     final Ministry? ministry = asyncMinistry.value;
 
-    return Scaffold(
-      appBar: PremiumAppBar(title: ministry?.name ?? 'Ministry'),
+    return PremiumScaffold(
+      title: ministry?.name ?? 'Ministry',
       body: asyncMinistry.when(
         data: (data) => _MinistryDetailBody(ministry: data),
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -61,15 +62,22 @@ class _MinistryDetailBody extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (ministry.imageUrl != null)
-              ClipRRect(
-                borderRadius: AppRadii.lgRadius,
-                child: Image.network(
-                  ministry.imageUrl!,
-                  width: double.infinity,
-                  height: 180,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
+              Hero(
+                tag: 'ministry-thumb-${ministry.id}',
+                child: ClipRRect(
+                  borderRadius: AppRadii.lgRadius,
+                  child: CachedNetworkImage(
+                    imageUrl: ministry.imageUrl!,
+                    width: double.infinity,
+                    height: 180,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => const SizedBox(
+                      width: double.infinity,
+                      height: 180,
+                    ),
+                    errorWidget: (context, url, error) =>
+                        const SizedBox.shrink(),
+                  ),
                 ),
               ),
             const SizedBox(height: AppSpacing.lg),

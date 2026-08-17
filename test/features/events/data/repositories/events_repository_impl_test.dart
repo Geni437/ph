@@ -48,6 +48,26 @@ void main() {
       );
       expect(result.failureOrNull, isA<NetworkFailure>());
     });
+
+    test('getAllEvents returns a network Failure', () async {
+      final result = await repository.getAllEvents();
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('createEvent returns a network Failure', () async {
+      final result = await repository.createEvent({'title': 'New'});
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('updateEvent returns a network Failure', () async {
+      final result = await repository.updateEvent('e1', {'title': 'New'});
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('deleteEvent returns a network Failure', () async {
+      final result = await repository.deleteEvent('e1');
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
   });
 
   group('EventsRepositoryImpl (configured — mocked datasource)', () {
@@ -152,5 +172,42 @@ void main() {
         expect(result.dataOrNull?.first.id, 'e1');
       },
     );
+
+    test('createEvent forwards data to the datasource', () async {
+      when(() => mockDataSource.insertEvent(any())).thenAnswer(
+        (_) async {},
+      );
+
+      final result = await repository.createEvent({'title': 'New Event'});
+
+      expect(result.isSuccess, isTrue);
+      verify(
+        () => mockDataSource.insertEvent({'title': 'New Event'}),
+      ).called(1);
+    });
+
+    test('updateEvent forwards id and data to the datasource', () async {
+      when(
+        () => mockDataSource.updateEventRow(any(), any()),
+      ).thenAnswer((_) async {});
+
+      final result = await repository.updateEvent('e1', {'title': 'Edited'});
+
+      expect(result.isSuccess, isTrue);
+      verify(
+        () => mockDataSource.updateEventRow('e1', {'title': 'Edited'}),
+      ).called(1);
+    });
+
+    test('deleteEvent forwards the id to the datasource', () async {
+      when(() => mockDataSource.deleteEventRow(any())).thenAnswer(
+        (_) async {},
+      );
+
+      final result = await repository.deleteEvent('e1');
+
+      expect(result.isSuccess, isTrue);
+      verify(() => mockDataSource.deleteEventRow('e1')).called(1);
+    });
   });
 }

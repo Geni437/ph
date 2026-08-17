@@ -143,6 +143,45 @@ class LiveChurchRepositoryImpl implements LiveChurchRepository {
     }
   }
 
+  @override
+  Future<Result<void>> createSermon(Map<String, dynamic> data) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.insertSermon(data);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> updateSermon(
+    String sermonId,
+    Map<String, dynamic> data,
+  ) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.updateSermonRow(sermonId, data);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteSermon(String sermonId) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.deleteSermonRow(sermonId);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
   Sermon _sermonFromRow(Map<String, dynamic> row) {
     final category = row['categories'] as Map<String, dynamic>?;
     return Sermon(
@@ -158,6 +197,7 @@ class LiveChurchRepositoryImpl implements LiveChurchRepository {
       videoUrl: row['video_url'] as String?,
       audioUrl: row['audio_url'] as String?,
       durationSeconds: row['duration_seconds'] as int?,
+      isFeatured: row['is_featured'] as bool? ?? false,
     );
   }
 

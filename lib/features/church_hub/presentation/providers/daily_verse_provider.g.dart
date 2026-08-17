@@ -8,9 +8,14 @@ part of 'daily_verse_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 @ProviderFor(dailyVerse)
 final dailyVerseProvider = DailyVerseProvider._();
+
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 final class DailyVerseProvider
     extends
@@ -20,6 +25,8 @@ final class DailyVerseProvider
           FutureOr<DailyContent?>
         >
     with $FutureModifier<DailyContent?>, $FutureProvider<DailyContent?> {
+  /// Relatively static content — loads instantly from cache, then syncs
+  /// with Supabase in the background (see `staleWhileRevalidate`).
   DailyVerseProvider._()
     : super(
         from: null,
@@ -46,4 +53,4 @@ final class DailyVerseProvider
   }
 }
 
-String _$dailyVerseHash() => r'90bccfdb23fb8306998ae21848d38af80d50df96';
+String _$dailyVerseHash() => r'd9d418dfa42f9b3bb85ab128ba43e8d88c0de360';

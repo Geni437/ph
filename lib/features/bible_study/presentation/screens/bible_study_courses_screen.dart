@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/course_progress.dart';
 import '../providers/bible_study_courses_provider.dart';
 import '../providers/course_progress_provider.dart';
@@ -23,8 +23,8 @@ class BibleStudyCoursesScreen extends ConsumerWidget {
     final asyncCourses = ref.watch(bibleStudyCoursesProvider);
     final List<CourseProgress> progress = ref.watch(courseProgressProvider);
 
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'Bible Study Academy'),
+    return PremiumScaffold(
+      title: 'Bible Study Academy',
       body: asyncCourses.when(
         data: (courses) {
           if (courses.isEmpty) {

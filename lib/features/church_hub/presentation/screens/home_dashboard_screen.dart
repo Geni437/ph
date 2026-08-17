@@ -3,10 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/config/app_config.dart';
 import '../../../../core/theming/app_spacing.dart';
-import '../../../../core/theming/theme_mode_provider.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../../core/widgets/responsive_layout_builder.dart';
-import '../../../auth/data/repositories/auth_repository_impl.dart';
+import '../../../../core/widgets/staggered_fade_slide_in.dart';
 import '../../../auth/domain/entities/auth_status.dart';
 import '../../../auth/presentation/providers/auth_state_provider.dart';
 import '../../../profile/presentation/providers/current_profile_provider.dart';
@@ -23,14 +22,15 @@ import '../widgets/daily_content_cards.dart';
 import '../widgets/featured_sermon_card.dart';
 import '../widgets/greeting_header.dart';
 import '../widgets/live_stream_banner.dart';
-import '../widgets/navigation_cards_grid.dart';
 import '../widgets/prayer_focus_card.dart';
 import '../widgets/quick_actions_row.dart';
 import '../widgets/service_times_card.dart';
 import '../widgets/upcoming_events_section.dart';
 
-/// The Church Hub dashboard — the real post-login home, replacing Phase 1's
-/// placeholder `SplashScreen`.
+/// The Home tab — the church's daily touchpoint. The account-level
+/// controls (theme, sign out) and the full section directory that used
+/// to live here now have their own homes on the Profile and More tabs,
+/// leaving this screen focused purely on "what's happening today."
 class HomeDashboardScreen extends ConsumerWidget {
   const HomeDashboardScreen({super.key});
 
@@ -66,8 +66,7 @@ class HomeDashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final AuthStatus authStatus =
-        ref.watch(authStateChangesProvider).value ??
-        const AuthStatus.unknown();
+        ref.watch(authStateChangesProvider).value ?? const AuthStatus.unknown();
 
     // Session-restore window on cold start — defer fetching any dashboard
     // data until authentication has actually resolved.
@@ -75,34 +74,16 @@ class HomeDashboardScreen extends ConsumerWidget {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    final ThemeMode themeMode = ref.watch(appThemeModeProvider);
-
-    return Scaffold(
-      appBar: PremiumAppBar(
-        title: AppConfig.appName,
-        leading: Padding(
-          padding: const EdgeInsets.only(right: AppSpacing.sm),
-          child: Image.asset(
-            'assets/branding/awaken_logo.png',
-            width: 32,
-            height: 32,
-          ),
+    return PremiumScaffold(
+      title: AppConfig.appName,
+      large: true,
+      leading: Padding(
+        padding: const EdgeInsets.only(right: AppSpacing.sm),
+        child: Image.asset(
+          'assets/branding/awaken_logo.png',
+          width: 28,
+          height: 28,
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Toggle light/dark',
-            icon: Icon(
-              themeMode == ThemeMode.dark ? Icons.dark_mode : Icons.light_mode,
-            ),
-            onPressed: () =>
-                ref.read(appThemeModeProvider.notifier).toggleLightDark(),
-          ),
-          IconButton(
-            tooltip: 'Sign out',
-            icon: const Icon(Icons.logout),
-            onPressed: () => ref.read(authRepositoryProvider).signOut(),
-          ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: () => _refresh(ref),
@@ -127,25 +108,24 @@ class _DashboardBody extends StatelessWidget {
         : const Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              GreetingHeader(),
-              LiveStreamBanner(),
-              DailyVerseCard(),
+              StaggeredFadeSlideIn(index: 0, child: GreetingHeader()),
+              StaggeredFadeSlideIn(index: 1, child: LiveStreamBanner()),
+              StaggeredFadeSlideIn(index: 2, child: DailyVerseCard()),
               SizedBox(height: AppSpacing.md),
-              DailyDeclarationCard(),
+              StaggeredFadeSlideIn(index: 3, child: DailyDeclarationCard()),
               SizedBox(height: AppSpacing.md),
-              PrayerFocusCard(),
+              StaggeredFadeSlideIn(index: 4, child: PrayerFocusCard()),
               SizedBox(height: AppSpacing.lg),
-              QuickActionsRow(),
+              StaggeredFadeSlideIn(index: 5, child: QuickActionsRow()),
               SizedBox(height: AppSpacing.lg),
-              AnnouncementsSection(),
+              StaggeredFadeSlideIn(index: 6, child: AnnouncementsSection()),
               SizedBox(height: AppSpacing.lg),
-              ServiceTimesCard(),
+              StaggeredFadeSlideIn(index: 7, child: ServiceTimesCard()),
               SizedBox(height: AppSpacing.lg),
-              UpcomingEventsSection(),
+              StaggeredFadeSlideIn(index: 8, child: UpcomingEventsSection()),
               SizedBox(height: AppSpacing.lg),
-              FeaturedSermonCard(),
+              StaggeredFadeSlideIn(index: 9, child: FeaturedSermonCard()),
               SizedBox(height: AppSpacing.lg),
-              NavigationCardsGrid(),
             ],
           );
 
@@ -165,40 +145,48 @@ class _TwoColumnLayout extends StatelessWidget {
     return const Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GreetingHeader(),
-        LiveStreamBanner(),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: DailyVerseCard()),
-            SizedBox(width: AppSpacing.md),
-            Expanded(child: DailyDeclarationCard()),
-          ],
+        StaggeredFadeSlideIn(index: 0, child: GreetingHeader()),
+        StaggeredFadeSlideIn(index: 1, child: LiveStreamBanner()),
+        StaggeredFadeSlideIn(
+          index: 2,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: DailyVerseCard()),
+              SizedBox(width: AppSpacing.md),
+              Expanded(child: DailyDeclarationCard()),
+            ],
+          ),
         ),
         SizedBox(height: AppSpacing.md),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(flex: 3, child: PrayerFocusCard()),
-            SizedBox(width: AppSpacing.md),
-            Expanded(flex: 2, child: ServiceTimesCard()),
-          ],
+        StaggeredFadeSlideIn(
+          index: 3,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 3, child: PrayerFocusCard()),
+              SizedBox(width: AppSpacing.md),
+              Expanded(flex: 2, child: ServiceTimesCard()),
+            ],
+          ),
         ),
         SizedBox(height: AppSpacing.lg),
-        QuickActionsRow(),
+        StaggeredFadeSlideIn(index: 4, child: QuickActionsRow()),
         SizedBox(height: AppSpacing.lg),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: AnnouncementsSection()),
-            SizedBox(width: AppSpacing.md),
-            Expanded(child: UpcomingEventsSection()),
-          ],
+        StaggeredFadeSlideIn(
+          index: 5,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: AnnouncementsSection()),
+              SizedBox(width: AppSpacing.md),
+              Expanded(child: UpcomingEventsSection()),
+            ],
+          ),
         ),
         SizedBox(height: AppSpacing.lg),
-        FeaturedSermonCard(),
+        StaggeredFadeSlideIn(index: 6, child: FeaturedSermonCard()),
         SizedBox(height: AppSpacing.lg),
-        NavigationCardsGrid(),
       ],
     );
   }

@@ -175,6 +175,57 @@ class MinistriesRepositoryImpl implements MinistriesRepository {
     }
   }
 
+  @override
+  Future<Result<void>> createMinistry(Map<String, dynamic> data) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.insertMinistry(data);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> updateMinistry(
+    String ministryId,
+    Map<String, dynamic> data,
+  ) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.updateMinistryRow(ministryId, data);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteMinistry(String ministryId) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.deleteMinistryRow(ministryId);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<int>> getPendingMembershipCount() async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      final count = await ds.getPendingMembershipCount();
+      return Result.success(count);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
   Ministry _ministryFromRow(Map<String, dynamic> row) {
     final category = row['ministry_categories'] as Map<String, dynamic>?;
     final leader = row['profiles'] as Map<String, dynamic>?;

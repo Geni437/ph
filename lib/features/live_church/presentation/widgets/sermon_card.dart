@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theming/app_radii.dart';
@@ -10,34 +11,53 @@ import '../utils/sermon_formatting.dart';
 /// Podcasts tab (the same sermons, filtered to audio-first), and
 /// `MySermonsScreen`'s History/Bookmarks tabs.
 class SermonCard extends StatelessWidget {
-  const SermonCard({required this.sermon, required this.onTap, super.key});
+  const SermonCard({
+    required this.sermon,
+    required this.onTap,
+    this.heroTag,
+    super.key,
+  });
 
   final Sermon sermon;
   final VoidCallback onTap;
+
+  /// When set, wraps the thumbnail in a [Hero] so it flies into a
+  /// matching tag on the pushed detail screen. Left unset on lists
+  /// where the same sermon could appear twice on screen at once (e.g.
+  /// simultaneously in a "Bookmarks" and "History" tab), which would
+  /// otherwise collide.
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
+    final Widget thumbnail = ClipRRect(
+      borderRadius: AppRadii.mdRadius,
+      child: sermon.thumbnailUrl != null
+          ? CachedNetworkImage(
+              imageUrl: sermon.thumbnailUrl!,
+              width: 72,
+              height: 72,
+              fit: BoxFit.cover,
+              placeholder: (context, url) =>
+                  _ThumbnailPlaceholder(scheme: scheme, sermon: sermon),
+              errorWidget: (context, url, error) =>
+                  _ThumbnailPlaceholder(scheme: scheme, sermon: sermon),
+            )
+          : _ThumbnailPlaceholder(scheme: scheme, sermon: sermon),
+    );
+
     return PremiumCard(
       onTap: onTap,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: AppRadii.mdRadius,
-            child: sermon.thumbnailUrl != null
-                ? Image.network(
-                    sermon.thumbnailUrl!,
-                    width: 72,
-                    height: 72,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        _ThumbnailPlaceholder(scheme: scheme, sermon: sermon),
-                  )
-                : _ThumbnailPlaceholder(scheme: scheme, sermon: sermon),
-          ),
+          if (heroTag == null)
+            thumbnail
+          else
+            Hero(tag: heroTag!, child: thumbnail),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(

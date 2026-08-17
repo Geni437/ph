@@ -34,12 +34,17 @@ void main() {
     await tester.pump();
 
     // The dot is a 6x6 circular DecoratedBox — presence is what we assert,
-    // since its color depends on theme rather than a findable text.
+    // since its color depends on theme rather than a findable text. Other
+    // ambient chrome (e.g. the Cupertino page-transition edge shadow) also
+    // renders DecoratedBoxes with non-BoxDecoration decorations, so only
+    // BoxDecoration instances are inspected.
     final decoratedBoxes = tester.widgetList<DecoratedBox>(
       find.byType(DecoratedBox),
     );
     final hasCircle = decoratedBoxes.any(
-      (box) => (box.decoration as BoxDecoration).shape == BoxShape.circle,
+      (box) =>
+          box.decoration is BoxDecoration &&
+          (box.decoration as BoxDecoration).shape == BoxShape.circle,
     );
     expect(hasCircle, isTrue);
   });
@@ -52,7 +57,9 @@ void main() {
       find.byType(DecoratedBox),
     );
     final hasCircle = decoratedBoxes.any(
-      (box) => (box.decoration as BoxDecoration).shape == BoxShape.circle,
+      (box) =>
+          box.decoration is BoxDecoration &&
+          (box.decoration as BoxDecoration).shape == BoxShape.circle,
     );
     expect(hasCircle, isFalse);
   });

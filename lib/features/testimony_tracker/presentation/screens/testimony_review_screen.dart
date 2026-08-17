@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/community_testimony.dart';
 import '../providers/testimonies_for_review_provider.dart';
 import '../widgets/admin_testimony_tile.dart';
@@ -17,8 +17,8 @@ class TestimonyReviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncTestimonies = ref.watch(testimoniesForReviewProvider);
 
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'Review Testimonies'),
+    return PremiumScaffold(
+      title: 'Review Testimonies',
       body: asyncTestimonies.when(
         data: (testimonies) {
           if (testimonies.isEmpty) {

@@ -37,6 +37,10 @@ class FakeBibleStudyRepository implements BibleStudyRepository {
   List<BibleStudyLesson> lessonsToReturn = [testLesson1, testLesson2];
   Set<String> completedIdsToReturn = {};
   ({String userId, String lessonId, bool completed})? lastCompletionArgs;
+  ({String? id, Map<String, dynamic> data})? lastCourseSaveArgs;
+  ({String? id, Map<String, dynamic> data})? lastLessonSaveArgs;
+  String? lastDeletedCourseId;
+  String? lastDeletedLessonId;
 
   @override
   Future<Result<List<BibleStudyCourse>>> getCourses() async {
@@ -79,6 +83,60 @@ class FakeBibleStudyRepository implements BibleStudyRepository {
           .where((id) => id != lessonId)
           .toSet();
     }
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> createCourse(Map<String, dynamic> data) async {
+    lastCourseSaveArgs = (id: null, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> updateCourse(
+    String courseId,
+    Map<String, dynamic> data,
+  ) async {
+    lastCourseSaveArgs = (id: courseId, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> deleteCourse(String courseId) async {
+    lastDeletedCourseId = courseId;
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> createLesson(Map<String, dynamic> data) async {
+    lastLessonSaveArgs = (id: null, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> updateLesson(
+    String lessonId,
+    Map<String, dynamic> data,
+  ) async {
+    lastLessonSaveArgs = (id: lessonId, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> deleteLesson(String lessonId) async {
+    lastDeletedLessonId = lessonId;
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
     return const Result.success(null);
   }
 }

@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,12 +35,14 @@ class FeaturedSermonCard extends ConsumerWidget {
               if (sermon.thumbnailUrl != null)
                 ClipRRect(
                   borderRadius: AppRadii.mdRadius,
-                  child: Image.network(
-                    sermon.thumbnailUrl!,
+                  child: CachedNetworkImage(
+                    imageUrl: sermon.thumbnailUrl!,
                     width: 64,
                     height: 64,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
+                    placeholder: (context, url) =>
+                        const SizedBox(width: 64, height: 64),
+                    errorWidget: (context, url, error) =>
                         const SizedBox(width: 64, height: 64),
                   ),
                 ),

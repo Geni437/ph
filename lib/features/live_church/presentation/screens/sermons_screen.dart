@@ -7,8 +7,10 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
+import '../../../../core/widgets/premium_segmented_control.dart';
 import '../../../../core/widgets/premium_text_field.dart';
+import '../../../../core/widgets/staggered_fade_slide_in.dart';
 import '../../domain/entities/sermon.dart';
 import '../providers/audio_player_view_model.dart';
 import '../providers/categories_provider.dart';
@@ -49,17 +51,16 @@ class SermonsScreen extends ConsumerWidget {
     final asyncSermons = ref.watch(sermonsProvider);
     final List<Sermon> filteredSermons = ref.watch(filteredSermonsProvider);
 
-    return Scaffold(
-      appBar: PremiumAppBar(
-        title: 'Sermons',
-        actions: [
-          IconButton(
-            tooltip: 'My Sermons',
-            icon: const Icon(Icons.bookmark_outline),
-            onPressed: () => context.push(AppRoutes.mySermons),
-          ),
-        ],
-      ),
+    return PremiumScaffold(
+      title: 'Sermons',
+      large: true,
+      actions: [
+        IconButton(
+          tooltip: 'My Sermons',
+          icon: const Icon(Icons.bookmark_outline),
+          onPressed: () => context.push(AppRoutes.mySermons),
+        ),
+      ],
       body: Column(
         children: [
           Padding(
@@ -73,8 +74,9 @@ class SermonsScreen extends ConsumerWidget {
               label: 'Search',
               hint: 'Search by title, speaker, or series',
               prefixIcon: Icons.search,
-              onChanged: (value) =>
-                  ref.read(sermonsFilterProvider.notifier).setSearchQuery(value),
+              onChanged: (value) => ref
+                  .read(sermonsFilterProvider.notifier)
+                  .setSearchQuery(value),
             ),
           ),
           const Padding(
@@ -84,23 +86,22 @@ class SermonsScreen extends ConsumerWidget {
           const SizedBox(height: AppSpacing.md),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-            child: SegmentedButton<SermonsTab>(
+            child: PremiumSegmentedControl<SermonsTab>(
               segments: const [
-                ButtonSegment(
+                PremiumSegment(
                   value: SermonsTab.sermons,
-                  label: Text('Sermons'),
-                  icon: Icon(Icons.play_circle_outline),
+                  label: 'Sermons',
+                  icon: Icons.play_circle_outline,
                 ),
-                ButtonSegment(
+                PremiumSegment(
                   value: SermonsTab.podcasts,
-                  label: Text('Podcasts'),
-                  icon: Icon(Icons.headphones_outlined),
+                  label: 'Podcasts',
+                  icon: Icons.headphones_outlined,
                 ),
               ],
-              selected: {filter.tab},
-              onSelectionChanged: (selection) => ref
-                  .read(sermonsFilterProvider.notifier)
-                  .setTab(selection.first),
+              selected: filter.tab,
+              onChanged: (tab) =>
+                  ref.read(sermonsFilterProvider.notifier).setTab(tab),
             ),
           ),
           const SizedBox(height: AppSpacing.md),
@@ -133,14 +134,19 @@ class SermonsScreen extends ConsumerWidget {
                           ),
                         )
                       else
-                        ...filteredSermons.map(
-                          (sermon) => Padding(
+                        ...filteredSermons.asMap().entries.map(
+                          (entry) => Padding(
                             padding: const EdgeInsets.only(
                               bottom: AppSpacing.sm,
                             ),
-                            child: SermonCard(
-                              sermon: sermon,
-                              onTap: () => _openSermon(context, ref, sermon),
+                            child: StaggeredFadeSlideIn(
+                              index: entry.key,
+                              child: SermonCard(
+                                sermon: entry.value,
+                                heroTag: 'sermon-thumb-${entry.value.id}',
+                                onTap: () =>
+                                    _openSermon(context, ref, entry.value),
+                              ),
                             ),
                           ),
                         ),

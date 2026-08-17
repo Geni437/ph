@@ -19,7 +19,6 @@ abstract final class AppRoutes {
   static const String myPrayerRequests = '/prayer-requests/my';
   static const String prayerRequestsReview = '/prayer-requests/review';
   static const String prayerWall = '/prayer-wall';
-  static const String postToWall = '/prayer-wall/post';
   static const String growthTracker = '/growth-tracker';
   static const String dreamJournal = '/dream-journal';
   static const String newDreamEntry = '/dream-journal/new';
@@ -29,6 +28,8 @@ abstract final class AppRoutes {
   static const String newTestimony = '/testimonies/new';
   static const String testimonyReview = '/testimonies/review';
   static const String bibleStudy = '/bible-study';
+  static const String more = '/more';
+  static const String profile = '/profile';
 
   static String sermonDetail(String sermonId) => '/sermons/$sermonId';
   static String eventDetail(String eventId) => '/events/$eventId';

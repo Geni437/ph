@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/utils/date_formatting.dart';
 import '../../../../core/widgets/premium_card.dart';
+import '../../../../core/widgets/premium_confirm_sheet.dart';
 import '../../../profile/domain/entities/profile.dart';
 import '../../../profile/presentation/providers/current_profile_provider.dart';
 import '../../domain/entities/prayer_wall_post.dart';
@@ -21,24 +22,14 @@ class PrayerWallPostTile extends ConsumerWidget {
   final PrayerWallPost post;
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete post?'),
-        content: const Text('This removes this post from the prayer wall.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final bool confirmed = await showPremiumConfirmSheet(
+      context,
+      title: 'Delete post?',
+      message: 'This removes this post from the prayer wall.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
-    if (confirmed ?? false) {
+    if (confirmed) {
       await ref
           .read(wallPostModerationViewModelProvider(post.id).notifier)
           .delete();
@@ -69,14 +60,18 @@ class PrayerWallPostTile extends ConsumerWidget {
           Row(
             children: [
               Icon(
-                post.isAnonymous ? Icons.person_off_outlined : Icons.person_outline,
+                post.isAnonymous
+                    ? Icons.person_off_outlined
+                    : Icons.person_outline,
                 size: 18,
                 color: scheme.onSurfaceVariant,
               ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(
-                  post.isAnonymous ? 'Anonymous' : (post.posterName ?? 'Member'),
+                  post.isAnonymous
+                      ? 'Anonymous'
+                      : (post.posterName ?? 'Member'),
                   style: textTheme.titleSmall,
                 ),
               ),
@@ -110,8 +105,8 @@ class PrayerWallPostTile extends ConsumerWidget {
             onPressed: (hasReacted || isReacting)
                 ? null
                 : () => ref
-                    .read(reactionViewModelProvider(post.id).notifier)
-                    .react(),
+                      .read(reactionViewModelProvider(post.id).notifier)
+                      .react(),
             icon: Icon(
               Icons.volunteer_activism,
               color: hasReacted ? scheme.primary : scheme.onSurfaceVariant,

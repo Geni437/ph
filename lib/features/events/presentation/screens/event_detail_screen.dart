@@ -1,10 +1,11 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/event.dart';
 import '../providers/event_detail_provider.dart';
 import '../utils/event_formatting.dart';
@@ -20,8 +21,8 @@ class EventDetailScreen extends ConsumerWidget {
     final asyncEvent = ref.watch(eventDetailProvider(eventId));
     final Event? event = asyncEvent.value;
 
-    return Scaffold(
-      appBar: PremiumAppBar(title: event?.title ?? 'Event'),
+    return PremiumScaffold(
+      title: event?.title ?? 'Event',
       body: asyncEvent.when(
         data: (data) => _EventDetailBody(event: data),
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -56,15 +57,22 @@ class _EventDetailBody extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (event.imageUrl != null)
-              ClipRRect(
-                borderRadius: AppRadii.lgRadius,
-                child: Image.network(
-                  event.imageUrl!,
-                  width: double.infinity,
-                  height: 180,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const SizedBox.shrink(),
+              Hero(
+                tag: 'event-thumb-${event.id}',
+                child: ClipRRect(
+                  borderRadius: AppRadii.lgRadius,
+                  child: CachedNetworkImage(
+                    imageUrl: event.imageUrl!,
+                    width: double.infinity,
+                    height: 180,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => const SizedBox(
+                      width: double.infinity,
+                      height: 180,
+                    ),
+                    errorWidget: (context, url, error) =>
+                        const SizedBox.shrink(),
+                  ),
                 ),
               ),
             const SizedBox(height: AppSpacing.lg),
@@ -78,7 +86,10 @@ class _EventDetailBody extends StatelessWidget {
             ),
             if (event.location != null) ...[
               const SizedBox(height: AppSpacing.xs),
-              _DetailRow(icon: Icons.location_on_outlined, text: event.location!),
+              _DetailRow(
+                icon: Icons.location_on_outlined,
+                text: event.location!,
+              ),
             ],
             if (event.categoryName != null) ...[
               const SizedBox(height: AppSpacing.sm),

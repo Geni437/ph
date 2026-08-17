@@ -6,21 +6,18 @@ import '../../../../core/widgets/premium_app_bar.dart';
 import '../../../../core/widgets/premium_card.dart';
 
 /// Shared chrome for the four auth screens — gradient background, glass
-/// [PremiumAppBar] with an optional back button, and a centered glass
-/// [PremiumCard] hosting the screen's form. Mirrors `SplashHeroSection`'s
-/// exact composition so the auth screens read as part of the same visual
-/// language rather than a bolted-on flow.
+/// [PremiumAppBar], and a centered glass [PremiumCard] hosting the
+/// screen's form. Mirrors `SplashHeroSection`'s exact composition so
+/// the auth screens read as part of the same visual language rather
+/// than a bolted-on flow. The back button is automatic — [PremiumAppBar]
+/// shows one whenever the route can actually pop (register/forgot
+/// password, both pushed from login), never on login or the deep-link
+/// reset screen, which have nowhere to go back to.
 class AuthScaffold extends StatelessWidget {
-  const AuthScaffold({
-    required this.title,
-    required this.child,
-    this.showBackButton = false,
-    super.key,
-  });
+  const AuthScaffold({required this.title, required this.child, super.key});
 
   final String title;
   final Widget child;
-  final bool showBackButton;
 
   @override
   Widget build(BuildContext context) {
@@ -29,16 +26,7 @@ class AuthScaffold extends StatelessWidget {
 
     return Scaffold(
       extendBodyBehindAppBar: true,
-      appBar: PremiumAppBar(
-        title: title,
-        glass: true,
-        leading: showBackButton
-            ? IconButton(
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => Navigator.of(context).pop(),
-              )
-            : null,
-      ),
+      appBar: PremiumAppBar(title: title, glass: true),
       body: Container(
         decoration: BoxDecoration(
           gradient: dark

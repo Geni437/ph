@@ -8,9 +8,14 @@ part of 'daily_declaration_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 @ProviderFor(dailyDeclaration)
 final dailyDeclarationProvider = DailyDeclarationProvider._();
+
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 final class DailyDeclarationProvider
     extends
@@ -20,6 +25,8 @@ final class DailyDeclarationProvider
           FutureOr<DailyContent?>
         >
     with $FutureModifier<DailyContent?>, $FutureProvider<DailyContent?> {
+  /// Relatively static content — loads instantly from cache, then syncs
+  /// with Supabase in the background (see `staleWhileRevalidate`).
   DailyDeclarationProvider._()
     : super(
         from: null,
@@ -46,4 +53,4 @@ final class DailyDeclarationProvider
   }
 }
 
-String _$dailyDeclarationHash() => r'68c980b5088a3c2c1c0ac64719c23e6b2dd0bf6e';
+String _$dailyDeclarationHash() => r'f34cbaac816b51c3d3e075ce0b17b8bad886a6b9';

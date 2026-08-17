@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$DailyContent {
 
- DailyContentKind get kind; DateTime get contentDate; String get body; String? get reference;
+ String get id; DailyContentKind get kind; DateTime get contentDate; String get body; String? get reference;
 /// Create a copy of DailyContent
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $DailyContentCopyWith<DailyContent> get copyWith => _$DailyContentCopyWithImpl<D
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DailyContent&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.contentDate, contentDate) || other.contentDate == contentDate)&&(identical(other.body, body) || other.body == body)&&(identical(other.reference, reference) || other.reference == reference));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DailyContent&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.contentDate, contentDate) || other.contentDate == contentDate)&&(identical(other.body, body) || other.body == body)&&(identical(other.reference, reference) || other.reference == reference));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,kind,contentDate,body,reference);
+int get hashCode => Object.hash(runtimeType,id,kind,contentDate,body,reference);
 
 @override
 String toString() {
-  return 'DailyContent(kind: $kind, contentDate: $contentDate, body: $body, reference: $reference)';
+  return 'DailyContent(id: $id, kind: $kind, contentDate: $contentDate, body: $body, reference: $reference)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $DailyContentCopyWith<$Res>  {
   factory $DailyContentCopyWith(DailyContent value, $Res Function(DailyContent) _then) = _$DailyContentCopyWithImpl;
 @useResult
 $Res call({
- DailyContentKind kind, DateTime contentDate, String body, String? reference
+ String id, DailyContentKind kind, DateTime contentDate, String body, String? reference
 });
 
 
@@ -62,9 +62,10 @@ class _$DailyContentCopyWithImpl<$Res>
 
 /// Create a copy of DailyContent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? kind = null,Object? contentDate = null,Object? body = null,Object? reference = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? kind = null,Object? contentDate = null,Object? body = null,Object? reference = freezed,}) {
   return _then(_self.copyWith(
-kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as DailyContentKind,contentDate: null == contentDate ? _self.contentDate : contentDate // ignore: cast_nullable_to_non_nullable
 as DateTime,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,reference: freezed == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable
@@ -150,10 +151,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( DailyContentKind kind,  DateTime contentDate,  String body,  String? reference)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  DailyContentKind kind,  DateTime contentDate,  String body,  String? reference)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _DailyContent() when $default != null:
-return $default(_that.kind,_that.contentDate,_that.body,_that.reference);case _:
+return $default(_that.id,_that.kind,_that.contentDate,_that.body,_that.reference);case _:
   return orElse();
 
 }
@@ -171,10 +172,10 @@ return $default(_that.kind,_that.contentDate,_that.body,_that.reference);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( DailyContentKind kind,  DateTime contentDate,  String body,  String? reference)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  DailyContentKind kind,  DateTime contentDate,  String body,  String? reference)  $default,) {final _that = this;
 switch (_that) {
 case _DailyContent():
-return $default(_that.kind,_that.contentDate,_that.body,_that.reference);}
+return $default(_that.id,_that.kind,_that.contentDate,_that.body,_that.reference);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -188,10 +189,10 @@ return $default(_that.kind,_that.contentDate,_that.body,_that.reference);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( DailyContentKind kind,  DateTime contentDate,  String body,  String? reference)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  DailyContentKind kind,  DateTime contentDate,  String body,  String? reference)?  $default,) {final _that = this;
 switch (_that) {
 case _DailyContent() when $default != null:
-return $default(_that.kind,_that.contentDate,_that.body,_that.reference);case _:
+return $default(_that.id,_that.kind,_that.contentDate,_that.body,_that.reference);case _:
   return null;
 
 }
@@ -203,9 +204,10 @@ return $default(_that.kind,_that.contentDate,_that.body,_that.reference);case _:
 
 
 class _DailyContent implements DailyContent {
-  const _DailyContent({required this.kind, required this.contentDate, required this.body, this.reference});
+  const _DailyContent({required this.id, required this.kind, required this.contentDate, required this.body, this.reference});
   
 
+@override final  String id;
 @override final  DailyContentKind kind;
 @override final  DateTime contentDate;
 @override final  String body;
@@ -221,16 +223,16 @@ _$DailyContentCopyWith<_DailyContent> get copyWith => __$DailyContentCopyWithImp
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DailyContent&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.contentDate, contentDate) || other.contentDate == contentDate)&&(identical(other.body, body) || other.body == body)&&(identical(other.reference, reference) || other.reference == reference));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _DailyContent&&(identical(other.id, id) || other.id == id)&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.contentDate, contentDate) || other.contentDate == contentDate)&&(identical(other.body, body) || other.body == body)&&(identical(other.reference, reference) || other.reference == reference));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,kind,contentDate,body,reference);
+int get hashCode => Object.hash(runtimeType,id,kind,contentDate,body,reference);
 
 @override
 String toString() {
-  return 'DailyContent(kind: $kind, contentDate: $contentDate, body: $body, reference: $reference)';
+  return 'DailyContent(id: $id, kind: $kind, contentDate: $contentDate, body: $body, reference: $reference)';
 }
 
 
@@ -241,7 +243,7 @@ abstract mixin class _$DailyContentCopyWith<$Res> implements $DailyContentCopyWi
   factory _$DailyContentCopyWith(_DailyContent value, $Res Function(_DailyContent) _then) = __$DailyContentCopyWithImpl;
 @override @useResult
 $Res call({
- DailyContentKind kind, DateTime contentDate, String body, String? reference
+ String id, DailyContentKind kind, DateTime contentDate, String body, String? reference
 });
 
 
@@ -258,9 +260,10 @@ class __$DailyContentCopyWithImpl<$Res>
 
 /// Create a copy of DailyContent
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? kind = null,Object? contentDate = null,Object? body = null,Object? reference = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? kind = null,Object? contentDate = null,Object? body = null,Object? reference = freezed,}) {
   return _then(_DailyContent(
-kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
 as DailyContentKind,contentDate: null == contentDate ? _self.contentDate : contentDate // ignore: cast_nullable_to_non_nullable
 as DateTime,body: null == body ? _self.body : body // ignore: cast_nullable_to_non_nullable
 as String,reference: freezed == reference ? _self.reference : reference // ignore: cast_nullable_to_non_nullable

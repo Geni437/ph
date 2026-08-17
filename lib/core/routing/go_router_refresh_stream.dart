@@ -25,6 +25,12 @@ class GoRouterRefreshStream<T> extends ChangeNotifier {
 
   T get value => _value;
 
+  /// Forces `redirect` to be re-evaluated without a new stream event —
+  /// used by the admin router to react to the signed-in profile's role
+  /// resolving/changing, which isn't itself part of the auth-status
+  /// stream this class wraps.
+  void refresh() => notifyListeners();
+
   late final StreamSubscription<T> _subscription;
 
   @override

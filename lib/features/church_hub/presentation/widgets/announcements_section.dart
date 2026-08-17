@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -76,12 +77,14 @@ class _AnnouncementTile extends StatelessWidget {
             const SizedBox(width: AppSpacing.sm),
             ClipRRect(
               borderRadius: AppRadii.smRadius,
-              child: Image.network(
-                announcement.imageUrl!,
+              child: CachedNetworkImage(
+                imageUrl: announcement.imageUrl!,
                 width: 48,
                 height: 48,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) =>
+                placeholder: (context, url) =>
+                    const SizedBox(width: 48, height: 48),
+                errorWidget: (context, url, error) =>
                     const SizedBox(width: 48, height: 48),
               ),
             ),

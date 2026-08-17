@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../providers/gift_history_provider.dart';
 import '../providers/recurring_gifts_provider.dart';
 import '../widgets/gift_history_tile.dart';
@@ -33,13 +33,16 @@ class _GivingHistoryScreenState extends State<GivingHistoryScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'Giving History'),
+    return PremiumScaffold(
+      title: 'Giving History',
       body: Column(
         children: [
           TabBar(
             controller: _tabController,
-            tabs: const [Tab(text: 'Past Gifts'), Tab(text: 'Recurring')],
+            tabs: const [
+              Tab(text: 'Past Gifts'),
+              Tab(text: 'Recurring'),
+            ],
           ),
           Expanded(
             child: TabBarView(

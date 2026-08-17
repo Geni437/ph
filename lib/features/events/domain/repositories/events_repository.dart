@@ -33,4 +33,13 @@ abstract class EventsRepository {
     required RsvpStatus status,
     required int guestCount,
   });
+
+  /// Admin authoring — every event regardless of date, unlike [getEvents].
+  Future<Result<List<Event>>> getAllEvents();
+
+  Future<Result<void>> createEvent(Map<String, dynamic> data);
+
+  Future<Result<void>> updateEvent(String eventId, Map<String, dynamic> data);
+
+  Future<Result<void>> deleteEvent(String eventId);
 }

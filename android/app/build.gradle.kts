@@ -30,6 +30,24 @@ android {
         versionName = flutter.versionName
     }
 
+    // Two installable apps from one codebase: the member-facing app
+    // (unchanged applicationId/behavior) and a separate admin app,
+    // distinguished only by applicationIdSuffix + app_name (per-flavor
+    // res/values/strings.xml) — same launcher icon for both, since no
+    // second logo variant exists. Which Dart entry point each flavor
+    // runs is decided by the `-t` flag passed to `flutter build`/`run`,
+    // not by anything in this file.
+    flavorDimensions += "app"
+    productFlavors {
+        create("member") {
+            dimension = "app"
+        }
+        create("admin") {
+            dimension = "app"
+            applicationIdSuffix = ".admin"
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

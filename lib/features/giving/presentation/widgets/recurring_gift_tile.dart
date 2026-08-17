@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/premium_card.dart';
+import '../../../../core/widgets/premium_confirm_sheet.dart';
 import '../../domain/entities/recurring_gift.dart';
 import '../providers/recurring_gift_cancel_view_model.dart';
 import '../utils/currency_formatting.dart';
@@ -13,27 +14,17 @@ class RecurringGiftTile extends ConsumerWidget {
   final RecurringGift recurringGift;
 
   Future<void> _confirmCancel(BuildContext context, WidgetRef ref) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Cancel recurring gift?'),
-        content: Text(
+    final bool confirmed = await showPremiumConfirmSheet(
+      context,
+      title: 'Cancel recurring gift?',
+      message:
           'This stops your ${recurringGift.interval.label.toLowerCase()} '
           'gift to ${recurringGift.fundName ?? 'this fund'}.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep it'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Cancel gift'),
-          ),
-        ],
-      ),
+      cancelLabel: 'Keep it',
+      confirmLabel: 'Cancel gift',
+      isDestructive: true,
     );
-    if (confirmed ?? false) {
+    if (confirmed) {
       await ref
           .read(recurringGiftCancelViewModelProvider(recurringGift.id).notifier)
           .cancel();

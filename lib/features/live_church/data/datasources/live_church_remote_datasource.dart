@@ -90,4 +90,16 @@ class LiveChurchRemoteDataSource {
         .eq('user_id', userId)
         .eq('sermon_id', sermonId);
   }
+
+  Future<void> insertSermon(Map<String, dynamic> data) {
+    return _client.from('sermons').insert(data);
+  }
+
+  Future<void> updateSermonRow(String sermonId, Map<String, dynamic> data) {
+    return _client.from('sermons').update(data).eq('id', sermonId);
+  }
+
+  Future<void> deleteSermonRow(String sermonId) {
+    return _client.from('sermons').delete().eq('id', sermonId);
+  }
 }

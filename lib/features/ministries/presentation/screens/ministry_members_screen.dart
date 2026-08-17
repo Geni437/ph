@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/ministry_membership.dart';
 import '../providers/ministry_members_provider.dart';
 import '../widgets/ministry_member_tile.dart';
@@ -35,13 +35,16 @@ class _MinistryMembersScreenState extends State<MinistryMembersScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'Manage Members'),
+    return PremiumScaffold(
+      title: 'Manage Members',
       body: Column(
         children: [
           TabBar(
             controller: _tabController,
-            tabs: const [Tab(text: 'Requests'), Tab(text: 'Members')],
+            tabs: const [
+              Tab(text: 'Requests'),
+              Tab(text: 'Members'),
+            ],
           ),
           Expanded(
             child: TabBarView(

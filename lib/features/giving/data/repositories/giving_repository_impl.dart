@@ -4,6 +4,8 @@ import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
 import '../../../../core/error/result.dart';
 import '../../../../core/network/supabase_client_provider.dart';
+import '../../domain/entities/admin_gift.dart';
+import '../../domain/entities/admin_recurring_gift.dart';
 import '../../domain/entities/fund.dart';
 import '../../domain/entities/gift.dart';
 import '../../domain/entities/recurring_gift.dart';
@@ -57,11 +59,92 @@ class GivingRepositoryImpl implements GivingRepository {
     }
   }
 
+  @override
+  Future<Result<List<AdminGift>>> getAllGifts() async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      final rows = await ds.getAllGiftRows();
+      return Result.success(rows.map(_adminGiftFromRow).toList());
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<List<AdminRecurringGift>>> getAllRecurringGifts() async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      final rows = await ds.getAllRecurringGiftRows();
+      return Result.success(rows.map(_adminRecurringGiftFromRow).toList());
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<List<Fund>>> getAllFunds() async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      final rows = await ds.getAllFundRows();
+      return Result.success(rows.map(_fundFromRow).toList());
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> createFund(Map<String, dynamic> data) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.insertFund(data);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> updateFund(
+    String fundId,
+    Map<String, dynamic> data,
+  ) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.updateFundRow(fundId, data);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteFund(String fundId) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.deleteFundRow(fundId);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
   Fund _fundFromRow(Map<String, dynamic> row) {
     return Fund(
       id: row['id'] as String,
       name: row['name'] as String,
       description: row['description'] as String?,
+      isActive: row['is_active'] as bool? ?? true,
+      sortOrder: row['sort_order'] as int? ?? 0,
+      goalAmountCents: row['goal_amount_cents'] as int?,
+      campaignEndsAt: row['campaign_ends_at'] == null
+          ? null
+          : DateTime.parse(row['campaign_ends_at'] as String),
     );
   }
 
@@ -88,6 +171,34 @@ class GivingRepositoryImpl implements GivingRepository {
       interval: GivingInterval.fromRaw(row['interval'] as String),
       status: RecurringGiftStatus.fromRaw(row['status'] as String),
       fundId: row['fund_id'] as String,
+      fundName: fund?['name'] as String?,
+    );
+  }
+
+  AdminGift _adminGiftFromRow(Map<String, dynamic> row) {
+    final fund = row['funds'] as Map<String, dynamic>?;
+    final profile = row['profiles'] as Map<String, dynamic>?;
+    return AdminGift(
+      id: row['id'] as String,
+      memberName: profile?['display_name'] as String? ?? 'Member',
+      amountCents: row['amount_cents'] as int,
+      currency: row['currency'] as String,
+      status: GiftStatus.fromRaw(row['status'] as String),
+      createdAt: DateTime.parse(row['created_at'] as String),
+      fundName: fund?['name'] as String?,
+    );
+  }
+
+  AdminRecurringGift _adminRecurringGiftFromRow(Map<String, dynamic> row) {
+    final fund = row['funds'] as Map<String, dynamic>?;
+    final profile = row['profiles'] as Map<String, dynamic>?;
+    return AdminRecurringGift(
+      id: row['id'] as String,
+      memberName: profile?['display_name'] as String? ?? 'Member',
+      amountCents: row['amount_cents'] as int,
+      currency: row['currency'] as String,
+      interval: GivingInterval.fromRaw(row['interval'] as String),
+      status: RecurringGiftStatus.fromRaw(row['status'] as String),
       fundName: fund?['name'] as String?,
     );
   }

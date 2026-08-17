@@ -41,6 +41,8 @@ class FakeLiveChurchRepository implements LiveChurchRepository {
 
   Failure? failureToReturn;
   final List<String> bookmarkedSermonIds = [];
+  ({String? id, Map<String, dynamic> data})? lastSaveArgs;
+  String? lastDeletedSermonId;
 
   @override
   Future<Result<List<Sermon>>> getSermons() async {
@@ -127,6 +129,33 @@ class FakeLiveChurchRepository implements LiveChurchRepository {
     final failure = failureToReturn;
     if (failure != null) return Result.failure(failure);
     bookmarkedSermonIds.remove(sermonId);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> createSermon(Map<String, dynamic> data) async {
+    lastSaveArgs = (id: null, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> updateSermon(
+    String sermonId,
+    Map<String, dynamic> data,
+  ) async {
+    lastSaveArgs = (id: sermonId, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> deleteSermon(String sermonId) async {
+    lastDeletedSermonId = sermonId;
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
     return const Result.success(null);
   }
 }

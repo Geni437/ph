@@ -113,6 +113,57 @@ class EventsRepositoryImpl implements EventsRepository {
     }
   }
 
+  @override
+  Future<Result<List<Event>>> getAllEvents() async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      final rows = await ds.getAllEventRows();
+      return Result.success(rows.map(_eventFromRow).toList());
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> createEvent(Map<String, dynamic> data) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.insertEvent(data);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> updateEvent(
+    String eventId,
+    Map<String, dynamic> data,
+  ) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.updateEventRow(eventId, data);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteEvent(String eventId) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.deleteEventRow(eventId);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
   Event _eventFromRow(Map<String, dynamic> row) {
     final category = row['event_categories'] as Map<String, dynamic>?;
     return Event(

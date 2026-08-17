@@ -8,9 +8,14 @@ part of 'upcoming_events_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 @ProviderFor(upcomingEvents)
 final upcomingEventsProvider = UpcomingEventsProvider._();
+
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 final class UpcomingEventsProvider
     extends
@@ -22,6 +27,8 @@ final class UpcomingEventsProvider
     with
         $FutureModifier<List<EventSummary>>,
         $FutureProvider<List<EventSummary>> {
+  /// Relatively static content — loads instantly from cache, then syncs
+  /// with Supabase in the background (see `staleWhileRevalidate`).
   UpcomingEventsProvider._()
     : super(
         from: null,
@@ -48,4 +55,4 @@ final class UpcomingEventsProvider
   }
 }
 
-String _$upcomingEventsHash() => r'aa43fab24355450479ea2c1c50bd1c8d0ef8043c';
+String _$upcomingEventsHash() => r'8092a18c2a4d4bccf277fe3e0c11a1544e839c2a';

@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/admin_dream_entry.dart';
 import '../providers/shared_entries_for_review_provider.dart';
 import '../widgets/admin_dream_entry_tile.dart';
@@ -17,8 +17,8 @@ class DreamReviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncEntries = ref.watch(sharedEntriesForReviewProvider);
 
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'Review Shared Dreams'),
+    return PremiumScaffold(
+      title: 'Review Shared Dreams',
       body: asyncEntries.when(
         data: (entries) {
           if (entries.isEmpty) {

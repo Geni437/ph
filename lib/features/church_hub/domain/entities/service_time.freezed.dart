@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$ServiceTime {
 
- String get id; String get label; int get dayOfWeek; String get startTime; String? get location;
+ String get id; String get label; int get dayOfWeek; String get startTime; String? get location; bool get isActive; int get sortOrder;
 /// Create a copy of ServiceTime
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $ServiceTimeCopyWith<ServiceTime> get copyWith => _$ServiceTimeCopyWithImpl<Serv
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is ServiceTime&&(identical(other.id, id) || other.id == id)&&(identical(other.label, label) || other.label == label)&&(identical(other.dayOfWeek, dayOfWeek) || other.dayOfWeek == dayOfWeek)&&(identical(other.startTime, startTime) || other.startTime == startTime)&&(identical(other.location, location) || other.location == location));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is ServiceTime&&(identical(other.id, id) || other.id == id)&&(identical(other.label, label) || other.label == label)&&(identical(other.dayOfWeek, dayOfWeek) || other.dayOfWeek == dayOfWeek)&&(identical(other.startTime, startTime) || other.startTime == startTime)&&(identical(other.location, location) || other.location == location)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.sortOrder, sortOrder) || other.sortOrder == sortOrder));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,label,dayOfWeek,startTime,location);
+int get hashCode => Object.hash(runtimeType,id,label,dayOfWeek,startTime,location,isActive,sortOrder);
 
 @override
 String toString() {
-  return 'ServiceTime(id: $id, label: $label, dayOfWeek: $dayOfWeek, startTime: $startTime, location: $location)';
+  return 'ServiceTime(id: $id, label: $label, dayOfWeek: $dayOfWeek, startTime: $startTime, location: $location, isActive: $isActive, sortOrder: $sortOrder)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $ServiceTimeCopyWith<$Res>  {
   factory $ServiceTimeCopyWith(ServiceTime value, $Res Function(ServiceTime) _then) = _$ServiceTimeCopyWithImpl;
 @useResult
 $Res call({
- String id, String label, int dayOfWeek, String startTime, String? location
+ String id, String label, int dayOfWeek, String startTime, String? location, bool isActive, int sortOrder
 });
 
 
@@ -62,14 +62,16 @@ class _$ServiceTimeCopyWithImpl<$Res>
 
 /// Create a copy of ServiceTime
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? label = null,Object? dayOfWeek = null,Object? startTime = null,Object? location = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? label = null,Object? dayOfWeek = null,Object? startTime = null,Object? location = freezed,Object? isActive = null,Object? sortOrder = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
 as String,dayOfWeek: null == dayOfWeek ? _self.dayOfWeek : dayOfWeek // ignore: cast_nullable_to_non_nullable
 as int,startTime: null == startTime ? _self.startTime : startTime // ignore: cast_nullable_to_non_nullable
 as String,location: freezed == location ? _self.location : location // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nullable_to_non_nullable
+as bool,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
@@ -151,10 +153,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String label,  int dayOfWeek,  String startTime,  String? location)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String label,  int dayOfWeek,  String startTime,  String? location,  bool isActive,  int sortOrder)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _ServiceTime() when $default != null:
-return $default(_that.id,_that.label,_that.dayOfWeek,_that.startTime,_that.location);case _:
+return $default(_that.id,_that.label,_that.dayOfWeek,_that.startTime,_that.location,_that.isActive,_that.sortOrder);case _:
   return orElse();
 
 }
@@ -172,10 +174,10 @@ return $default(_that.id,_that.label,_that.dayOfWeek,_that.startTime,_that.locat
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String label,  int dayOfWeek,  String startTime,  String? location)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String label,  int dayOfWeek,  String startTime,  String? location,  bool isActive,  int sortOrder)  $default,) {final _that = this;
 switch (_that) {
 case _ServiceTime():
-return $default(_that.id,_that.label,_that.dayOfWeek,_that.startTime,_that.location);}
+return $default(_that.id,_that.label,_that.dayOfWeek,_that.startTime,_that.location,_that.isActive,_that.sortOrder);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -189,10 +191,10 @@ return $default(_that.id,_that.label,_that.dayOfWeek,_that.startTime,_that.locat
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String label,  int dayOfWeek,  String startTime,  String? location)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String label,  int dayOfWeek,  String startTime,  String? location,  bool isActive,  int sortOrder)?  $default,) {final _that = this;
 switch (_that) {
 case _ServiceTime() when $default != null:
-return $default(_that.id,_that.label,_that.dayOfWeek,_that.startTime,_that.location);case _:
+return $default(_that.id,_that.label,_that.dayOfWeek,_that.startTime,_that.location,_that.isActive,_that.sortOrder);case _:
   return null;
 
 }
@@ -204,7 +206,7 @@ return $default(_that.id,_that.label,_that.dayOfWeek,_that.startTime,_that.locat
 
 
 class _ServiceTime implements ServiceTime {
-  const _ServiceTime({required this.id, required this.label, required this.dayOfWeek, required this.startTime, this.location});
+  const _ServiceTime({required this.id, required this.label, required this.dayOfWeek, required this.startTime, this.location, this.isActive = true, this.sortOrder = 0});
   
 
 @override final  String id;
@@ -212,6 +214,8 @@ class _ServiceTime implements ServiceTime {
 @override final  int dayOfWeek;
 @override final  String startTime;
 @override final  String? location;
+@override@JsonKey() final  bool isActive;
+@override@JsonKey() final  int sortOrder;
 
 /// Create a copy of ServiceTime
 /// with the given fields replaced by the non-null parameter values.
@@ -223,16 +227,16 @@ _$ServiceTimeCopyWith<_ServiceTime> get copyWith => __$ServiceTimeCopyWithImpl<_
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ServiceTime&&(identical(other.id, id) || other.id == id)&&(identical(other.label, label) || other.label == label)&&(identical(other.dayOfWeek, dayOfWeek) || other.dayOfWeek == dayOfWeek)&&(identical(other.startTime, startTime) || other.startTime == startTime)&&(identical(other.location, location) || other.location == location));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _ServiceTime&&(identical(other.id, id) || other.id == id)&&(identical(other.label, label) || other.label == label)&&(identical(other.dayOfWeek, dayOfWeek) || other.dayOfWeek == dayOfWeek)&&(identical(other.startTime, startTime) || other.startTime == startTime)&&(identical(other.location, location) || other.location == location)&&(identical(other.isActive, isActive) || other.isActive == isActive)&&(identical(other.sortOrder, sortOrder) || other.sortOrder == sortOrder));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,label,dayOfWeek,startTime,location);
+int get hashCode => Object.hash(runtimeType,id,label,dayOfWeek,startTime,location,isActive,sortOrder);
 
 @override
 String toString() {
-  return 'ServiceTime(id: $id, label: $label, dayOfWeek: $dayOfWeek, startTime: $startTime, location: $location)';
+  return 'ServiceTime(id: $id, label: $label, dayOfWeek: $dayOfWeek, startTime: $startTime, location: $location, isActive: $isActive, sortOrder: $sortOrder)';
 }
 
 
@@ -243,7 +247,7 @@ abstract mixin class _$ServiceTimeCopyWith<$Res> implements $ServiceTimeCopyWith
   factory _$ServiceTimeCopyWith(_ServiceTime value, $Res Function(_ServiceTime) _then) = __$ServiceTimeCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String label, int dayOfWeek, String startTime, String? location
+ String id, String label, int dayOfWeek, String startTime, String? location, bool isActive, int sortOrder
 });
 
 
@@ -260,14 +264,16 @@ class __$ServiceTimeCopyWithImpl<$Res>
 
 /// Create a copy of ServiceTime
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? label = null,Object? dayOfWeek = null,Object? startTime = null,Object? location = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? label = null,Object? dayOfWeek = null,Object? startTime = null,Object? location = freezed,Object? isActive = null,Object? sortOrder = null,}) {
   return _then(_ServiceTime(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,label: null == label ? _self.label : label // ignore: cast_nullable_to_non_nullable
 as String,dayOfWeek: null == dayOfWeek ? _self.dayOfWeek : dayOfWeek // ignore: cast_nullable_to_non_nullable
 as int,startTime: null == startTime ? _self.startTime : startTime // ignore: cast_nullable_to_non_nullable
 as String,location: freezed == location ? _self.location : location // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,isActive: null == isActive ? _self.isActive : isActive // ignore: cast_nullable_to_non_nullable
+as bool,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

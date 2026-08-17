@@ -5,8 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../../core/widgets/premium_text_field.dart';
+import '../../../../core/widgets/staggered_fade_slide_in.dart';
 import '../../domain/entities/event.dart';
 import '../providers/event_categories_provider.dart';
 import '../providers/events_filter_provider.dart';
@@ -35,17 +36,16 @@ class EventsScreen extends ConsumerWidget {
     final asyncEvents = ref.watch(eventsProvider);
     final List<Event> filteredEvents = ref.watch(filteredEventsProvider);
 
-    return Scaffold(
-      appBar: PremiumAppBar(
-        title: 'Events',
-        actions: [
-          IconButton(
-            tooltip: 'My Events',
-            icon: const Icon(Icons.event_available_outlined),
-            onPressed: () => context.push(AppRoutes.myEvents),
-          ),
-        ],
-      ),
+    return PremiumScaffold(
+      title: 'Events',
+      large: true,
+      actions: [
+        IconButton(
+          tooltip: 'My Events',
+          icon: const Icon(Icons.event_available_outlined),
+          onPressed: () => context.push(AppRoutes.myEvents),
+        ),
+      ],
       body: Column(
         children: [
           Padding(
@@ -95,10 +95,14 @@ class EventsScreen extends ConsumerWidget {
                               const SizedBox(height: AppSpacing.sm),
                           itemBuilder: (context, index) {
                             final Event event = filteredEvents[index];
-                            return EventCard(
-                              event: event,
-                              onTap: () => context.push(
-                                AppRoutes.eventDetail(event.id),
+                            return StaggeredFadeSlideIn(
+                              index: index,
+                              child: EventCard(
+                                event: event,
+                                heroTag: 'event-thumb-${event.id}',
+                                onTap: () => context.push(
+                                  AppRoutes.eventDetail(event.id),
+                                ),
                               ),
                             );
                           },

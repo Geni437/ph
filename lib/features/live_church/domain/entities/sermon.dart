@@ -19,6 +19,7 @@ sealed class Sermon with _$Sermon {
     /// Direct-playable audio file URL — "podcast" mode + downloads.
     String? audioUrl,
     int? durationSeconds,
+    @Default(false) bool isFeatured,
   }) = _Sermon;
 }
 

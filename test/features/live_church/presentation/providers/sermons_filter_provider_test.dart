@@ -5,10 +5,15 @@ import 'package:kingdom_platform/features/live_church/data/repositories/live_chu
 import 'package:kingdom_platform/features/live_church/presentation/providers/sermons_filter_provider.dart';
 import 'package:kingdom_platform/features/live_church/presentation/providers/sermons_provider.dart';
 import 'package:kingdom_platform/features/live_church/presentation/state/sermons_filter_state.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fakes/fake_live_church_repository.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   Future<ProviderContainer> buildSettledContainer(WidgetTester tester) async {
     final container = ProviderContainer(
       overrides: [

@@ -8,9 +8,14 @@ part of 'events_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 @ProviderFor(events)
 final eventsProvider = EventsProvider._();
+
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 final class EventsProvider
     extends
@@ -20,6 +25,8 @@ final class EventsProvider
           FutureOr<List<Event>>
         >
     with $FutureModifier<List<Event>>, $FutureProvider<List<Event>> {
+  /// Relatively static content — loads instantly from cache, then syncs
+  /// with Supabase in the background (see `staleWhileRevalidate`).
   EventsProvider._()
     : super(
         from: null,
@@ -46,4 +53,4 @@ final class EventsProvider
   }
 }
 
-String _$eventsHash() => r'1040fc3a337499901b2362e2d692ba6e39e00cb6';
+String _$eventsHash() => r'5f0d54d609be156b8b35780ce7656f9d3aac19ba';

@@ -4,10 +4,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kingdom_platform/features/events/data/repositories/events_repository_impl.dart';
 import 'package:kingdom_platform/features/events/presentation/providers/events_filter_provider.dart';
 import 'package:kingdom_platform/features/events/presentation/providers/events_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fakes/fake_events_repository.dart';
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   Future<ProviderContainer> buildSettledContainer(WidgetTester tester) async {
     final container = ProviderContainer(
       overrides: [

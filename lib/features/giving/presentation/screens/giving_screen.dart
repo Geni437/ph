@@ -9,8 +9,8 @@ import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
 import '../../../../core/widgets/premium_button.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/recurring_gift.dart';
 import '../providers/giving_form_provider.dart';
 import '../providers/giving_view_model.dart';
@@ -72,17 +72,15 @@ class GivingScreen extends ConsumerWidget {
     );
     final TextTheme textTheme = Theme.of(context).textTheme;
 
-    return Scaffold(
-      appBar: PremiumAppBar(
-        title: 'Give',
-        actions: [
-          IconButton(
-            tooltip: 'Giving history',
-            icon: const Icon(Icons.receipt_long_outlined),
-            onPressed: () => context.push(AppRoutes.givingHistory),
-          ),
-        ],
-      ),
+    return PremiumScaffold(
+      title: 'Give',
+      actions: [
+        IconButton(
+          tooltip: 'Giving history',
+          icon: const Icon(Icons.receipt_long_outlined),
+          onPressed: () => context.push(AppRoutes.givingHistory),
+        ),
+      ],
       body: SafeArea(
         child: MaxWidthCenter(
           child: SingleChildScrollView(

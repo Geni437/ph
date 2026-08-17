@@ -60,17 +60,20 @@ void main() {
     expect(find.text('Delete Testimony'), findsNothing);
   });
 
-  testWidgets('the "Share publicly" toggle defaults to on for a new testimony', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      wrap(repository: FakeTestimonyTrackerRepository()),
-    );
-    await tester.pumpAndSettle();
+  testWidgets(
+    'the "Share publicly" toggle defaults to on for a new testimony',
+    (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        wrap(repository: FakeTestimonyTrackerRepository()),
+      );
+      await tester.pumpAndSettle();
 
-    final SwitchListTile toggle = tester.widget(find.byType(SwitchListTile));
-    expect(toggle.value, isTrue);
-  });
+      final SwitchListTile toggle = tester.widget(find.byType(SwitchListTile));
+      expect(toggle.value, isTrue);
+    },
+  );
 
   testWidgets('shows a Delete button when editing an existing testimony', (
     tester,
@@ -130,12 +133,9 @@ void main() {
       expect(find.text('Delete this testimony?'), findsOneWidget);
       expect(repository.lastDeletedId, isNull);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.widgetWithText(TextButton, 'Delete'),
-        ),
-      );
+      // The destructive confirm action is an ElevatedButton, not the
+      // TextButton an AlertDialog would use.
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
       await tester.pumpAndSettle();
 
       expect(repository.lastDeletedId, testTestimony.id);

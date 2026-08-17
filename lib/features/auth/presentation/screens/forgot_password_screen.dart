@@ -51,39 +51,40 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
     return AuthScaffold(
       title: 'Reset Password',
-      showBackButton: true,
-      child: sent ? _SentConfirmation(email: _emailController.text.trim()) : Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              "We'll email you a link to reset your password.",
-              style: Theme.of(context).textTheme.bodyLarge,
+      child: sent
+          ? _SentConfirmation(email: _emailController.text.trim())
+          : Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    "We'll email you a link to reset your password.",
+                    style: Theme.of(context).textTheme.bodyLarge,
+                  ),
+                  const SizedBox(height: AppSpacing.xxl),
+                  PremiumTextField(
+                    label: 'Email',
+                    hint: 'you@example.com',
+                    controller: _emailController,
+                    keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.done,
+                    prefixIcon: Icons.mail_outline,
+                    autofillHints: const [AutofillHints.email],
+                    errorText: _emailError,
+                    validator: AuthValidators.email,
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  PremiumButton(
+                    label: 'Send Reset Link',
+                    isLoading: state.isLoading,
+                    onPressed: _submit,
+                  ),
+                  AuthErrorBanner(failure: state.error as Failure?),
+                ],
+              ),
             ),
-            const SizedBox(height: AppSpacing.xxl),
-            PremiumTextField(
-              label: 'Email',
-              hint: 'you@example.com',
-              controller: _emailController,
-              keyboardType: TextInputType.emailAddress,
-              textInputAction: TextInputAction.done,
-              prefixIcon: Icons.mail_outline,
-              autofillHints: const [AutofillHints.email],
-              errorText: _emailError,
-              validator: AuthValidators.email,
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            PremiumButton(
-              label: 'Send Reset Link',
-              isLoading: state.isLoading,
-              onPressed: _submit,
-            ),
-            AuthErrorBanner(failure: state.error as Failure?),
-          ],
-        ),
-      ),
     );
   }
 }
@@ -99,7 +100,10 @@ class _SentConfirmation extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text('Check your email', style: Theme.of(context).textTheme.headlineSmall),
+        Text(
+          'Check your email',
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
         const SizedBox(height: AppSpacing.sm),
         Text(
           'If an account exists for $email, a reset link is on its way.',

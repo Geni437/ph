@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/sermon.dart';
 import '../providers/bookmarked_sermons_provider.dart';
 import '../providers/playback_history_provider.dart';
@@ -36,13 +36,16 @@ class _MySermonsScreenState extends State<MySermonsScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'My Sermons'),
+    return PremiumScaffold(
+      title: 'My Sermons',
       body: Column(
         children: [
           TabBar(
             controller: _tabController,
-            tabs: const [Tab(text: 'History'), Tab(text: 'Bookmarks')],
+            tabs: const [
+              Tab(text: 'History'),
+              Tab(text: 'Bookmarks'),
+            ],
           ),
           Expanded(
             child: TabBarView(
@@ -65,7 +68,9 @@ class _HistoryTab extends ConsumerWidget {
     return asyncHistory.when(
       data: (history) {
         if (history.isEmpty) {
-          return const _EmptyState(message: "You haven't watched or listened to anything yet.");
+          return const _EmptyState(
+            message: "You haven't watched or listened to anything yet.",
+          );
         }
         return _SermonList(
           itemCount: history.length,
@@ -90,7 +95,9 @@ class _BookmarksTab extends ConsumerWidget {
     return asyncBookmarks.when(
       data: (bookmarks) {
         if (bookmarks.isEmpty) {
-          return const _EmptyState(message: "You haven't bookmarked any sermons yet.");
+          return const _EmptyState(
+            message: "You haven't bookmarked any sermons yet.",
+          );
         }
         return _SermonList(
           itemCount: bookmarks.length,

@@ -39,4 +39,12 @@ abstract class LiveChurchRepository {
     required String userId,
     required String sermonId,
   });
+
+  /// Admin authoring — a sermon and a "podcast" are the same row (see
+  /// `Sermon.hasAudio`/`hasVideo`); there is no separate podcasts table.
+  Future<Result<void>> createSermon(Map<String, dynamic> data);
+
+  Future<Result<void>> updateSermon(String sermonId, Map<String, dynamic> data);
+
+  Future<Result<void>> deleteSermon(String sermonId);
 }

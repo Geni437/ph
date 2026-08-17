@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$BibleStudyCourse {
 
- String get id; String get title; String? get description;
+ String get id; String get title; String? get description; int get sortOrder;
 /// Create a copy of BibleStudyCourse
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $BibleStudyCourseCopyWith<BibleStudyCourse> get copyWith => _$BibleStudyCourseCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is BibleStudyCourse&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BibleStudyCourse&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.sortOrder, sortOrder) || other.sortOrder == sortOrder));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,title,description);
+int get hashCode => Object.hash(runtimeType,id,title,description,sortOrder);
 
 @override
 String toString() {
-  return 'BibleStudyCourse(id: $id, title: $title, description: $description)';
+  return 'BibleStudyCourse(id: $id, title: $title, description: $description, sortOrder: $sortOrder)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $BibleStudyCourseCopyWith<$Res>  {
   factory $BibleStudyCourseCopyWith(BibleStudyCourse value, $Res Function(BibleStudyCourse) _then) = _$BibleStudyCourseCopyWithImpl;
 @useResult
 $Res call({
- String id, String title, String? description
+ String id, String title, String? description, int sortOrder
 });
 
 
@@ -62,12 +62,13 @@ class _$BibleStudyCourseCopyWithImpl<$Res>
 
 /// Create a copy of BibleStudyCourse
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? description = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? description = freezed,Object? sortOrder = null,}) {
   return _then(_self.copyWith(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
@@ -149,10 +150,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title,  String? description)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String title,  String? description,  int sortOrder)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _BibleStudyCourse() when $default != null:
-return $default(_that.id,_that.title,_that.description);case _:
+return $default(_that.id,_that.title,_that.description,_that.sortOrder);case _:
   return orElse();
 
 }
@@ -170,10 +171,10 @@ return $default(_that.id,_that.title,_that.description);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title,  String? description)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String title,  String? description,  int sortOrder)  $default,) {final _that = this;
 switch (_that) {
 case _BibleStudyCourse():
-return $default(_that.id,_that.title,_that.description);}
+return $default(_that.id,_that.title,_that.description,_that.sortOrder);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -187,10 +188,10 @@ return $default(_that.id,_that.title,_that.description);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title,  String? description)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String title,  String? description,  int sortOrder)?  $default,) {final _that = this;
 switch (_that) {
 case _BibleStudyCourse() when $default != null:
-return $default(_that.id,_that.title,_that.description);case _:
+return $default(_that.id,_that.title,_that.description,_that.sortOrder);case _:
   return null;
 
 }
@@ -202,12 +203,13 @@ return $default(_that.id,_that.title,_that.description);case _:
 
 
 class _BibleStudyCourse implements BibleStudyCourse {
-  const _BibleStudyCourse({required this.id, required this.title, this.description});
+  const _BibleStudyCourse({required this.id, required this.title, this.description, this.sortOrder = 0});
   
 
 @override final  String id;
 @override final  String title;
 @override final  String? description;
+@override@JsonKey() final  int sortOrder;
 
 /// Create a copy of BibleStudyCourse
 /// with the given fields replaced by the non-null parameter values.
@@ -219,16 +221,16 @@ _$BibleStudyCourseCopyWith<_BibleStudyCourse> get copyWith => __$BibleStudyCours
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _BibleStudyCourse&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _BibleStudyCourse&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.description, description) || other.description == description)&&(identical(other.sortOrder, sortOrder) || other.sortOrder == sortOrder));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,id,title,description);
+int get hashCode => Object.hash(runtimeType,id,title,description,sortOrder);
 
 @override
 String toString() {
-  return 'BibleStudyCourse(id: $id, title: $title, description: $description)';
+  return 'BibleStudyCourse(id: $id, title: $title, description: $description, sortOrder: $sortOrder)';
 }
 
 
@@ -239,7 +241,7 @@ abstract mixin class _$BibleStudyCourseCopyWith<$Res> implements $BibleStudyCour
   factory _$BibleStudyCourseCopyWith(_BibleStudyCourse value, $Res Function(_BibleStudyCourse) _then) = __$BibleStudyCourseCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String title, String? description
+ String id, String title, String? description, int sortOrder
 });
 
 
@@ -256,12 +258,13 @@ class __$BibleStudyCourseCopyWithImpl<$Res>
 
 /// Create a copy of BibleStudyCourse
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? description = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? title = null,Object? description = freezed,Object? sortOrder = null,}) {
   return _then(_BibleStudyCourse(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,description: freezed == description ? _self.description : description // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,sortOrder: null == sortOrder ? _self.sortOrder : sortOrder // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

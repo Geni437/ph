@@ -130,4 +130,28 @@ class MinistriesRemoteDataSource {
         .eq('ministry_id', ministryId)
         .eq('user_id', userId);
   }
+
+  Future<void> insertMinistry(Map<String, dynamic> data) {
+    return _client.from('ministries').insert(data);
+  }
+
+  Future<void> updateMinistryRow(String ministryId, Map<String, dynamic> data) {
+    return _client.from('ministries').update(data).eq('id', ministryId);
+  }
+
+  Future<void> deleteMinistryRow(String ministryId) {
+    return _client.from('ministries').delete().eq('id', ministryId);
+  }
+
+  /// Count only, across every ministry — cheaper than fetching every
+  /// ministry's member rows just to count the pending ones, and doesn't
+  /// require a `ministryId` the way [getMinistryMemberRows] does.
+  Future<int> getPendingMembershipCount() async {
+    final response = await _client
+        .from('ministry_members')
+        .select()
+        .eq('status', 'pending')
+        .count(CountOption.exact);
+    return response.count;
+  }
 }

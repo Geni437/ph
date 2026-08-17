@@ -5,7 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
+import '../../../../core/widgets/staggered_fade_slide_in.dart';
 import '../../domain/entities/community_testimony.dart';
 import '../providers/public_testimonies_provider.dart';
 import '../widgets/community_testimony_tile.dart';
@@ -23,17 +24,15 @@ class PublicTestimoniesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncTestimonies = ref.watch(publicTestimoniesProvider);
 
-    return Scaffold(
-      appBar: PremiumAppBar(
-        title: 'Testimonies',
-        actions: [
-          IconButton(
-            tooltip: 'My Testimonies',
-            icon: const Icon(Icons.person_outline),
-            onPressed: () => context.push(AppRoutes.myTestimonies),
-          ),
-        ],
-      ),
+    return PremiumScaffold(
+      title: 'Testimonies',
+      actions: [
+        IconButton(
+          tooltip: 'My Testimonies',
+          icon: const Icon(Icons.person_outline),
+          onPressed: () => context.push(AppRoutes.myTestimonies),
+        ),
+      ],
       body: asyncTestimonies.when(
         data: (testimonies) {
           if (testimonies.isEmpty) {
@@ -52,7 +51,10 @@ class PublicTestimoniesScreen extends ConsumerWidget {
                     const SizedBox(height: AppSpacing.sm),
                 itemBuilder: (context, index) {
                   final CommunityTestimony testimony = testimonies[index];
-                  return CommunityTestimonyTile(testimony: testimony);
+                  return StaggeredFadeSlideIn(
+                    index: index,
+                    child: CommunityTestimonyTile(testimony: testimony),
+                  );
                 },
               ),
             ),

@@ -9,7 +9,10 @@ import 'package:kingdom_platform/features/testimony_tracker/presentation/widgets
 import '../../fakes/fake_testimony_tracker_repository.dart';
 
 void main() {
-  Widget wrap(FakeTestimonyTrackerRepository repository, CommunityTestimony testimony) {
+  Widget wrap(
+    FakeTestimonyTrackerRepository repository,
+    CommunityTestimony testimony,
+  ) {
     return ProviderScope(
       overrides: [
         testimonyTrackerRepositoryProvider.overrideWithValue(repository),
@@ -30,7 +33,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(testPendingCommunityTestimony.posterName), findsOneWidget);
-    expect(find.text(testPendingCommunityTestimony.description), findsOneWidget);
+    expect(
+      find.text(testPendingCommunityTestimony.description),
+      findsOneWidget,
+    );
   });
 
   testWidgets('shows an Approve button and "Reject" for a pending testimony', (
@@ -85,12 +91,9 @@ void main() {
       expect(find.text('Reject testimony?'), findsOneWidget);
       expect(repository.lastDeletedId, isNull);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.widgetWithText(TextButton, 'Reject'),
-        ),
-      );
+      // The destructive confirm action is an ElevatedButton, not the
+      // TextButton an AlertDialog would use.
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Reject'));
       await tester.pumpAndSettle();
 
       expect(repository.lastDeletedId, testPendingCommunityTestimony.id);

@@ -57,4 +57,16 @@ abstract class MinistriesRepository {
     required String ministryId,
     required String userId,
   });
+
+  /// Admin authoring.
+  Future<Result<void>> createMinistry(Map<String, dynamic> data);
+
+  Future<Result<void>> updateMinistry(String ministryId, Map<String, dynamic> data);
+
+  Future<Result<void>> deleteMinistry(String ministryId);
+
+  /// Count of pending requests across every ministry — used by the
+  /// Overview dashboard's approvals summary. Unlike [getMinistryMembers],
+  /// this isn't scoped to one ministry and returns a count, not rows.
+  Future<Result<int>> getPendingMembershipCount();
 }

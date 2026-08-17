@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theming/app_radii.dart';
@@ -9,34 +10,52 @@ import '../utils/event_formatting.dart';
 /// The base event-list tile — reused by `EventsScreen`'s browse list and
 /// `MyEventsScreen`'s "going" list.
 class EventCard extends StatelessWidget {
-  const EventCard({required this.event, required this.onTap, super.key});
+  const EventCard({
+    required this.event,
+    required this.onTap,
+    this.heroTag,
+    super.key,
+  });
 
   final Event event;
   final VoidCallback onTap;
+
+  /// When set, wraps the thumbnail in a [Hero] so it flies into a
+  /// matching tag on the pushed detail screen. Left unset on lists
+  /// where the same event could appear twice on screen at once, which
+  /// would otherwise collide.
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
+    final Widget thumbnail = ClipRRect(
+      borderRadius: AppRadii.mdRadius,
+      child: event.imageUrl != null
+          ? CachedNetworkImage(
+              imageUrl: event.imageUrl!,
+              width: 64,
+              height: 64,
+              fit: BoxFit.cover,
+              placeholder: (context, url) =>
+                  _EventThumbnailPlaceholder(scheme: scheme),
+              errorWidget: (context, url, error) =>
+                  _EventThumbnailPlaceholder(scheme: scheme),
+            )
+          : _EventThumbnailPlaceholder(scheme: scheme),
+    );
+
     return PremiumCard(
       onTap: onTap,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: AppRadii.mdRadius,
-            child: event.imageUrl != null
-                ? Image.network(
-                    event.imageUrl!,
-                    width: 64,
-                    height: 64,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        _EventThumbnailPlaceholder(scheme: scheme),
-                  )
-                : _EventThumbnailPlaceholder(scheme: scheme),
-          ),
+          if (heroTag == null)
+            thumbnail
+          else
+            Hero(tag: heroTag!, child: thumbnail),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(

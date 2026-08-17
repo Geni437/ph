@@ -6,6 +6,7 @@ import '../../../../core/error/failure_message.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/utils/date_formatting.dart';
 import '../../../../core/widgets/premium_button.dart';
+import '../../../../core/widgets/premium_confirm_sheet.dart';
 import '../../../../core/widgets/premium_text_field.dart';
 import '../../domain/entities/dream_entry.dart';
 import '../../domain/entities/dream_mood.dart';
@@ -102,24 +103,14 @@ class _DreamEntryFormState extends ConsumerState<DreamEntryForm> {
   Future<void> _confirmDelete() async {
     final DreamEntry? entry = widget.existingEntry;
     if (entry == null) return;
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete this entry?'),
-        content: const Text('This permanently removes this dream entry.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final bool confirmed = await showPremiumConfirmSheet(
+      context,
+      title: 'Delete this entry?',
+      message: 'This permanently removes this dream entry.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
-    if (confirmed ?? false) {
+    if (confirmed) {
       await ref.read(deleteEntryViewModelProvider(entry.id).notifier).delete();
       if (!mounted) return;
       widget.onSaved();
@@ -133,7 +124,8 @@ class _DreamEntryFormState extends ConsumerState<DreamEntryForm> {
     final bool isSaving = ref.watch(
       dreamEntryFormViewModelProvider.select((state) => state.isLoading),
     );
-    final bool isDeleting = widget.existingEntry != null &&
+    final bool isDeleting =
+        widget.existingEntry != null &&
         ref.watch(
           deleteEntryViewModelProvider(
             widget.existingEntry!.id,
@@ -177,7 +169,7 @@ class _DreamEntryFormState extends ConsumerState<DreamEntryForm> {
               onSelected: isBusy
                   ? null
                   : (selected) =>
-                      setState(() => _mood = selected ? mood : null),
+                        setState(() => _mood = selected ? mood : null),
             );
           }).toList(),
         ),
@@ -194,7 +186,7 @@ class _DreamEntryFormState extends ConsumerState<DreamEntryForm> {
                 onSelected: isBusy
                     ? null
                     : (selected) =>
-                        setState(() => _tagId = selected ? tag.id : null),
+                          setState(() => _tagId = selected ? tag.id : null),
               );
             }).toList(),
           ),
@@ -210,7 +202,10 @@ class _DreamEntryFormState extends ConsumerState<DreamEntryForm> {
         const SizedBox(height: AppSpacing.lg),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          title: Text('Share for interpretation help', style: textTheme.titleSmall),
+          title: Text(
+            'Share for interpretation help',
+            style: textTheme.titleSmall,
+          ),
           subtitle: const Text('Visible to admins, who may reply.'),
           value: _isShared,
           onChanged: isBusy

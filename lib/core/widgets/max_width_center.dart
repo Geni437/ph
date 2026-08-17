@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// Centers [child] and caps its width once the viewport exceeds
-/// [maxWidth]. A lighter-weight responsiveness treatment than a full
-/// multi-column layout — appropriate for read-like, single-column content
-/// (a scrolling list of cards) that would otherwise stretch edge-to-edge
-/// on a tablet/desktop-width viewport.
+import '../constants/app_constants.dart';
+
+/// Below [AppBreakpoints.tablet], [child] renders full-bleed with no
+/// width constraint at all — a phone-width screen should never be
+/// squeezed into a reading column. At or above the tablet breakpoint,
+/// centers [child] and caps its width so a scrolling list of cards
+/// doesn't stretch edge-to-edge on a tablet/desktop-width viewport.
 class MaxWidthCenter extends StatelessWidget {
   const MaxWidthCenter({required this.child, this.maxWidth = 720, super.key});
 
@@ -13,6 +15,9 @@ class MaxWidthCenter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.sizeOf(context).width < AppBreakpoints.tablet) {
+      return child;
+    }
     return Center(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: maxWidth),

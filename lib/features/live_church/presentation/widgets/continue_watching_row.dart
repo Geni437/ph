@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -78,12 +79,16 @@ class _ContinueWatchingCard extends StatelessWidget {
             ClipRRect(
               borderRadius: AppRadii.smRadius,
               child: thumbnailUrl != null
-                  ? Image.network(
-                      thumbnailUrl,
+                  ? CachedNetworkImage(
+                      imageUrl: thumbnailUrl,
                       width: double.infinity,
                       height: 72,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Container(
+                      placeholder: (context, url) => Container(
+                        height: 72,
+                        color: scheme.surfaceContainerHighest,
+                      ),
+                      errorWidget: (context, url, error) => Container(
                         height: 72,
                         color: scheme.surfaceContainerHighest,
                       ),

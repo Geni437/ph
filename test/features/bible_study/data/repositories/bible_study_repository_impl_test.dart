@@ -36,6 +36,36 @@ void main() {
       );
       expect(result.failureOrNull, isA<NetworkFailure>());
     });
+
+    test('createCourse returns a network Failure', () async {
+      final result = await repository.createCourse({'title': 'New'});
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('updateCourse returns a network Failure', () async {
+      final result = await repository.updateCourse('c1', {'title': 'New'});
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('deleteCourse returns a network Failure', () async {
+      final result = await repository.deleteCourse('c1');
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('createLesson returns a network Failure', () async {
+      final result = await repository.createLesson({'title': 'New'});
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('updateLesson returns a network Failure', () async {
+      final result = await repository.updateLesson('l1', {'title': 'New'});
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('deleteLesson returns a network Failure', () async {
+      final result = await repository.deleteLesson('l1');
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
   });
 
   group('BibleStudyRepositoryImpl (configured — mocked datasource)', () {
@@ -146,5 +176,92 @@ void main() {
         ).called(1);
       },
     );
+
+    test('maps sort_order through to BibleStudyCourse', () async {
+      when(() => mockDataSource.getCourseRows()).thenAnswer(
+        (_) async => [
+          {
+            'id': 'c1',
+            'title': 'Foundations of Faith',
+            'description': null,
+            'sort_order': 3,
+          },
+        ],
+      );
+
+      final result = await repository.getCourses();
+
+      expect(result.dataOrNull?.single.sortOrder, 3);
+    });
+
+    test('createCourse forwards data to the datasource', () async {
+      when(() => mockDataSource.insertCourse(any())).thenAnswer(
+        (_) async {},
+      );
+
+      final result = await repository.createCourse({'title': 'New'});
+
+      expect(result.isSuccess, isTrue);
+      verify(() => mockDataSource.insertCourse({'title': 'New'})).called(1);
+    });
+
+    test('updateCourse forwards id and data to the datasource', () async {
+      when(
+        () => mockDataSource.updateCourseRow(any(), any()),
+      ).thenAnswer((_) async {});
+
+      final result = await repository.updateCourse('c1', {'title': 'Edited'});
+
+      expect(result.isSuccess, isTrue);
+      verify(
+        () => mockDataSource.updateCourseRow('c1', {'title': 'Edited'}),
+      ).called(1);
+    });
+
+    test('deleteCourse forwards the id to the datasource', () async {
+      when(() => mockDataSource.deleteCourseRow(any())).thenAnswer(
+        (_) async {},
+      );
+
+      final result = await repository.deleteCourse('c1');
+
+      expect(result.isSuccess, isTrue);
+      verify(() => mockDataSource.deleteCourseRow('c1')).called(1);
+    });
+
+    test('createLesson forwards data to the datasource', () async {
+      when(() => mockDataSource.insertLesson(any())).thenAnswer(
+        (_) async {},
+      );
+
+      final result = await repository.createLesson({'title': 'New'});
+
+      expect(result.isSuccess, isTrue);
+      verify(() => mockDataSource.insertLesson({'title': 'New'})).called(1);
+    });
+
+    test('updateLesson forwards id and data to the datasource', () async {
+      when(
+        () => mockDataSource.updateLessonRow(any(), any()),
+      ).thenAnswer((_) async {});
+
+      final result = await repository.updateLesson('l1', {'title': 'Edited'});
+
+      expect(result.isSuccess, isTrue);
+      verify(
+        () => mockDataSource.updateLessonRow('l1', {'title': 'Edited'}),
+      ).called(1);
+    });
+
+    test('deleteLesson forwards the id to the datasource', () async {
+      when(() => mockDataSource.deleteLessonRow(any())).thenAnswer(
+        (_) async {},
+      );
+
+      final result = await repository.deleteLesson('l1');
+
+      expect(result.isSuccess, isTrue);
+      verify(() => mockDataSource.deleteLessonRow('l1')).called(1);
+    });
   });
 }

@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/ministry.dart';
 import '../providers/my_ministries_provider.dart';
 import '../widgets/ministry_card.dart';
@@ -19,8 +19,8 @@ class MyMinistriesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncMinistries = ref.watch(myMinistriesProvider);
 
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'My Ministries'),
+    return PremiumScaffold(
+      title: 'My Ministries',
       body: asyncMinistries.when(
         data: (ministries) {
           if (ministries.isEmpty) {

@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/testimony.dart';
 import '../widgets/testimony_form.dart';
 
@@ -18,10 +18,8 @@ class TestimonyFormScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: PremiumAppBar(
-        title: existingTestimony == null ? 'New Testimony' : 'Edit Testimony',
-      ),
+    return PremiumScaffold(
+      title: existingTestimony == null ? 'New Testimony' : 'Edit Testimony',
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),

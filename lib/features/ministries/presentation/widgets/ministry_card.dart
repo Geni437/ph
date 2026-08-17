@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theming/app_radii.dart';
@@ -8,34 +9,52 @@ import '../../domain/entities/ministry.dart';
 /// The base ministry-list tile — reused by `MinistriesScreen`'s browse
 /// list and `MyMinistriesScreen`'s "approved" list.
 class MinistryCard extends StatelessWidget {
-  const MinistryCard({required this.ministry, required this.onTap, super.key});
+  const MinistryCard({
+    required this.ministry,
+    required this.onTap,
+    this.heroTag,
+    super.key,
+  });
 
   final Ministry ministry;
   final VoidCallback onTap;
+
+  /// When set, wraps the thumbnail in a [Hero] so it flies into a
+  /// matching tag on the pushed detail screen. Left unset on lists
+  /// where the same ministry could appear twice on screen at once,
+  /// which would otherwise collide.
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
 
+    final Widget thumbnail = ClipRRect(
+      borderRadius: AppRadii.mdRadius,
+      child: ministry.imageUrl != null
+          ? CachedNetworkImage(
+              imageUrl: ministry.imageUrl!,
+              width: 64,
+              height: 64,
+              fit: BoxFit.cover,
+              placeholder: (context, url) =>
+                  _MinistryThumbnailPlaceholder(scheme: scheme),
+              errorWidget: (context, url, error) =>
+                  _MinistryThumbnailPlaceholder(scheme: scheme),
+            )
+          : _MinistryThumbnailPlaceholder(scheme: scheme),
+    );
+
     return PremiumCard(
       onTap: onTap,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: AppRadii.mdRadius,
-            child: ministry.imageUrl != null
-                ? Image.network(
-                    ministry.imageUrl!,
-                    width: 64,
-                    height: 64,
-                    fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        _MinistryThumbnailPlaceholder(scheme: scheme),
-                  )
-                : _MinistryThumbnailPlaceholder(scheme: scheme),
-          ),
+          if (heroTag == null)
+            thumbnail
+          else
+            Hero(tag: heroTag!, child: thumbnail),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(

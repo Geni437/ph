@@ -1,0 +1,29 @@
+# Admin Dashboard v2 — Known Issues
+
+Ten of these were surfaced by this build's own code-review pass and are duplication/efficiency observations, not correctness bugs — reported rather than fixed, given the size of the refactor each would require relative to the value.
+
+## Duplication (reported by code review, not fixed)
+
+1. **13 admin forms hand-roll a form-level `_errorText` string + raw `Text` widget** instead of using `PremiumTextField`'s existing `errorText`/`validator` params, which were purpose-built for per-field error display. Every form-bottom error line should instead be field-associated. Affects `admin_catalog_form.dart`, `church_info_card.dart`, both Bible Study forms, and the Service Time/Fund/Sermon/Daily Content/Event/Prayer Focus/Ministry/Notification admin forms.
+2. **The same 8-line "check `state.hasError`, map to `failureMessage`, show a SnackBar" block is copy-pasted across 14 admin console files** (~110 duplicated lines) — every `*_admin_form.dart`'s `_save()` method, plus `admin_catalog_form.dart` and `live_stream_control_card.dart`. Should be one shared helper (e.g. `Future<bool> handleSaveResult(BuildContext, AsyncValue)`).
+3. **The generic catalog form/list screen hand-roll their own delete-confirmation `AlertDialog`** instead of `showAdminConfirmDialog`, which the other 11+ admin delete flows correctly use — a visible styling inconsistency (no destructive-red confirm button) and a maintenance gap for any future shared confirm-dialog change.
+4. **A byte-for-byte identical private `_EmptyState` widget (~25 lines) is copy-pasted into 11 separate admin console screen files** — should be one shared `lib/core/widgets/empty_state.dart`.
+5. **~10 bespoke `*FormViewModel`/`*DeleteViewModel` pairs** (Fund, ServiceTime, Ministry, PrayerFocus, Sermon, Event, Announcement, DailyContent, BibleStudyCourse/Lesson, Notification, plus the singleton ones) replicate the same `AsyncLoading → repository call → AsyncData/AsyncError → invalidate` state machine already generalized once in `catalog_form_view_model.dart`/`catalog_delete_view_model.dart`, differing only in which repository method they call.
+6. **Three bespoke category-fetching providers** (`adminSermonCategoriesProvider`/`adminEventCategoriesProvider`/`adminMinistryCategoriesProvider`) duplicate tables already fetchable via the generic `catalogRowsProvider(spec)` mechanism, and — more importantly — **neither invalidates the other on a category edit**: renaming a category through the Taxonomy screen doesn't refresh the sermon/event/ministry form's own category-dropdown provider, so a stale category name/list can persist in those dropdowns until that provider happens to be disposed and refetched independently.
+
+## Efficiency (reported by code review, not fixed)
+
+7. **4 of the 5 Approval-queue badges (Prayer Requests, Prayer Wall, Dream Journal, Testimonies) fetch the entire row payload just to display `.length`**, while the 5th (Ministry Membership) uses a dedicated count-only query. As these queues grow, four of the five Overview/Approvals badges get proportionally more expensive to render than the fifth.
+8. **`ReportsAdminScreen`'s Giving/New Members charts re-filter and re-bucket the entire unbounded `allGiftsProvider`/`adminUsersProvider` history into 6 monthly buckets on every `build()`**, with no memoization — cost grows unbounded with total historical row count, recomputed on every rebuild (theme change, tab revisit) rather than once per data change.
+
+## Data-integrity tradeoffs (accepted, not fixed)
+
+9. **`church_settings`/`live_stream_status` UPDATEs have no `.eq()` filter**, relying entirely on each table never holding a second row. Neither has a database-level singleton constraint. If a second row is ever created by any means, every subsequent admin save would silently update all rows instead of erroring.
+10. **`staleWhileRevalidate`'s background-refresh `catchError` covers the entire `.then()` chain, not just the `fetchFresh()` call** — an exception thrown by `onFresh` itself (typically `ref.invalidateSelf()`, which can throw if the provider was disposed between the stale return and the background completion, e.g. the user navigated away) is silently swallowed identically to a genuine network failure. Matches the documented "best-effort caching" philosophy and is covered by existing tests for the intended case (a failed `fetchFresh`); the broader swallow of `onFresh` failures specifically wasn't an explicit design decision.
+
+## Scope gaps
+
+11. **No member-facing Notifications inbox screen was built this session** — the `notifications` table, its RLS (due-and-role-scoped read), and the admin compose/schedule/history UI all exist and work, but nothing in the member app reads this table yet. Purely an admin-capability build per the client's original ask; the member-facing consumption is a natural next step, not part of this scope.
+12. **No pagination on any new admin list screen** (Sermons, Events, Announcements, Ministries, Bible Study, Funds, Users, Notifications) — each fetches its full table/query in one call. Fine at current row counts; the same standing note every phase's list screen has carried since Phase 1.
+13. **iOS unverified live**, same standing note every phase has carried — the admin flavor has no iOS scheme/target configuration at all (Android-only, a decision made before this build).
+14. **The `superadmin@gmail.com` account created during this session's on-device verification is a real admin account in the live database.** Created via a direct Supabase Auth REST signup call (not through the app's own registration flow, since the admin app deliberately has no self-registration route) and promoted via a one-off service-role `PATCH` to `profiles`, both at the user's explicit request, for testing purposes only. Not cleaned up automatically — see `REMAINING_RISKS.md`.

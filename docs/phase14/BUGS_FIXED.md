@@ -1,0 +1,5 @@
+# Phase 14 — Bugs Fixed
+
+No application-code bugs were found or fixed this phase — no `lib/**` or `test/**` file was touched at all (see `FOLDER_STRUCTURE.md`). This phase's work was entirely infrastructure/documentation: one additive database migration, initializing version control, a self-review, and consolidated documentation.
+
+One tooling issue was hit and worked around, not "fixed" in the usual sense: an attempt to verify migration `00028`'s index coverage using a single SQL query (extracting each index's leftmost column via `regexp_matches` inside the query itself) silently returned zero rows for every table, including ones with an obvious, guaranteed index (`profiles.id`, its own primary key) — the regex/escaping was getting mangled somewhere between the local JSON payload, the Management API's transport, and Postgres's own regex engine. Rather than keep debugging string-escaping through three layers, the same comparison was done by fetching the raw `pg_indexes`/`information_schema` data as plain JSON and comparing it locally in JS — which worked correctly on the first attempt and confirmed all 27 target columns were covered.

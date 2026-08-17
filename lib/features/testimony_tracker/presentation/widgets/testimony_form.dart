@@ -5,6 +5,7 @@ import '../../../../core/error/failure.dart';
 import '../../../../core/error/failure_message.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/premium_button.dart';
+import '../../../../core/widgets/premium_confirm_sheet.dart';
 import '../../../../core/widgets/premium_text_field.dart';
 import '../../domain/entities/testimony.dart';
 import '../providers/delete_testimony_view_model.dart';
@@ -83,24 +84,14 @@ class _TestimonyFormState extends ConsumerState<TestimonyForm> {
   Future<void> _confirmDelete() async {
     final Testimony? testimony = widget.existingTestimony;
     if (testimony == null) return;
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Delete this testimony?'),
-        content: const Text('This permanently removes this testimony.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final bool confirmed = await showPremiumConfirmSheet(
+      context,
+      title: 'Delete this testimony?',
+      message: 'This permanently removes this testimony.',
+      confirmLabel: 'Delete',
+      isDestructive: true,
     );
-    if (confirmed ?? false) {
+    if (confirmed) {
       await ref
           .read(deleteTestimonyViewModelProvider(testimony.id).notifier)
           .delete();
@@ -115,7 +106,8 @@ class _TestimonyFormState extends ConsumerState<TestimonyForm> {
     final bool isSaving = ref.watch(
       testimonyFormViewModelProvider.select((state) => state.isLoading),
     );
-    final bool isDeleting = widget.existingTestimony != null &&
+    final bool isDeleting =
+        widget.existingTestimony != null &&
         ref.watch(
           deleteTestimonyViewModelProvider(
             widget.existingTestimony!.id,
@@ -149,7 +141,9 @@ class _TestimonyFormState extends ConsumerState<TestimonyForm> {
             'Turn off to keep this testimony private to you.',
           ),
           value: _isPublic,
-          onChanged: isBusy ? null : (value) => setState(() => _isPublic = value),
+          onChanged: isBusy
+              ? null
+              : (value) => setState(() => _isPublic = value),
         ),
         const SizedBox(height: AppSpacing.xxl),
         PremiumButton(

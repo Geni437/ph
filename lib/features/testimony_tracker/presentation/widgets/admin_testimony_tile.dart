@@ -5,6 +5,7 @@ import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/utils/date_formatting.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_card.dart';
+import '../../../../core/widgets/premium_confirm_sheet.dart';
 import '../../domain/entities/community_testimony.dart';
 import '../providers/approve_testimony_view_model.dart';
 import '../providers/delete_testimony_view_model.dart';
@@ -19,28 +20,16 @@ class AdminTestimonyTile extends ConsumerWidget {
   final CommunityTestimony testimony;
 
   Future<void> _confirmRemove(BuildContext context, WidgetRef ref) async {
-    final bool? confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(testimony.isApproved ? 'Remove testimony?' : 'Reject testimony?'),
-        content: Text(
-          testimony.isApproved
-              ? 'This removes this testimony from the public feed.'
-              : 'This permanently removes this pending testimony.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(testimony.isApproved ? 'Remove' : 'Reject'),
-          ),
-        ],
-      ),
+    final bool confirmed = await showPremiumConfirmSheet(
+      context,
+      title: testimony.isApproved ? 'Remove testimony?' : 'Reject testimony?',
+      message: testimony.isApproved
+          ? 'This removes this testimony from the public feed.'
+          : 'This permanently removes this pending testimony.',
+      confirmLabel: testimony.isApproved ? 'Remove' : 'Reject',
+      isDestructive: true,
     );
-    if (confirmed ?? false) {
+    if (confirmed) {
       await ref
           .read(deleteTestimonyViewModelProvider(testimony.id).notifier)
           .delete();
@@ -69,7 +58,11 @@ class AdminTestimonyTile extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.person_outline, size: 18, color: scheme.onSurfaceVariant),
+              Icon(
+                Icons.person_outline,
+                size: 18,
+                color: scheme.onSurfaceVariant,
+              ),
               const SizedBox(width: AppSpacing.xs),
               Expanded(
                 child: Text(testimony.posterName, style: textTheme.titleSmall),
@@ -109,12 +102,12 @@ class AdminTestimonyTile extends ConsumerWidget {
                   onPressed: isBusy
                       ? null
                       : () => ref
-                          .read(
-                            approveTestimonyViewModelProvider(
-                              testimony.id,
-                            ).notifier,
-                          )
-                          .approve(),
+                            .read(
+                              approveTestimonyViewModelProvider(
+                                testimony.id,
+                              ).notifier,
+                            )
+                            .approve(),
                 ),
             ],
           ),

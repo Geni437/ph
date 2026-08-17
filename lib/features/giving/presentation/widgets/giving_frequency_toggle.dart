@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/widgets/premium_segmented_control.dart';
 import '../providers/giving_form_provider.dart';
 import '../state/giving_form_state.dart';
 
@@ -13,19 +14,15 @@ class GivingFrequencyToggle extends ConsumerWidget {
       givingFormProvider.select((state) => state.frequency),
     );
 
-    return SegmentedButton<GivingFrequency>(
+    return PremiumSegmentedControl<GivingFrequency>(
       segments: const [
-        ButtonSegment(
-          value: GivingFrequency.oneTime,
-          label: Text('One-time'),
-        ),
-        ButtonSegment(value: GivingFrequency.weekly, label: Text('Weekly')),
-        ButtonSegment(value: GivingFrequency.monthly, label: Text('Monthly')),
+        PremiumSegment(value: GivingFrequency.oneTime, label: 'One-time'),
+        PremiumSegment(value: GivingFrequency.weekly, label: 'Weekly'),
+        PremiumSegment(value: GivingFrequency.monthly, label: 'Monthly'),
       ],
-      selected: {selected},
-      onSelectionChanged: (selection) => ref
-          .read(givingFormProvider.notifier)
-          .setFrequency(selection.first),
+      selected: selected,
+      onChanged: (frequency) =>
+          ref.read(givingFormProvider.notifier).setFrequency(frequency),
     );
   }
 }

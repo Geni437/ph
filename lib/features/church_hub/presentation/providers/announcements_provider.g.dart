@@ -8,9 +8,14 @@ part of 'announcements_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 @ProviderFor(announcements)
 final announcementsProvider = AnnouncementsProvider._();
+
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 final class AnnouncementsProvider
     extends
@@ -22,6 +27,8 @@ final class AnnouncementsProvider
     with
         $FutureModifier<List<Announcement>>,
         $FutureProvider<List<Announcement>> {
+  /// Relatively static content — loads instantly from cache, then syncs
+  /// with Supabase in the background (see `staleWhileRevalidate`).
   AnnouncementsProvider._()
     : super(
         from: null,
@@ -48,4 +55,4 @@ final class AnnouncementsProvider
   }
 }
 
-String _$announcementsHash() => r'2a0525552459d6bc13940222a2a8257cb6e08e3f';
+String _$announcementsHash() => r'16e4566c7d60fa9e55a87fabb57390d6bc25c899';

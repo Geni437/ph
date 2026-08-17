@@ -7,7 +7,7 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../church_hub/domain/entities/live_stream_status.dart';
 import '../../../church_hub/presentation/providers/live_stream_status_provider.dart';
 
@@ -45,8 +45,8 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> {
   Widget build(BuildContext context) {
     final asyncStatus = ref.watch(liveStreamStatusProvider);
 
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'Watch Live'),
+    return PremiumScaffold(
+      title: 'Watch Live',
       body: asyncStatus.when(
         data: (status) => _buildBody(context, status),
         loading: () => const Center(child: CircularProgressIndicator()),

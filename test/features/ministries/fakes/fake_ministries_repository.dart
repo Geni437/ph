@@ -49,6 +49,8 @@ class FakeMinistriesRepository implements MinistriesRepository {
   int decideMembershipCallCount = 0;
   int removeMemberCallCount = 0;
   int getMinistryMembersCallCount = 0;
+  ({String? id, Map<String, dynamic> data})? lastSaveArgs;
+  String? lastDeletedMinistryId;
 
   @override
   Future<Result<List<Ministry>>> getMinistries() async {
@@ -153,5 +155,41 @@ class FakeMinistriesRepository implements MinistriesRepository {
     final failure = failureToReturn;
     if (failure != null) return Result.failure(failure);
     return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> createMinistry(Map<String, dynamic> data) async {
+    lastSaveArgs = (id: null, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> updateMinistry(
+    String ministryId,
+    Map<String, dynamic> data,
+  ) async {
+    lastSaveArgs = (id: ministryId, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> deleteMinistry(String ministryId) async {
+    lastDeletedMinistryId = ministryId;
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  int pendingMembershipCountToReturn = 0;
+
+  @override
+  Future<Result<int>> getPendingMembershipCount() async {
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return Result.success(pendingMembershipCountToReturn);
   }
 }

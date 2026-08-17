@@ -74,4 +74,27 @@ class EventsRemoteDataSource {
       'guest_count': guestCount,
     }, onConflict: 'event_id,user_id');
   }
+
+  /// Every event regardless of date, newest-starting first — unlike
+  /// [getEventRows], which only returns *upcoming* ones for the member
+  /// feed, an admin needs to see/edit past events too.
+  Future<List<Map<String, dynamic>>> getAllEventRows() async {
+    final rows = await _client
+        .from('events')
+        .select(_eventSelectWithCategory)
+        .order('starts_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> insertEvent(Map<String, dynamic> data) {
+    return _client.from('events').insert(data);
+  }
+
+  Future<void> updateEventRow(String eventId, Map<String, dynamic> data) {
+    return _client.from('events').update(data).eq('id', eventId);
+  }
+
+  Future<void> deleteEventRow(String eventId) {
+    return _client.from('events').delete().eq('id', eventId);
+  }
 }

@@ -2,6 +2,7 @@
 /// values that do (Supabase URL/keys) live in `Env` instead.
 abstract final class AppConfig {
   static const String appName = 'Awaken City Church';
+  static const String adminAppName = 'Awaken Admin';
   static const String appVersion = '1.0.0';
 
   /// Custom-scheme deep link Supabase redirects to after a password-reset

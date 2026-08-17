@@ -29,6 +29,16 @@ abstract final class AppTheme {
         foregroundColor: scheme.onSurface,
         titleTextStyle: textTheme.titleLarge,
       ),
+      // The same horizontal-push transition on both platforms — Android's
+      // unconfigured Material 3 default (a zoom/fade) reads as generic,
+      // not deliberately native; a single consistent feel across
+      // platforms is the standard "feels native everywhere" choice.
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        },
+      ),
       cardTheme: CardThemeData(
         color: scheme.surfaceContainer,
         elevation: 0,
@@ -56,10 +66,9 @@ abstract final class AppTheme {
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected)
-                  ? scheme.tertiary
-                  : scheme.outline,
+          (states) => states.contains(WidgetState.selected)
+              ? scheme.tertiary
+              : scheme.outline,
         ),
       ),
       dividerTheme: DividerThemeData(color: scheme.outlineVariant, space: 1),

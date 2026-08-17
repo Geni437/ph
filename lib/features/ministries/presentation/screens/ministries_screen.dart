@@ -5,8 +5,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../../core/widgets/premium_text_field.dart';
+import '../../../../core/widgets/staggered_fade_slide_in.dart';
 import '../../domain/entities/ministry.dart';
 import '../providers/ministries_filter_provider.dart';
 import '../providers/ministries_provider.dart';
@@ -36,17 +37,15 @@ class MinistriesScreen extends ConsumerWidget {
       filteredMinistriesProvider,
     );
 
-    return Scaffold(
-      appBar: PremiumAppBar(
-        title: 'Ministries',
-        actions: [
-          IconButton(
-            tooltip: 'My Ministries',
-            icon: const Icon(Icons.groups_2_outlined),
-            onPressed: () => context.push(AppRoutes.myMinistries),
-          ),
-        ],
-      ),
+    return PremiumScaffold(
+      title: 'Ministries',
+      actions: [
+        IconButton(
+          tooltip: 'My Ministries',
+          icon: const Icon(Icons.groups_2_outlined),
+          onPressed: () => context.push(AppRoutes.myMinistries),
+        ),
+      ],
       body: Column(
         children: [
           Padding(
@@ -99,10 +98,14 @@ class MinistriesScreen extends ConsumerWidget {
                               const SizedBox(height: AppSpacing.sm),
                           itemBuilder: (context, index) {
                             final Ministry ministry = filteredMinistries[index];
-                            return MinistryCard(
-                              ministry: ministry,
-                              onTap: () => context.push(
-                                AppRoutes.ministryDetail(ministry.id),
+                            return StaggeredFadeSlideIn(
+                              index: index,
+                              child: MinistryCard(
+                                ministry: ministry,
+                                heroTag: 'ministry-thumb-${ministry.id}',
+                                onTap: () => context.push(
+                                  AppRoutes.ministryDetail(ministry.id),
+                                ),
                               ),
                             );
                           },

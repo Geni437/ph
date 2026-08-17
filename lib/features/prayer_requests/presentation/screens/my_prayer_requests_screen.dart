@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/prayer_request.dart';
 import '../providers/my_prayer_requests_provider.dart';
 import '../widgets/prayer_request_tile.dart';
@@ -19,8 +19,8 @@ class MyPrayerRequestsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncRequests = ref.watch(myPrayerRequestsProvider);
 
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'My Prayer Requests'),
+    return PremiumScaffold(
+      title: 'My Prayer Requests',
       body: asyncRequests.when(
         data: (requests) {
           if (requests.isEmpty) {

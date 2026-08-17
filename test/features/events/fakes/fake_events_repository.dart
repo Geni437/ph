@@ -32,6 +32,8 @@ class FakeEventsRepository implements EventsRepository {
 
   Failure? failureToReturn;
   final Map<String, EventRsvp> rsvps = {};
+  ({String? id, Map<String, dynamic> data})? lastSaveArgs;
+  String? lastDeletedEventId;
 
   @override
   Future<Result<List<Event>>> getEvents() async {
@@ -91,6 +93,40 @@ class FakeEventsRepository implements EventsRepository {
       status: status,
       guestCount: guestCount,
     );
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<List<Event>>> getAllEvents() async {
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return Result.success([testEvent, testEvent2]);
+  }
+
+  @override
+  Future<Result<void>> createEvent(Map<String, dynamic> data) async {
+    lastSaveArgs = (id: null, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> updateEvent(
+    String eventId,
+    Map<String, dynamic> data,
+  ) async {
+    lastSaveArgs = (id: eventId, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> deleteEvent(String eventId) async {
+    lastDeletedEventId = eventId;
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
     return const Result.success(null);
   }
 }

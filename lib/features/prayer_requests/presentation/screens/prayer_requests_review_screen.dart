@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/admin_prayer_request.dart';
 import '../providers/prayer_requests_for_review_provider.dart';
 import '../widgets/admin_prayer_request_tile.dart';
@@ -19,8 +19,8 @@ class PrayerRequestsReviewScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncRequests = ref.watch(prayerRequestsForReviewProvider);
 
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'Review Requests'),
+    return PremiumScaffold(
+      title: 'Review Requests',
       body: asyncRequests.when(
         data: (requests) {
           if (requests.isEmpty) {

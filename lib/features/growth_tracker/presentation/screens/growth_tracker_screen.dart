@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/habit_progress.dart';
 import '../providers/growth_habits_provider.dart';
 import '../providers/habit_progress_provider.dart';
@@ -21,8 +21,8 @@ class GrowthTrackerScreen extends ConsumerWidget {
     final asyncHabits = ref.watch(growthHabitsProvider);
     final List<HabitProgress> progress = ref.watch(habitProgressProvider);
 
-    return Scaffold(
-      appBar: const PremiumAppBar(title: 'Growth Tracker'),
+    return PremiumScaffold(
+      title: 'Growth Tracker',
       body: asyncHabits.when(
         data: (habits) {
           if (habits.isEmpty) {

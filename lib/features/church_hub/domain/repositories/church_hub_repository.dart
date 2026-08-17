@@ -27,4 +27,50 @@ abstract class ChurchHubRepository {
   Future<Result<PrayerFocus?>> getPrayerFocus();
 
   Future<Result<LiveStreamStatus>> getLiveStreamStatus();
+
+  /// Admin authoring — every announcement regardless of expiry, unlike
+  /// [getAnnouncements].
+  Future<Result<List<Announcement>>> getAllAnnouncements();
+
+  Future<Result<void>> createAnnouncement(Map<String, dynamic> data);
+
+  Future<Result<void>> updateAnnouncement(
+    String announcementId,
+    Map<String, dynamic> data,
+  );
+
+  Future<Result<void>> deleteAnnouncement(String announcementId);
+
+  /// Admin authoring — every daily-content entry (both kinds), unlike
+  /// [getDailyVerse]/[getDailyDeclaration].
+  Future<Result<List<DailyContent>>> getAllDailyContent();
+
+  Future<Result<void>> createDailyContent(Map<String, dynamic> data);
+
+  Future<Result<void>> updateDailyContent(String id, Map<String, dynamic> data);
+
+  Future<Result<void>> deleteDailyContent(String id);
+
+  /// Admin authoring — every weekly prayer focus, unlike [getPrayerFocus].
+  Future<Result<List<PrayerFocus>>> getAllPrayerFocus();
+
+  Future<Result<void>> createPrayerFocus(Map<String, dynamic> data);
+
+  Future<Result<void>> updatePrayerFocus(String id, Map<String, dynamic> data);
+
+  Future<Result<void>> deletePrayerFocus(String id);
+
+  /// Admin authoring — every service time regardless of active state,
+  /// unlike [getServiceTimes].
+  Future<Result<List<ServiceTime>>> getAllServiceTimes();
+
+  Future<Result<void>> createServiceTime(Map<String, dynamic> data);
+
+  Future<Result<void>> updateServiceTime(String id, Map<String, dynamic> data);
+
+  Future<Result<void>> deleteServiceTime(String id);
+
+  /// `live_stream_status` is a singleton row — admin authoring only ever
+  /// updates it, never creates or deletes.
+  Future<Result<void>> updateLiveStreamStatus(Map<String, dynamic> data);
 }

@@ -52,11 +52,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     if (!_formKey.currentState!.validate()) return;
 
     unawaited(
-      ref.read(registerViewModelProvider.notifier).signUp(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-        displayName: _nameController.text.trim(),
-      ),
+      ref
+          .read(registerViewModelProvider.notifier)
+          .signUp(
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+            displayName: _nameController.text.trim(),
+          ),
     );
   }
 
@@ -66,14 +68,16 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     return AuthScaffold(
       title: 'Create Account',
-      showBackButton: true,
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Join the community', style: Theme.of(context).textTheme.headlineSmall),
+            Text(
+              'Join the community',
+              style: Theme.of(context).textTheme.headlineSmall,
+            ),
             const SizedBox(height: AppSpacing.xxl),
             PremiumTextField(
               label: 'Full name',

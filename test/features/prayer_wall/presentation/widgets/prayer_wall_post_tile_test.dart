@@ -97,7 +97,7 @@ void main() {
   });
 
   testWidgets(
-    'an admin sees a delete button that opens a confirm dialog before '
+    'an admin sees a delete button that opens a confirm sheet before '
     'deleting',
     (tester) async {
       final repository = FakePrayerWallRepository();
@@ -112,12 +112,9 @@ void main() {
       expect(find.text('Delete post?'), findsOneWidget);
       expect(repository.deletePostCallCount, 0);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.widgetWithText(TextButton, 'Delete'),
-        ),
-      );
+      // The destructive confirm action is an ElevatedButton, not the
+      // TextButton an AlertDialog would use.
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
       await tester.pumpAndSettle();
 
       expect(repository.deletePostCallCount, 1);

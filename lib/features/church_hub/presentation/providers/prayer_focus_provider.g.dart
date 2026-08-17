@@ -8,9 +8,14 @@ part of 'prayer_focus_provider.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 @ProviderFor(prayerFocus)
 final prayerFocusProvider = PrayerFocusProvider._();
+
+/// Relatively static content — loads instantly from cache, then syncs
+/// with Supabase in the background (see `staleWhileRevalidate`).
 
 final class PrayerFocusProvider
     extends
@@ -20,6 +25,8 @@ final class PrayerFocusProvider
           FutureOr<PrayerFocus?>
         >
     with $FutureModifier<PrayerFocus?>, $FutureProvider<PrayerFocus?> {
+  /// Relatively static content — loads instantly from cache, then syncs
+  /// with Supabase in the background (see `staleWhileRevalidate`).
   PrayerFocusProvider._()
     : super(
         from: null,
@@ -46,4 +53,4 @@ final class PrayerFocusProvider
   }
 }
 
-String _$prayerFocusHash() => r'48148281e5310d3c661b93886f52c583ced25887';
+String _$prayerFocusHash() => r'528f91ec262fa31a755fbdf56523ca2a4040a2ef';

@@ -85,4 +85,112 @@ class ChurchHubRemoteDataSource {
         .limit(1)
         .single();
   }
+
+  /// Every announcement regardless of expiry, newest-published first —
+  /// unlike [getAnnouncementRows], which only returns currently-live ones
+  /// for the member feed, an admin needs to see/edit expired ones too.
+  Future<List<Map<String, dynamic>>> getAllAnnouncementRows() async {
+    final rows = await _client
+        .from('announcements')
+        .select()
+        .order('is_pinned', ascending: false)
+        .order('published_at', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> insertAnnouncement(Map<String, dynamic> data) {
+    return _client.from('announcements').insert(data);
+  }
+
+  Future<void> updateAnnouncementRow(
+    String announcementId,
+    Map<String, dynamic> data,
+  ) {
+    return _client.from('announcements').update(data).eq('id', announcementId);
+  }
+
+  Future<void> deleteAnnouncementRow(String announcementId) {
+    return _client.from('announcements').delete().eq('id', announcementId);
+  }
+
+  /// Every daily-content entry (both verse and declaration), regardless
+  /// of date — unlike [getDailyContentRow], which only returns *today's*
+  /// entry of one kind for the member dashboard, an admin needs to
+  /// browse/edit past and future-dated entries too.
+  Future<List<Map<String, dynamic>>> getAllDailyContentRows() async {
+    final rows = await _client
+        .from('daily_content')
+        .select()
+        .order('content_date', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> insertDailyContent(Map<String, dynamic> data) {
+    return _client.from('daily_content').insert(data);
+  }
+
+  Future<void> updateDailyContentRow(String id, Map<String, dynamic> data) {
+    return _client.from('daily_content').update(data).eq('id', id);
+  }
+
+  Future<void> deleteDailyContentRow(String id) {
+    return _client.from('daily_content').delete().eq('id', id);
+  }
+
+  /// Every weekly prayer focus regardless of week — unlike
+  /// [getPrayerFocusRow], which only returns the current week's for the
+  /// member dashboard.
+  Future<List<Map<String, dynamic>>> getAllPrayerFocusRows() async {
+    final rows = await _client
+        .from('prayer_focus')
+        .select()
+        .order('week_start', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> insertPrayerFocus(Map<String, dynamic> data) {
+    return _client.from('prayer_focus').insert(data);
+  }
+
+  Future<void> updatePrayerFocusRow(String id, Map<String, dynamic> data) {
+    return _client.from('prayer_focus').update(data).eq('id', id);
+  }
+
+  Future<void> deletePrayerFocusRow(String id) {
+    return _client.from('prayer_focus').delete().eq('id', id);
+  }
+
+  /// Every service time regardless of active state — unlike
+  /// [getServiceTimeRows], which only returns active ones for the member
+  /// dashboard, an admin needs to see/reactivate inactive ones too.
+  Future<List<Map<String, dynamic>>> getAllServiceTimeRows() async {
+    final rows = await _client
+        .from('service_times')
+        .select()
+        .order('day_of_week')
+        .order('sort_order');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> insertServiceTime(Map<String, dynamic> data) {
+    return _client.from('service_times').insert(data);
+  }
+
+  Future<void> updateServiceTimeRow(String id, Map<String, dynamic> data) {
+    return _client.from('service_times').update(data).eq('id', id);
+  }
+
+  Future<void> deleteServiceTimeRow(String id) {
+    return _client.from('service_times').delete().eq('id', id);
+  }
+
+  /// `live_stream_status` is a true singleton — there is always exactly
+  /// one row, seeded once and only ever updated, never inserted or
+  /// deleted again. An unconditional `.update()` with no `.eq()` filter
+  /// is therefore correct, not a missing-safety-check: it updates the
+  /// one row RLS makes visible, exactly as `.eq('id', ...)` would if the
+  /// domain entity carried an id at all.
+  Future<void> updateLiveStreamStatusRow(Map<String, dynamic> data) {
+    return _client.from('live_stream_status').update(data);
+  }
 }

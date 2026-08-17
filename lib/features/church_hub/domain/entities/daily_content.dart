@@ -7,6 +7,7 @@ enum DailyContentKind { verse, declaration }
 @freezed
 sealed class DailyContent with _$DailyContent {
   const factory DailyContent({
+    required String id,
     required DailyContentKind kind,
     required DateTime contentDate,
     required String body,

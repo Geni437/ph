@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/dream_entry.dart';
 import '../widgets/dream_entry_form.dart';
 
@@ -17,10 +17,8 @@ class DreamEntryFormScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: PremiumAppBar(
-        title: existingEntry == null ? 'New Dream Entry' : 'Edit Dream Entry',
-      ),
+    return PremiumScaffold(
+      title: existingEntry == null ? 'New Dream Entry' : 'Edit Dream Entry',
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(AppSpacing.lg),

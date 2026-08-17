@@ -116,12 +116,9 @@ void main() {
       expect(find.text('Delete this entry?'), findsOneWidget);
       expect(repository.lastDeletedId, isNull);
 
-      await tester.tap(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.widgetWithText(TextButton, 'Delete'),
-        ),
-      );
+      // The destructive confirm action is an ElevatedButton, not the
+      // TextButton an AlertDialog would use.
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Delete'));
       await tester.pumpAndSettle();
 
       expect(repository.lastDeletedId, testDreamEntry.id);

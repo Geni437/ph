@@ -5,7 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../profile/domain/entities/profile.dart';
 import '../../../profile/presentation/providers/current_profile_provider.dart';
 import '../../domain/entities/testimony.dart';
@@ -25,23 +25,21 @@ class MyTestimoniesScreen extends ConsumerWidget {
     final bool isAdmin =
         ref.watch(currentProfileProvider).value?.role == UserRole.admin;
 
-    return Scaffold(
-      appBar: PremiumAppBar(
-        title: 'My Testimonies',
-        actions: [
-          if (isAdmin)
-            IconButton(
-              tooltip: 'Review Testimonies',
-              icon: const Icon(Icons.fact_check_outlined),
-              onPressed: () => context.push(AppRoutes.testimonyReview),
-            ),
+    return PremiumScaffold(
+      title: 'My Testimonies',
+      actions: [
+        if (isAdmin)
           IconButton(
-            tooltip: 'Add Testimony',
-            icon: const Icon(Icons.add),
-            onPressed: () => context.push(AppRoutes.newTestimony),
+            tooltip: 'Review Testimonies',
+            icon: const Icon(Icons.fact_check_outlined),
+            onPressed: () => context.push(AppRoutes.testimonyReview),
           ),
-        ],
-      ),
+        IconButton(
+          tooltip: 'Add Testimony',
+          icon: const Icon(Icons.add),
+          onPressed: () => context.push(AppRoutes.newTestimony),
+        ),
+      ],
       body: asyncTestimonies.when(
         data: (testimonies) {
           if (testimonies.isEmpty) {

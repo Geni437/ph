@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
@@ -7,8 +8,8 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_app_bar.dart';
 import '../../../../core/widgets/premium_button.dart';
+import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../auth/domain/entities/auth_status.dart';
 import '../../../auth/presentation/providers/auth_state_provider.dart';
 import '../../data/repositories/live_church_repository_impl.dart';
@@ -31,8 +32,7 @@ class SermonDetailScreen extends ConsumerStatefulWidget {
   final String sermonId;
 
   @override
-  ConsumerState<SermonDetailScreen> createState() =>
-      _SermonDetailScreenState();
+  ConsumerState<SermonDetailScreen> createState() => _SermonDetailScreenState();
 }
 
 class _SermonDetailScreenState extends ConsumerState<SermonDetailScreen> {
@@ -92,13 +92,14 @@ class _SermonDetailScreenState extends ConsumerState<SermonDetailScreen> {
     final asyncSermon = ref.watch(sermonDetailProvider(widget.sermonId));
     final Sermon? sermon = asyncSermon.value;
 
-    return Scaffold(
-      appBar: PremiumAppBar(
-        title: sermon?.title ?? 'Sermon',
-        actions: sermon == null
-            ? null
-            : [BookmarkButton(sermonId: sermon.id), DownloadButton(sermon: sermon)],
-      ),
+    return PremiumScaffold(
+      title: sermon?.title ?? 'Sermon',
+      actions: sermon == null
+          ? null
+          : [
+              BookmarkButton(sermonId: sermon.id),
+              DownloadButton(sermon: sermon),
+            ],
       body: asyncSermon.when(
         data: (data) {
           _ensureVideoController(data);
@@ -124,7 +125,10 @@ class _SermonDetailScreenState extends ConsumerState<SermonDetailScreen> {
 }
 
 class _SermonDetailBody extends StatelessWidget {
-  const _SermonDetailBody({required this.sermon, required this.videoController});
+  const _SermonDetailBody({
+    required this.sermon,
+    required this.videoController,
+  });
 
   final Sermon sermon;
   final YoutubePlayerController? videoController;
@@ -140,6 +144,28 @@ class _SermonDetailBody extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // The video player is a platform WebView under the hood —
+            // Flutter's Hero flight animates a widget's bounding box by
+            // scaling it, and platform views don't scale cleanly mid-
+            // flight (a known source of flicker), so the Hero is only
+            // used for audio sermons, which otherwise have no visual at
+            // all here. Video sermons still get the page-transition
+            // motion, just not the thumbnail-morph.
+            if (sermon.thumbnailUrl != null && !sermon.hasVideo) ...[
+              Hero(
+                tag: 'sermon-thumb-${sermon.id}',
+                child: ClipRRect(
+                  borderRadius: AppRadii.lgRadius,
+                  child: CachedNetworkImage(
+                    imageUrl: sermon.thumbnailUrl!,
+                    width: double.infinity,
+                    height: 200,
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+            ],
             if (sermon.hasVideo && videoController != null)
               ClipRRect(
                 borderRadius: AppRadii.lgRadius,

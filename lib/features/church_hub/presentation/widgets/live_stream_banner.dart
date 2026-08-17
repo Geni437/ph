@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -66,12 +67,14 @@ class LiveStreamBanner extends ConsumerWidget {
               if (status.thumbnailUrl != null)
                 ClipRRect(
                   borderRadius: AppRadii.smRadius,
-                  child: Image.network(
-                    status.thumbnailUrl!,
+                  child: CachedNetworkImage(
+                    imageUrl: status.thumbnailUrl!,
                     width: 40,
                     height: 40,
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
+                    placeholder: (context, url) =>
+                        const SizedBox(width: 40, height: 40),
+                    errorWidget: (context, url, error) =>
                         const SizedBox(width: 40, height: 40),
                   ),
                 ),
