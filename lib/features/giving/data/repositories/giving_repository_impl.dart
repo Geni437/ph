@@ -134,6 +134,21 @@ class GivingRepositoryImpl implements GivingRepository {
     }
   }
 
+  @override
+  Future<Result<Map<String, int>>> getFundRaisedTotals() async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      final rows = await ds.getFundRaisedTotalsRows();
+      return Result.success({
+        for (final row in rows)
+          row['fund_id'] as String: (row['raised_cents'] as num).toInt(),
+      });
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
   Fund _fundFromRow(Map<String, dynamic> row) {
     return Fund(
       id: row['id'] as String,

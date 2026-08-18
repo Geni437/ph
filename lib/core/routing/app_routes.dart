@@ -11,6 +11,7 @@ abstract final class AppRoutes {
   static const String live = '/live';
   static const String giving = '/giving';
   static const String givingHistory = '/giving/history';
+  static const String givingReview = '/giving/review';
   static const String events = '/events';
   static const String myEvents = '/events/my';
   static const String ministries = '/ministries';
@@ -32,6 +33,7 @@ abstract final class AppRoutes {
   static const String notifications = '/notifications';
   static const String profile = '/profile';
 
+  static String givingFund(String fundId) => '/giving/$fundId';
   static String sermonDetail(String sermonId) => '/sermons/$sermonId';
   static String eventDetail(String eventId) => '/events/$eventId';
   static String ministryDetail(String ministryId) => '/ministries/$ministryId';

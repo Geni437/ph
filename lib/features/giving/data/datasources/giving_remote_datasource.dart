@@ -84,4 +84,9 @@ class GivingRemoteDataSource {
   Future<void> deleteFundRow(String fundId) {
     return _client.from('funds').delete().eq('id', fundId);
   }
+
+  Future<List<Map<String, dynamic>>> getFundRaisedTotalsRows() async {
+    final rows = await _client.rpc<List<dynamic>>('get_fund_raised_totals');
+    return List<Map<String, dynamic>>.from(rows);
+  }
 }

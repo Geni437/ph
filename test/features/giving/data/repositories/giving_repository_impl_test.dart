@@ -59,6 +59,11 @@ void main() {
       final result = await repository.deleteFund('f1');
       expect(result.failureOrNull, isA<NetworkFailure>());
     });
+
+    test('getFundRaisedTotals returns a network Failure', () async {
+      final result = await repository.getFundRaisedTotals();
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
   });
 
   group('GivingRepositoryImpl (configured — mocked datasource)', () {
@@ -257,6 +262,20 @@ void main() {
 
       expect(result.isSuccess, isTrue);
       verify(() => mockDataSource.deleteFundRow('f1')).called(1);
+    });
+
+    test('getFundRaisedTotals maps rows into a fund id -> cents map', () async {
+      when(() => mockDataSource.getFundRaisedTotalsRows()).thenAnswer(
+        (_) async => [
+          {'fund_id': 'f1', 'raised_cents': 102000},
+          {'fund_id': 'f2', 'raised_cents': 13400},
+        ],
+      );
+
+      final result = await repository.getFundRaisedTotals();
+
+      expect(result.isSuccess, isTrue);
+      expect(result.dataOrNull, {'f1': 102000, 'f2': 13400});
     });
   });
 }

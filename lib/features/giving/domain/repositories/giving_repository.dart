@@ -38,4 +38,10 @@ abstract class GivingRepository {
   Future<Result<void>> updateFund(String fundId, Map<String, dynamic> data);
 
   Future<Result<void>> deleteFund(String fundId);
+
+  /// Fund id -> total succeeded-gift cents, for campaign progress bars
+  /// on the member Giving screen. A privacy-safe aggregate (see
+  /// `get_fund_raised_totals` in migration `00036`) — individual gift
+  /// rows stay admin-only.
+  Future<Result<Map<String, int>>> getFundRaisedTotals();
 }

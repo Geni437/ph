@@ -57,6 +57,7 @@ class FakeGivingRepository implements GivingRepository {
   Failure? failureToReturn;
   ({String? id, Map<String, dynamic> data})? lastSaveArgs;
   String? lastDeletedFundId;
+  Map<String, int> raisedTotalsToReturn = const {};
 
   @override
   Future<Result<List<Fund>>> getFunds() async {
@@ -125,5 +126,12 @@ class FakeGivingRepository implements GivingRepository {
     final failure = failureToReturn;
     if (failure != null) return Result.failure(failure);
     return const Result.success(null);
+  }
+
+  @override
+  Future<Result<Map<String, int>>> getFundRaisedTotals() async {
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return Result.success(raisedTotalsToReturn);
   }
 }

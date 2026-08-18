@@ -15,6 +15,7 @@ import '../../../giving/domain/entities/gift.dart';
 import '../../../giving/domain/entities/recurring_gift.dart';
 import '../../../giving/presentation/providers/all_gifts_provider.dart';
 import '../../../giving/presentation/providers/all_recurring_gifts_provider.dart';
+import '../../../giving/presentation/providers/fund_raised_totals_provider.dart';
 import '../../../giving/presentation/utils/currency_formatting.dart';
 import '../../../giving/presentation/utils/date_formatting.dart';
 import '../providers/admin_funds_provider.dart';
@@ -147,50 +148,80 @@ class _FundTile extends ConsumerWidget {
       if (fund.isCampaign) 'Campaign',
       if (!fund.isActive) 'Inactive',
     ];
+    final Map<String, int> raisedTotals =
+        ref.watch(fundRaisedTotalsProvider).value ?? const {};
+    final int? raisedCents = fund.isCampaign
+        ? (raisedTotals[fund.id] ?? 0)
+        : null;
 
     return PremiumCard(
       onTap: () =>
           context.push(AdminRoutes.fundEdit(fund.id), extra: fund),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  fund.name,
-                  style: textTheme.titleSmall,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (tags.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    tags.join(' · '),
-                    style: textTheme.labelSmall?.copyWith(
-                      color: fund.isActive
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      fund.name,
+                      style: textTheme.titleSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                  ),
-                ],
-              ],
-            ),
+                    if (tags.isNotEmpty) ...[
+                      const SizedBox(height: AppSpacing.xs),
+                      Text(
+                        tags.join(' · '),
+                        style: textTheme.labelSmall?.copyWith(
+                          color: fund.isActive
+                              ? scheme.primary
+                              : scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              if (isDeleting)
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                IconButton(
+                  tooltip: 'Delete',
+                  icon: Icon(Icons.delete_outline, color: scheme.error),
+                  onPressed: () => _confirmDelete(context, ref),
+                ),
+            ],
           ),
-          const SizedBox(width: AppSpacing.sm),
-          if (isDeleting)
-            const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          else
-            IconButton(
-              tooltip: 'Delete',
-              icon: Icon(Icons.delete_outline, color: scheme.error),
-              onPressed: () => _confirmDelete(context, ref),
+          if (raisedCents != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(4),
+              child: LinearProgressIndicator(
+                value: (raisedCents / fund.goalAmountCents!).clamp(0, 1),
+                minHeight: 4,
+                backgroundColor: scheme.surfaceContainerHighest,
+              ),
             ),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              '${formatAmountCents(raisedCents)} of '
+              '${formatAmountCents(fund.goalAmountCents!)} raised',
+              style: textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ],
       ),
     );

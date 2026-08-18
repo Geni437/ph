@@ -2,27 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/config/env.dart';
-import '../../../../core/error/failure.dart';
-import '../../../../core/error/failure_message.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
+import '../../../../core/widgets/premium_text_field.dart';
 import '../../domain/entities/fund.dart';
-import '../../domain/entities/recurring_gift.dart';
+import '../providers/fund_raised_totals_provider.dart';
 import '../providers/funds_provider.dart';
-import '../providers/giving_form_provider.dart';
-import '../providers/giving_view_model.dart';
-import '../state/giving_form_state.dart';
 import '../utils/currency_formatting.dart';
-import '../widgets/amount_picker.dart';
-import '../widgets/fund_picker.dart';
-import '../widgets/giving_frequency_toggle.dart';
+import '../utils/fund_icon.dart';
 
+/// The causes list: search, a featured campaign, and every active
+/// fund with a "Donate" shortcut straight to its detail screen.
 class GivingScreen extends ConsumerStatefulWidget {
   const GivingScreen({super.key});
 
@@ -31,65 +25,19 @@ class GivingScreen extends ConsumerStatefulWidget {
 }
 
 class _GivingScreenState extends ConsumerState<GivingScreen> {
-  ({String fundName, int amountCents})? _lastGift;
+  String _query = '';
 
-  Future<void> _submit() async {
-    final GivingFormState form = ref.read(givingFormProvider);
-    if (!form.canSubmit) return;
-
-    final String fundName =
-        ref
-            .read(fundsProvider)
-            .value
-            ?.firstWhere(
-              (fund) => fund.id == form.fundId,
-              orElse: () => const Fund(id: '', name: 'Fund'),
-            )
-            .name ??
-        'Fund';
-
-    final notifier = ref.read(givingViewModelProvider.notifier);
-    if (form.frequency == GivingFrequency.oneTime) {
-      await notifier.giveOnce(
-        fundId: form.fundId!,
-        amountCents: form.amountCents,
-        currency: 'usd',
-      );
-    } else {
-      await notifier.giveRecurring(
-        fundId: form.fundId!,
-        amountCents: form.amountCents,
-        currency: 'usd',
-        interval: form.frequency == GivingFrequency.weekly
-            ? GivingInterval.weekly
-            : GivingInterval.monthly,
-      );
-    }
-
-    if (!mounted) return;
-    final state = ref.read(givingViewModelProvider);
-    if (state.hasError) {
-      final Object error = state.error!;
-      final String message = error is Failure
-          ? failureMessage(error)
-          : 'Something went wrong. Please try again.';
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(message)));
-      return;
-    }
-
-    final int amountCents = form.amountCents;
-    ref.read(givingFormProvider.notifier).reset();
-    setState(() => _lastGift = (fundName: fundName, amountCents: amountCents));
-  }
+  void _openFund(Fund fund) =>
+      context.push(AppRoutes.givingFund(fund.id), extra: fund);
 
   @override
   Widget build(BuildContext context) {
-    final ({String fundName, int amountCents})? lastGift = _lastGift;
+    final asyncFunds = ref.watch(fundsProvider);
+    final Map<String, int> raisedTotals =
+        ref.watch(fundRaisedTotalsProvider).value ?? const {};
 
     return PremiumScaffold(
-      title: 'Give',
+      title: 'Giving',
       large: true,
       actions: [
         IconButton(
@@ -98,192 +46,284 @@ class _GivingScreenState extends ConsumerState<GivingScreen> {
           onPressed: () => context.push(AppRoutes.givingHistory),
         ),
       ],
-      body: lastGift == null
-          ? _GivingForm(onSubmit: _submit)
-          : _GivingSuccess(
-              fundName: lastGift.fundName,
-              amountCents: lastGift.amountCents,
-              onGiveAgain: () => setState(() => _lastGift = null),
-            ),
-    );
-  }
-}
+      body: asyncFunds.when(
+        data: (funds) {
+          if (funds.isEmpty) {
+            return const _EmptyState(message: 'No giving causes yet.');
+          }
+          final String query = _query.trim().toLowerCase();
+          final List<Fund> filtered = query.isEmpty
+              ? funds
+              : funds
+                    .where((fund) => fund.name.toLowerCase().contains(query))
+                    .toList();
+          final Fund? featured = funds
+              .where((fund) => fund.isCampaign)
+              .firstOrNull;
 
-class _GivingForm extends ConsumerWidget {
-  const _GivingForm({required this.onSubmit});
-
-  final VoidCallback onSubmit;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final GivingFormState form = ref.watch(givingFormProvider);
-    final bool isSubmitting = ref.watch(
-      givingViewModelProvider.select((state) => state.isLoading),
-    );
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return SafeArea(
-      child: MaxWidthCenter(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (!Env.isStripeConfigured) const _NotConfiguredBanner(),
-              Text('Fund', style: textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              const FundPicker(),
-              const SizedBox(height: AppSpacing.lg),
-              Text('Amount', style: textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              const AmountPicker(),
-              const SizedBox(height: AppSpacing.lg),
-              Text('Frequency', style: textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.sm),
-              const GivingFrequencyToggle(),
-              const SizedBox(height: AppSpacing.xxl),
-              PremiumButton(
-                label: form.amountCents > 0
-                    ? 'Give ${formatAmountCents(form.amountCents)}'
-                    : 'Give',
-                isLoading: isSubmitting,
-                onPressed: form.canSubmit && Env.isStripeConfigured
-                    ? onSubmit
-                    : null,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A full-screen thank-you receipt instead of a transient snackbar, per
-/// the 2026-08-17 design-token handoff — the gift already succeeded by
-/// the time this renders, so "Give Again" is a fresh form, not a retry.
-class _GivingSuccess extends StatelessWidget {
-  const _GivingSuccess({
-    required this.fundName,
-    required this.amountCents,
-    required this.onGiveAgain,
-  });
-
-  final String fundName;
-  final int amountCents;
-  final VoidCallback onGiveAgain;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-    final String amountLabel = formatAmountCents(amountCents);
-
-    return SafeArea(
-      child: MaxWidthCenter(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scheme.primaryContainer,
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  Icons.check_rounded,
-                  size: 32,
-                  color: scheme.onPrimaryContainer,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.lg),
-              Text(
-                'Thank you for giving',
-                style: textTheme.headlineSmall,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Your gift of $amountLabel to $fundName was received.',
-                style: textTheme.bodyMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              PremiumCard(
+          return SafeArea(
+            child: MaxWidthCenter(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _ReceiptRow(label: 'Fund', value: fundName),
+                    PremiumTextField(
+                      label: 'Search',
+                      hint: 'Search causes',
+                      prefixIcon: Icons.search,
+                      onChanged: (value) => setState(() => _query = value),
+                    ),
+                    if (featured != null && query.isEmpty) ...[
+                      const SizedBox(height: AppSpacing.lg),
+                      _FeaturedCauseCard(
+                        fund: featured,
+                        raisedCents: raisedTotals[featured.id] ?? 0,
+                        onTap: () => _openFund(featured),
+                      ),
+                    ],
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      'Select a cause',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                    ),
                     const SizedBox(height: AppSpacing.sm),
-                    _ReceiptRow(label: 'Amount', value: amountLabel),
+                    if (filtered.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: AppSpacing.xxl,
+                        ),
+                        child: Center(
+                          child: Text(
+                            'No causes match "$query".',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                        ),
+                      )
+                    else
+                      for (final fund in filtered)
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: AppSpacing.sm,
+                          ),
+                          child: _CauseTile(
+                            fund: fund,
+                            raisedCents: raisedTotals[fund.id] ?? 0,
+                            onTap: () => _openFund(fund),
+                          ),
+                        ),
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
-              PremiumButton(label: 'Give Again', onPressed: onGiveAgain),
-            ],
-          ),
+            ),
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, stackTrace) => _EmptyState(
+          message: "Couldn't load giving causes.",
+          onRetry: () => ref.invalidate(fundsProvider),
         ),
       ),
     );
   }
 }
 
-class _ReceiptRow extends StatelessWidget {
-  const _ReceiptRow({required this.label, required this.value});
+class _FeaturedCauseCard extends StatelessWidget {
+  const _FeaturedCauseCard({
+    required this.fund,
+    required this.raisedCents,
+    required this.onTap,
+  });
 
-  final String label;
-  final String value;
+  final Fund fund;
+  final int raisedCents;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          label,
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-        ),
-        Text(value, style: Theme.of(context).textTheme.bodyMedium),
-      ],
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final int goalCents = fund.goalAmountCents!;
+    final int pct = ((raisedCents / goalCents).clamp(0, 1) * 100).round();
+
+    return PremiumCard(
+      onTap: onTap,
+      child: Row(
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: scheme.secondaryContainer,
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              fundIcon(fund.name),
+              size: 20,
+              color: scheme.onSecondaryContainer,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: AppRadii.pillRadius,
+                  ),
+                  child: Text(
+                    'Featured',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(fund.name, style: textTheme.titleSmall),
+                Text(
+                  '${formatAmountCents(raisedCents)} raised of ${formatAmountCents(goalCents)}',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            '$pct%',
+            style: textTheme.titleMedium?.copyWith(color: scheme.primary),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _NotConfiguredBanner extends StatelessWidget {
-  const _NotConfiguredBanner();
+class _CauseTile extends StatelessWidget {
+  const _CauseTile({
+    required this.fund,
+    required this.raisedCents,
+    required this.onTap,
+  });
+
+  final Fund fund;
+  final int raisedCents;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: scheme.errorContainer,
-          borderRadius: AppRadii.mdRadius,
-        ),
-        child: Row(
-          children: [
-            Icon(Icons.info_outline, color: scheme.onErrorContainer),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: Text(
-                'Giving is not configured yet.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onErrorContainer,
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final double? fraction = fund.isCampaign
+        ? (raisedCents / fund.goalAmountCents!).clamp(0, 1)
+        : null;
+
+    return PremiumCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: scheme.secondaryContainer,
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  fundIcon(fund.name),
+                  size: 18,
+                  color: scheme.onSecondaryContainer,
                 ),
               ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(fund.name, style: textTheme.titleSmall),
+                    if (fund.description?.isNotEmpty == true)
+                      Text(
+                        fund.description!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              OutlinedButton(
+                onPressed: onTap,
+                style: OutlinedButton.styleFrom(
+                  side: BorderSide(color: scheme.outline),
+                  shape: const RoundedRectangleBorder(
+                    borderRadius: AppRadii.mdRadius,
+                  ),
+                ),
+                child: const Text('Donate'),
+              ),
+            ],
+          ),
+          if (fraction != null) ...[
+            const SizedBox(height: AppSpacing.sm),
+            ClipRRect(
+              borderRadius: AppRadii.pillRadius,
+              child: LinearProgressIndicator(
+                value: fraction,
+                minHeight: 4,
+                backgroundColor: scheme.surfaceContainerHighest,
+              ),
             ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.message, this.onRetry});
+
+  final String message;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xxl),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+            if (onRetry != null) ...[
+              const SizedBox(height: AppSpacing.sm),
+              TextButton(onPressed: onRetry, child: const Text('Retry')),
+            ],
           ],
         ),
       ),

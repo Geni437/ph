@@ -23,7 +23,10 @@ import '../../features/dream_journal/presentation/screens/dream_review_screen.da
 import '../../features/events/presentation/screens/event_detail_screen.dart';
 import '../../features/events/presentation/screens/events_screen.dart';
 import '../../features/events/presentation/screens/my_events_screen.dart';
+import '../../features/giving/domain/entities/fund.dart';
+import '../../features/giving/presentation/screens/fund_detail_screen.dart';
 import '../../features/giving/presentation/screens/giving_history_screen.dart';
+import '../../features/giving/presentation/screens/giving_review_screen.dart';
 import '../../features/giving/presentation/screens/giving_screen.dart';
 import '../../features/growth_tracker/presentation/screens/growth_tracker_screen.dart';
 import '../../features/live_church/presentation/screens/my_sermons_screen.dart';
@@ -335,9 +338,21 @@ GoRouter appRouter(Ref ref) {
                 path: AppRoutes.giving,
                 builder: (context, state) => const GivingScreen(),
                 routes: [
+                  // Listed before ':fundId' so '/giving/history' and
+                  // '/giving/review' match these literal routes rather
+                  // than being captured as a fund id.
                   GoRoute(
                     path: 'history',
                     builder: (context, state) => const GivingHistoryScreen(),
+                  ),
+                  GoRoute(
+                    path: 'review',
+                    builder: (context, state) => const GivingReviewScreen(),
+                  ),
+                  GoRoute(
+                    path: ':fundId',
+                    builder: (context, state) =>
+                        FundDetailScreen(fund: state.extra! as Fund),
                   ),
                 ],
               ),
