@@ -14,7 +14,7 @@ import '../../features/bible_study/presentation/screens/bible_study_courses_scre
 import '../../features/bible_study/presentation/screens/course_lessons_screen.dart';
 import '../../features/bible_study/presentation/screens/lesson_detail_screen.dart';
 import '../../features/church_hub/presentation/screens/home_dashboard_screen.dart';
-import '../../features/church_hub/presentation/screens/more_screen.dart';
+import '../../features/church_hub/presentation/screens/prophetic_word_screen.dart';
 import '../../features/dream_journal/domain/entities/dream_entry.dart';
 import '../../features/dream_journal/presentation/screens/dream_entry_form_screen.dart';
 import '../../features/dream_journal/presentation/screens/dream_journal_screen.dart';
@@ -33,6 +33,7 @@ import '../../features/ministries/presentation/screens/ministries_screen.dart';
 import '../../features/ministries/presentation/screens/ministry_detail_screen.dart';
 import '../../features/ministries/presentation/screens/ministry_members_screen.dart';
 import '../../features/ministries/presentation/screens/my_ministries_screen.dart';
+import '../../features/notifications/presentation/screens/notifications_screen.dart';
 import '../../features/prayer_requests/presentation/screens/my_prayer_requests_screen.dart';
 import '../../features/prayer_requests/presentation/screens/prayer_requests_review_screen.dart';
 import '../../features/prayer_requests/presentation/screens/submit_prayer_request_screen.dart';
@@ -58,13 +59,14 @@ const Set<String> _authRoutes = {
 final GlobalKey<NavigatorState> _homeNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'home',
 );
-final GlobalKey<NavigatorState> _sermonsNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'sermons');
+final GlobalKey<NavigatorState> _studyNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'study',
+);
 final GlobalKey<NavigatorState> _eventsNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'events',
 );
-final GlobalKey<NavigatorState> _moreNavigatorKey = GlobalKey<NavigatorState>(
-  debugLabel: 'more',
+final GlobalKey<NavigatorState> _giveNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'give',
 );
 final GlobalKey<NavigatorState> _profileNavigatorKey =
     GlobalKey<NavigatorState>(debugLabel: 'profile');
@@ -118,7 +120,12 @@ GoRouter appRouter(Ref ref) {
         builder: (context, state, navigationShell) =>
             AppShellScaffold(navigationShell: navigationShell),
         branches: [
-          // Home + Watch Live.
+          // Home — the dashboard, plus every section reached from its
+          // quick-access grid or the "My X" profile rows (Sermons, Watch
+          // Live, Prayer Wall, Prayer Requests, Dream Journal, Testimonies,
+          // Growth Tracker, Ministries). None of these have their own
+          // bottom-nav tab in the 2026-08-17 redesign — only Home, Study,
+          // Events, Give, and Profile do.
           StatefulShellBranch(
             navigatorKey: _homeNavigatorKey,
             routes: [
@@ -130,12 +137,14 @@ GoRouter appRouter(Ref ref) {
                 path: AppRoutes.live,
                 builder: (context, state) => const WatchLiveScreen(),
               ),
-            ],
-          ),
-          // Sermons.
-          StatefulShellBranch(
-            navigatorKey: _sermonsNavigatorKey,
-            routes: [
+              GoRoute(
+                path: AppRoutes.notifications,
+                builder: (context, state) => const NotificationsScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.propheticWord,
+                builder: (context, state) => const PropheticWordScreen(),
+              ),
               GoRoute(
                 path: AppRoutes.sermons,
                 builder: (context, state) => const SermonsScreen(),
@@ -152,51 +161,6 @@ GoRouter appRouter(Ref ref) {
                     builder: (context, state) => SermonDetailScreen(
                       sermonId: state.pathParameters['sermonId']!,
                     ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          // Events.
-          StatefulShellBranch(
-            navigatorKey: _eventsNavigatorKey,
-            routes: [
-              GoRoute(
-                path: AppRoutes.events,
-                builder: (context, state) => const EventsScreen(),
-                routes: [
-                  // Listed before ':eventId' so '/events/my' matches
-                  // this literal route rather than being captured as an
-                  // event id.
-                  GoRoute(
-                    path: 'my',
-                    builder: (context, state) => const MyEventsScreen(),
-                  ),
-                  GoRoute(
-                    path: ':eventId',
-                    builder: (context, state) => EventDetailScreen(
-                      eventId: state.pathParameters['eventId']!,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          // More: every remaining section, plus Giving.
-          StatefulShellBranch(
-            navigatorKey: _moreNavigatorKey,
-            routes: [
-              GoRoute(
-                path: AppRoutes.more,
-                builder: (context, state) => const MoreScreen(),
-              ),
-              GoRoute(
-                path: AppRoutes.giving,
-                builder: (context, state) => const GivingScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'history',
-                    builder: (context, state) => const GivingHistoryScreen(),
                   ),
                 ],
               ),
@@ -301,6 +265,12 @@ GoRouter appRouter(Ref ref) {
                   ),
                 ],
               ),
+            ],
+          ),
+          // Study (Bible Study).
+          StatefulShellBranch(
+            navigatorKey: _studyNavigatorKey,
+            routes: [
               GoRoute(
                 path: AppRoutes.bibleStudy,
                 builder: (context, state) => const BibleStudyCoursesScreen(),
@@ -318,6 +288,47 @@ GoRouter appRouter(Ref ref) {
                         ),
                       ),
                     ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // Events.
+          StatefulShellBranch(
+            navigatorKey: _eventsNavigatorKey,
+            routes: [
+              GoRoute(
+                path: AppRoutes.events,
+                builder: (context, state) => const EventsScreen(),
+                routes: [
+                  // Listed before ':eventId' so '/events/my' matches
+                  // this literal route rather than being captured as an
+                  // event id.
+                  GoRoute(
+                    path: 'my',
+                    builder: (context, state) => const MyEventsScreen(),
+                  ),
+                  GoRoute(
+                    path: ':eventId',
+                    builder: (context, state) => EventDetailScreen(
+                      eventId: state.pathParameters['eventId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // Give (Giving).
+          StatefulShellBranch(
+            navigatorKey: _giveNavigatorKey,
+            routes: [
+              GoRoute(
+                path: AppRoutes.giving,
+                builder: (context, state) => const GivingScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'history',
+                    builder: (context, state) => const GivingHistoryScreen(),
                   ),
                 ],
               ),

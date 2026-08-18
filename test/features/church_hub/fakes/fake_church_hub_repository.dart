@@ -17,6 +17,13 @@ final DailyContent testVerse = DailyContent(
   reference: 'John 3:16',
 );
 
+final DailyContent testDeclaration = DailyContent(
+  id: 'd2',
+  kind: DailyContentKind.declaration,
+  contentDate: DateTime(2026, 1, 2),
+  body: 'I declare breakthrough over my household this week.',
+);
+
 final Announcement testAnnouncement = Announcement(
   id: 'a1',
   title: 'Potluck Sunday',
@@ -53,6 +60,7 @@ class FakeChurchHubRepository implements ChurchHubRepository {
   FakeChurchHubRepository({this.failureToReturn});
 
   Failure? failureToReturn;
+  List<DailyContent> allDailyContentToReturn = [testVerse];
   ({String? id, Map<String, dynamic> data})? lastSaveArgs;
   String? lastDeletedAnnouncementId;
   String? lastDeletedDailyContentId;
@@ -154,7 +162,7 @@ class FakeChurchHubRepository implements ChurchHubRepository {
   Future<Result<List<DailyContent>>> getAllDailyContent() async {
     final failure = failureToReturn;
     if (failure != null) return Result.failure(failure);
-    return Result.success([testVerse]);
+    return Result.success(allDailyContentToReturn);
   }
 
   @override

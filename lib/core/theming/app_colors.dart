@@ -1,46 +1,57 @@
 import 'package:flutter/material.dart';
 
-/// Raw "Awaken" palette — the single source of truth for every color used
-/// across the app. Nothing outside this file should reference a raw hex
-/// value; a future rebrand only ever touches this file plus
-/// `AppColorScheme`. Token names (indigo*/plum600/gold*) are kept from the
-/// prior "Sanctuary" palette on purpose — every call site across the app
-/// references these names, not their values, so a rebrand never needs to
-/// touch anything but this file. Every value below was sampled directly
-/// from the Awaken City Church logo's actual pixels (the cross's green and
-/// the dove's blue-gray), then adjusted in lightness only (same hue) where
-/// a role needs guaranteed text contrast.
+/// Raw palette — the single source of truth for every color used across
+/// the app. Nothing outside this file should reference a raw hex value; a
+/// future rebrand only ever touches this file plus `AppColorScheme`.
+///
+/// Replaced 2026-08-17 per the design-token handoff (prototype +
+/// `README.md` pasted directly by the user): a light-neutral background
+/// with a single indigo/violet accent, in place of the prior green/gold
+/// "Sanctuary" palette. The handoff only specified light-mode values —
+/// the dark-mode neutrals below keep the app's prior near-black surfaces
+/// (unreviewed dark values weren't part of the handoff) with the new
+/// accent swapped in.
 abstract final class AppColors {
-  static const Color indigo900 = Color(0xFF212A09);
-  static const Color indigo700 = Color(0xFF4D6119);
-  static const Color indigo500 = Color(0xFF6C8826);
-  static const Color indigo200 = Color(0xFFE2EACD);
+  static const Color bg = Color(0xFFFBFBFE);
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color text = Color(0xFF23242B);
+  static const Color textMuted = Color(0x8C23242B); // text @ 55%
+  static const Color divider = Color(0x1F23242B); // text @ 12%
+  static const Color outline = Color(0x4D23242B); // text @ 30%
 
-  static const Color plum600 = Color(0xFF396575);
+  /// Neutral placeholder tiles (media/skeleton fills).
+  static const Color neutral100 = Color(0xFFF3F5FE);
+  static const Color neutral200 = Color(0xFFE4E7F5);
 
-  static const Color gold500 = Color(0xFFC2DD3B);
-  static const Color gold300 = Color(0xFFDAE897);
+  static const Color accent = Color(0xFF9184D9);
+  static const Color accent700 = Color(0xFF5D5294);
+  static const Color accent300 = Color(0xFFB7AEE8);
+  static const Color accent200 = Color(0xFFDAD5F5);
+  static const Color accent100 = Color(0xFFF5F4FF);
 
-  static const Color ivory50 = Color(0xFFFAF7F2);
-  static const Color ivory100 = Color(0xFFF1ECE3);
+  static const Color error = Color(0xFFB3403A);
+  static const Color errorDark = Color(0xFFD9756E);
+  static const Color success = Color(0xFF5C8A63);
 
   static const Color charcoal950 = Color(0xFF121218);
   static const Color charcoal900 = Color(0xFF1B1B24);
+  static const Color charcoal850 = Color(0xFF25252F);
+  static const Color charcoal800 = Color(0xFF2F2F3A);
 
-  static const Color error500 = Color(0xFFB3403A);
-  static const Color success500 = Color(0xFF5C8A63);
-
-  /// Signature brand gradient used on primary CTAs and hero surfaces —
-  /// green fading to blue-gray, echoing the logo's cross-into-dove blend.
+  /// Hero/CTA gradient — kept as a named pair rather than plumbing
+  /// `accent`/`accent700` through every call site directly, so a future
+  /// palette swap still only touches this file. Not used for buttons
+  /// (the new design's primary CTA is a flat accent fill), only the
+  /// occasional hero surface (auth background, `PremiumCardVariant.gradient`).
   static const LinearGradient sanctuaryGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [indigo700, plum600],
+    colors: [accent, accent700],
   );
 
   static const LinearGradient sanctuaryGradientDark = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [indigo500, plum600],
+    colors: [accent300, accent700],
   );
 }

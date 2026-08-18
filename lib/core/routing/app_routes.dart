@@ -28,7 +28,8 @@ abstract final class AppRoutes {
   static const String newTestimony = '/testimonies/new';
   static const String testimonyReview = '/testimonies/review';
   static const String bibleStudy = '/bible-study';
-  static const String more = '/more';
+  static const String propheticWord = '/prophetic-word';
+  static const String notifications = '/notifications';
   static const String profile = '/profile';
 
   static String sermonDetail(String sermonId) => '/sermons/$sermonId';

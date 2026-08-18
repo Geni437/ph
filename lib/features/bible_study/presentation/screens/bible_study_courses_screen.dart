@@ -25,6 +25,7 @@ class BibleStudyCoursesScreen extends ConsumerWidget {
 
     return PremiumScaffold(
       title: 'Bible Study Academy',
+      large: true,
       body: asyncCourses.when(
         data: (courses) {
           if (courses.isEmpty) {

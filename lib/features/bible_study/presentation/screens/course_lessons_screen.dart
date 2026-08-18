@@ -11,12 +11,16 @@ import '../../domain/entities/bible_study_lesson.dart';
 import '../providers/bible_study_lessons_provider.dart';
 import '../providers/my_completed_lesson_ids_provider.dart';
 import '../widgets/bible_study_lesson_tile.dart';
+import '../widgets/lesson_day_picker.dart';
 
 /// The lessons within one course — filters the already-fetched
 /// `bibleStudyLessonsProvider` list by [course]'s id, no new query.
 /// [course] arrives via go_router `extra` from the courses screen,
 /// which already has it in memory, the same pattern
-/// `DreamEntryFormScreen`/`TestimonyFormScreen` established.
+/// `DreamEntryFormScreen`/`TestimonyFormScreen` established. A
+/// day-picker strip sits above the list, per the 2026-08-17
+/// design-token handoff — days beyond the member's progress stay
+/// visibly locked until the prior day is completed.
 class CourseLessonsScreen extends ConsumerWidget {
   const CourseLessonsScreen({required this.course, super.key});
 
@@ -32,31 +36,49 @@ class CourseLessonsScreen extends ConsumerWidget {
       title: course.title,
       body: asyncLessons.when(
         data: (allLessons) {
-          final List<BibleStudyLesson> lessons = allLessons
-              .where((lesson) => lesson.courseId == course.id)
-              .toList();
+          final List<BibleStudyLesson> lessons =
+              allLessons.where((lesson) => lesson.courseId == course.id).toList()
+                ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
           if (lessons.isEmpty) {
             return const _EmptyState(
               message: 'No lessons in this course yet.',
             );
           }
-          return MaxWidthCenter(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              itemCount: lessons.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: AppSpacing.sm),
-              itemBuilder: (context, index) {
-                final BibleStudyLesson lesson = lessons[index];
-                return BibleStudyLessonTile(
-                  lesson: lesson,
-                  isCompleted: completedIds.contains(lesson.id),
-                  onTap: () => context.push(
-                    AppRoutes.bibleStudyLesson(course.id, lesson.id),
-                    extra: lesson,
-                  ),
-                );
-              },
+
+          void openLesson(BibleStudyLesson lesson) => context.push(
+            AppRoutes.bibleStudyLesson(course.id, lesson.id),
+            extra: lesson,
+          );
+
+          return SafeArea(
+            child: MaxWidthCenter(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.lg),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    LessonDayPicker(
+                      lessons: lessons,
+                      completedIds: completedIds,
+                      onSelect: openLesson,
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    for (int index = 0; index < lessons.length; index++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                        child: BibleStudyLessonTile(
+                          lesson: lessons[index],
+                          isCompleted: completedIds.contains(lessons[index].id),
+                          onTap:
+                              index == 0 ||
+                                  completedIds.contains(lessons[index - 1].id)
+                              ? () => openLesson(lessons[index])
+                              : null,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
           );
         },

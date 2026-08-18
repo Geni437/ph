@@ -57,6 +57,31 @@ void main() {
     expect(find.byIcon(Icons.check_circle), findsNothing);
   });
 
+  testWidgets('a null onTap shows a lock icon and ignores taps', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: const Scaffold(
+          body: BibleStudyLessonTile(
+            lesson: testLesson1,
+            isCompleted: false,
+            onTap: null,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.lock_outline), findsOneWidget);
+    expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
+
+    // Should not throw even though there's nothing listening for the tap.
+    await tester.tap(find.byType(BibleStudyLessonTile));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('invokes onTap when tapped', (tester) async {
     var tapped = false;
     await tester.pumpWidget(

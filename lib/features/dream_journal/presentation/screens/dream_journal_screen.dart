@@ -48,18 +48,19 @@ class DreamJournalScreen extends ConsumerWidget {
             );
           }
           return MaxWidthCenter(
-            child: ListView.separated(
+            child: ListView.builder(
               padding: const EdgeInsets.all(AppSpacing.lg),
               itemCount: entries.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: AppSpacing.sm),
               itemBuilder: (context, index) {
                 final DreamEntry entry = entries[index];
-                return DreamEntryTile(
-                  entry: entry,
-                  onTap: () => context.push(
-                    AppRoutes.dreamEntry(entry.id),
-                    extra: entry,
+                return _TimelineRow(
+                  isLast: index == entries.length - 1,
+                  child: DreamEntryTile(
+                    entry: entry,
+                    onTap: () => context.push(
+                      AppRoutes.dreamEntry(entry.id),
+                      extra: entry,
+                    ),
                   ),
                 );
               },
@@ -70,6 +71,61 @@ class DreamJournalScreen extends ConsumerWidget {
         error: (error, stackTrace) => _EmptyState(
           message: "Couldn't load your dream journal.",
           onRetry: () => ref.invalidate(myDreamEntriesProvider),
+        ),
+      ),
+    );
+  }
+}
+
+/// A dot + connecting-line rail beside each entry, per the 2026-08-17
+/// design-token handoff — [isLast] omits the trailing line segment so
+/// the timeline doesn't dangle past the final entry.
+class _TimelineRow extends StatelessWidget {
+  const _TimelineRow({required this.child, required this.isLast});
+
+  final Widget child;
+  final bool isLast;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.lg),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 9,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                  if (!isLast)
+                    Expanded(
+                      child: Center(
+                        child: Container(
+                          width: 1,
+                          color: scheme.outlineVariant,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(child: child),
+          ],
         ),
       ),
     );

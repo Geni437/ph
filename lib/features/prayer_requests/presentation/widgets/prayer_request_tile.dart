@@ -78,7 +78,7 @@ class _StatusChip extends StatelessWidget {
     final (String label, Color color) = switch (status) {
       PrayerRequestStatus.received => ('Received', scheme.onSurfaceVariant),
       PrayerRequestStatus.praying => ('Praying', scheme.primary),
-      PrayerRequestStatus.answered => ('Answered', AppColors.success500),
+      PrayerRequestStatus.answered => ('Answered', AppColors.success),
     };
     return Text(
       label,

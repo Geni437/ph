@@ -1,17 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../theming/app_colors.dart';
 import '../theming/app_radii.dart';
 import '../theming/app_spacing.dart';
 
 enum PremiumButtonVariant {
-  /// Gradient-filled pill — the primary call-to-action.
+  /// Flat accent fill — the primary call-to-action.
   primary,
 
-  /// Solid, theme-colored pill — a secondary action.
+  /// Solid, theme-colored fill — a secondary action.
   secondary,
 
-  /// Outlined pill — a tertiary/low-emphasis action.
+  /// Outlined — a tertiary/low-emphasis action.
   tertiary,
 }
 
@@ -50,7 +49,6 @@ class _PremiumButtonState extends State<PremiumButton> {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final bool dark = scheme.brightness == Brightness.dark;
     final bool enabled = widget._isEnabled;
 
     final Color foreground = switch (widget.variant) {
@@ -64,27 +62,22 @@ class _PremiumButtonState extends State<PremiumButton> {
     switch (widget.variant) {
       case PremiumButtonVariant.primary:
         decoration = BoxDecoration(
-          gradient: enabled
-              ? (dark
-                    ? AppColors.sanctuaryGradientDark
-                    : AppColors.sanctuaryGradient)
-              : null,
-          color: enabled ? null : scheme.surfaceContainerHighest,
-          borderRadius: AppRadii.pillRadius,
+          color: enabled ? scheme.primary : scheme.surfaceContainerHighest,
+          borderRadius: AppRadii.mdRadius,
         );
       case PremiumButtonVariant.secondary:
         decoration = BoxDecoration(
           color: enabled
               ? scheme.secondaryContainer
               : scheme.surfaceContainerHighest,
-          borderRadius: AppRadii.pillRadius,
+          borderRadius: AppRadii.mdRadius,
         );
       case PremiumButtonVariant.tertiary:
         border = Border.all(
           color: enabled ? scheme.outline : scheme.outlineVariant,
         );
         decoration = BoxDecoration(
-          borderRadius: AppRadii.pillRadius,
+          borderRadius: AppRadii.mdRadius,
           border: border,
         );
     }

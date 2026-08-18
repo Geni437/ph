@@ -64,6 +64,7 @@ void main() {
     await tester.pumpWidget(wrap(authRepository: spy));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('Sign Out'), 200);
     await tester.tap(find.text('Sign Out'));
     await tester.pumpAndSettle();
 
@@ -84,6 +85,7 @@ void main() {
     await tester.pumpWidget(wrap(authRepository: spy));
     await tester.pumpAndSettle();
 
+    await tester.scrollUntilVisible(find.text('Sign Out'), 200);
     await tester.tap(find.text('Sign Out'));
     await tester.pumpAndSettle();
 

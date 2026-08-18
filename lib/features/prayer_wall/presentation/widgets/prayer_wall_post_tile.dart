@@ -53,27 +53,19 @@ class PrayerWallPostTile extends ConsumerWidget {
       ).select((state) => state.isLoading),
     );
 
+    final String displayName =
+        post.isAnonymous ? 'Anonymous' : (post.posterName ?? 'Member');
+
     return PremiumCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(
-                post.isAnonymous
-                    ? Icons.person_off_outlined
-                    : Icons.person_outline,
-                size: 18,
-                color: scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: AppSpacing.xs),
+              _PosterAvatar(name: displayName),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: Text(
-                  post.isAnonymous
-                      ? 'Anonymous'
-                      : (post.posterName ?? 'Member'),
-                  style: textTheme.titleSmall,
-                ),
+                child: Text(displayName, style: textTheme.titleSmall),
               ),
               Text(
                 formatShortDate(post.createdAt),
@@ -115,6 +107,38 @@ class PrayerWallPostTile extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Avatar-initial circle, per the 2026-08-17 design-token handoff —
+/// "Anonymous" gets a generic icon instead of fabricating initials for
+/// a name that doesn't exist.
+class _PosterAvatar extends StatelessWidget {
+  const _PosterAvatar({required this.name});
+
+  final String name;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool isAnonymous = name == 'Anonymous';
+
+    return CircleAvatar(
+      radius: 14,
+      backgroundColor: scheme.secondaryContainer,
+      child: isAnonymous
+          ? Icon(
+              Icons.person_off_outlined,
+              size: 14,
+              color: scheme.onSecondaryContainer,
+            )
+          : Text(
+              name.isEmpty ? '?' : name[0].toUpperCase(),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: scheme.onSecondaryContainer,
+              ),
+            ),
     );
   }
 }

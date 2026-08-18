@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/config/app_config.dart';
+import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../../core/widgets/responsive_layout_builder.dart';
@@ -22,8 +24,9 @@ import '../widgets/daily_content_cards.dart';
 import '../widgets/featured_sermon_card.dart';
 import '../widgets/greeting_header.dart';
 import '../widgets/live_stream_banner.dart';
+import '../widgets/next_event_card.dart';
 import '../widgets/prayer_focus_card.dart';
-import '../widgets/quick_actions_row.dart';
+import '../widgets/quick_access_grid.dart';
 import '../widgets/service_times_card.dart';
 import '../widgets/upcoming_events_section.dart';
 
@@ -85,12 +88,43 @@ class HomeDashboardScreen extends ConsumerWidget {
           height: 28,
         ),
       ),
+      actions: [
+        IconButton(
+          tooltip: 'Notifications',
+          icon: const Icon(Icons.notifications_outlined),
+          onPressed: () => context.push(AppRoutes.notifications),
+        ),
+      ],
       body: RefreshIndicator(
         onRefresh: () => _refresh(ref),
         child: ResponsiveLayoutBuilder(
           phone: (context) => const _DashboardBody(twoColumn: false),
           tablet: (context) => const _DashboardBody(twoColumn: true),
         ),
+      ),
+    );
+  }
+}
+
+/// Section header style shared by "Quick access" and "Upcoming" — the
+/// same small-muted-caps treatment `AnnouncementsSection` and
+/// `UpcomingEventsSection` already use for their own internal headers,
+/// per the 2026-08-17 design-token handoff.
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+      child: Text(
+        label,
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(color: scheme.onSurfaceVariant),
       ),
     );
   }
@@ -110,21 +144,33 @@ class _DashboardBody extends StatelessWidget {
             children: [
               StaggeredFadeSlideIn(index: 0, child: GreetingHeader()),
               StaggeredFadeSlideIn(index: 1, child: LiveStreamBanner()),
-              StaggeredFadeSlideIn(index: 2, child: DailyVerseCard()),
+              StaggeredFadeSlideIn(index: 2, child: FeaturedSermonCard()),
+              SizedBox(height: AppSpacing.lg),
+              StaggeredFadeSlideIn(
+                index: 3,
+                child: _SectionLabel('Quick access'),
+              ),
+              StaggeredFadeSlideIn(index: 3, child: QuickAccessGrid()),
+              SizedBox(height: AppSpacing.lg),
+              StaggeredFadeSlideIn(index: 4, child: AnnouncementsSection()),
+              SizedBox(height: AppSpacing.lg),
+              StaggeredFadeSlideIn(index: 5, child: _SectionLabel('Upcoming')),
+              StaggeredFadeSlideIn(index: 5, child: NextEventCard()),
+              SizedBox(height: AppSpacing.xxl),
+              Divider(),
               SizedBox(height: AppSpacing.md),
-              StaggeredFadeSlideIn(index: 3, child: DailyDeclarationCard()),
+              StaggeredFadeSlideIn(index: 6, child: DailyVerseCard()),
               SizedBox(height: AppSpacing.md),
-              StaggeredFadeSlideIn(index: 4, child: PrayerFocusCard()),
+              StaggeredFadeSlideIn(index: 7, child: DailyDeclarationCard()),
+              SizedBox(height: AppSpacing.md),
+              StaggeredFadeSlideIn(index: 8, child: PrayerFocusCard()),
               SizedBox(height: AppSpacing.lg),
-              StaggeredFadeSlideIn(index: 5, child: QuickActionsRow()),
+              StaggeredFadeSlideIn(index: 9, child: ServiceTimesCard()),
               SizedBox(height: AppSpacing.lg),
-              StaggeredFadeSlideIn(index: 6, child: AnnouncementsSection()),
-              SizedBox(height: AppSpacing.lg),
-              StaggeredFadeSlideIn(index: 7, child: ServiceTimesCard()),
-              SizedBox(height: AppSpacing.lg),
-              StaggeredFadeSlideIn(index: 8, child: UpcomingEventsSection()),
-              SizedBox(height: AppSpacing.lg),
-              StaggeredFadeSlideIn(index: 9, child: FeaturedSermonCard()),
+              StaggeredFadeSlideIn(
+                index: 10,
+                child: UpcomingEventsSection(),
+              ),
               SizedBox(height: AppSpacing.lg),
             ],
           );
@@ -147,8 +193,41 @@ class _TwoColumnLayout extends StatelessWidget {
       children: [
         StaggeredFadeSlideIn(index: 0, child: GreetingHeader()),
         StaggeredFadeSlideIn(index: 1, child: LiveStreamBanner()),
+        StaggeredFadeSlideIn(index: 2, child: FeaturedSermonCard()),
+        SizedBox(height: AppSpacing.lg),
         StaggeredFadeSlideIn(
-          index: 2,
+          index: 3,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _SectionLabel('Quick access'),
+                    QuickAccessGrid(),
+                  ],
+                ),
+              ),
+              SizedBox(width: AppSpacing.md),
+              Expanded(
+                flex: 2,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [_SectionLabel('Upcoming'), NextEventCard()],
+                ),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(height: AppSpacing.lg),
+        StaggeredFadeSlideIn(index: 4, child: AnnouncementsSection()),
+        SizedBox(height: AppSpacing.xxl),
+        Divider(),
+        SizedBox(height: AppSpacing.md),
+        StaggeredFadeSlideIn(
+          index: 5,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -160,7 +239,7 @@ class _TwoColumnLayout extends StatelessWidget {
         ),
         SizedBox(height: AppSpacing.md),
         StaggeredFadeSlideIn(
-          index: 3,
+          index: 6,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -171,21 +250,7 @@ class _TwoColumnLayout extends StatelessWidget {
           ),
         ),
         SizedBox(height: AppSpacing.lg),
-        StaggeredFadeSlideIn(index: 4, child: QuickActionsRow()),
-        SizedBox(height: AppSpacing.lg),
-        StaggeredFadeSlideIn(
-          index: 5,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: AnnouncementsSection()),
-              SizedBox(width: AppSpacing.md),
-              Expanded(child: UpcomingEventsSection()),
-            ],
-          ),
-        ),
-        SizedBox(height: AppSpacing.lg),
-        StaggeredFadeSlideIn(index: 6, child: FeaturedSermonCard()),
+        StaggeredFadeSlideIn(index: 7, child: UpcomingEventsSection()),
         SizedBox(height: AppSpacing.lg),
       ],
     );

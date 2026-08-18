@@ -72,6 +72,12 @@ class PremiumCard extends StatelessWidget {
                     : AppColors.sanctuaryGradient)
               : null,
           borderRadius: AppRadii.lgRadius,
+          // A hairline border + faint blur reads as "nearly flat," per the
+          // 2026-08-17 design-token handoff, instead of the app's prior
+          // soft drop-shadow look.
+          border: variant == PremiumCardVariant.gradient
+              ? null
+              : Border.all(color: scheme.outlineVariant),
           boxShadow: AppElevation.shadowMd(dark: dark),
         ),
         child: content,

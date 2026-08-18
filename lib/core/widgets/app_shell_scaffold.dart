@@ -25,9 +25,9 @@ class AppShellScaffold extends ConsumerWidget {
       label: 'Home',
     ),
     PremiumNavItem(
-      icon: Icons.play_circle_outline,
-      activeIcon: Icons.play_circle_rounded,
-      label: 'Sermons',
+      icon: Icons.menu_book_outlined,
+      activeIcon: Icons.menu_book_rounded,
+      label: 'Study',
     ),
     PremiumNavItem(
       icon: Icons.event_outlined,
@@ -35,9 +35,9 @@ class AppShellScaffold extends ConsumerWidget {
       label: 'Events',
     ),
     PremiumNavItem(
-      icon: Icons.grid_view_outlined,
-      activeIcon: Icons.grid_view_rounded,
-      label: 'More',
+      icon: Icons.favorite_outline,
+      activeIcon: Icons.favorite_rounded,
+      label: 'Give',
     ),
     PremiumNavItem(
       icon: Icons.person_outline,

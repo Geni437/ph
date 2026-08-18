@@ -25,8 +25,19 @@ class CommunityTestimonyTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.person_outline, size: 18, color: scheme.onSurfaceVariant),
-              const SizedBox(width: AppSpacing.xs),
+              CircleAvatar(
+                radius: 14,
+                backgroundColor: scheme.secondaryContainer,
+                child: Text(
+                  testimony.posterName.isEmpty
+                      ? '?'
+                      : testimony.posterName[0].toUpperCase(),
+                  style: textTheme.labelSmall?.copyWith(
+                    color: scheme.onSecondaryContainer,
+                  ),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Text(testimony.posterName, style: textTheme.titleSmall),
               ),

@@ -1,57 +1,57 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Builds the Material 3 type scale from a Fraunces (display/headline/title)
-/// + Inter (body/label) pairing. Fraunces reads literary and warm — the
-/// biggest single lever for not looking like a generic Flutter template —
-/// while Inter keeps long-form reading (devotionals, sermon notes in later
-/// phases) comfortable at small sizes.
+/// Builds the Material 3 type scale from a single Inter family, per the
+/// 2026-08-17 design-token handoff — replaces the prior Fraunces (display/
+/// headline/title) + Inter (body/label) pairing. Heading tiers moved from
+/// weight 600 to 500 to match; body/label weights are unchanged since the
+/// handoff didn't call for a change there.
 abstract final class AppTypography {
   static TextTheme textTheme(Color onSurface) {
     final TextTheme base = TextTheme(
-      displayLarge: GoogleFonts.fraunces(
+      displayLarge: GoogleFonts.inter(
         fontSize: 57,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: 0.2,
         height: 1.12,
         color: onSurface,
       ),
-      displayMedium: GoogleFonts.fraunces(
+      displayMedium: GoogleFonts.inter(
         fontSize: 45,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: 0.2,
         height: 1.16,
         color: onSurface,
       ),
-      displaySmall: GoogleFonts.fraunces(
+      displaySmall: GoogleFonts.inter(
         fontSize: 36,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: 0.15,
         height: 1.22,
         color: onSurface,
       ),
-      headlineLarge: GoogleFonts.fraunces(
+      headlineLarge: GoogleFonts.inter(
         fontSize: 32,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: 0.15,
         height: 1.25,
         color: onSurface,
       ),
-      headlineMedium: GoogleFonts.fraunces(
+      headlineMedium: GoogleFonts.inter(
         fontSize: 28,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: 0.1,
         height: 1.29,
         color: onSurface,
       ),
-      headlineSmall: GoogleFonts.fraunces(
+      headlineSmall: GoogleFonts.inter(
         fontSize: 24,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: 0.1,
         height: 1.33,
         color: onSurface,
       ),
-      titleLarge: GoogleFonts.fraunces(
+      titleLarge: GoogleFonts.inter(
         fontSize: 22,
         fontWeight: FontWeight.w500,
         height: 1.27,
@@ -59,14 +59,14 @@ abstract final class AppTypography {
       ),
       titleMedium: GoogleFonts.inter(
         fontSize: 16,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: 0.15,
         height: 1.5,
         color: onSurface,
       ),
       titleSmall: GoogleFonts.inter(
         fontSize: 14,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w500,
         letterSpacing: 0.1,
         height: 1.43,
         color: onSurface,
