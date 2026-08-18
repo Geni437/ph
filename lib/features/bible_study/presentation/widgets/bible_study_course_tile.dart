@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../domain/entities/course_progress.dart';
 
-/// One course in the catalog: title, description, and a "X of Y
-/// lessons complete" progress readout with a bar — mirrors
-/// `HabitTile`'s "show the derived progress, not just the catalog
-/// entry" shape, minus the checkbox since completion happens per
-/// lesson, not per course.
+/// One course in the catalog: a cover swatch, title, thin progress bar
+/// + "Day X of Y" readout, and a "Continue" pill — per the 2026-08-17
+/// design-token handoff. Mirrors `HabitTile`'s "show the derived
+/// progress, not just the catalog entry" shape.
 class BibleStudyCourseTile extends StatelessWidget {
   const BibleStudyCourseTile({
     required this.progress,
@@ -24,33 +24,82 @@ class BibleStudyCourseTile extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final int total = progress.totalLessons;
-    final int completed = progress.completedLessons;
-    final double fraction = total == 0 ? 0 : completed / total;
+    // Day X of Y counts the lesson in progress, not "lessons finished
+    // so far" — a member on day 1 of an 8-day plan has completed 0.
+    final int day = (progress.completedLessons + 1).clamp(1, total == 0 ? 1 : total);
+    final double fraction = total == 0 ? 0 : progress.completedLessons / total;
 
     return PremiumCard(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Text(progress.course.title, style: textTheme.titleSmall),
-          if (progress.course.description?.isNotEmpty == true) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              progress.course.description!,
-              style: textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: scheme.secondaryContainer,
+              borderRadius: AppRadii.smRadius,
+            ),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.menu_book_outlined,
+              color: scheme.onSecondaryContainer,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  progress.course.title,
+                  style: textTheme.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 60,
+                      child: ClipRRect(
+                        borderRadius: AppRadii.pillRadius,
+                        child: LinearProgressIndicator(
+                          value: fraction,
+                          minHeight: 4,
+                          backgroundColor: scheme.surfaceContainerHighest,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Text(
+                      total == 0 ? '—' : 'Day $day of $total',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          OutlinedButton(
+            onPressed: onTap,
+            style: OutlinedButton.styleFrom(
+              side: BorderSide(color: scheme.outline),
+              shape: const RoundedRectangleBorder(
+                borderRadius: AppRadii.mdRadius,
               ),
             ),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(value: fraction),
-          ),
-          const SizedBox(height: AppSpacing.xs),
-          Text(
-            '$completed of $total lessons complete',
-            style: textTheme.labelMedium?.copyWith(color: scheme.primary),
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('Continue'),
+                SizedBox(width: 2),
+                Icon(Icons.chevron_right, size: 18),
+              ],
+            ),
           ),
         ],
       ),

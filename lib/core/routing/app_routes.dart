@@ -42,4 +42,6 @@ abstract final class AppRoutes {
   static String bibleStudyCourse(String courseId) => '/bible-study/$courseId';
   static String bibleStudyLesson(String courseId, String lessonId) =>
       '/bible-study/$courseId/$lessonId';
+  static String bibleStudyScripture(String courseId, String lessonId) =>
+      '/bible-study/$courseId/$lessonId/scripture';
 }

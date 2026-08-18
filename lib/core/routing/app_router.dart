@@ -9,10 +9,11 @@ import '../../features/auth/presentation/screens/login_screen.dart';
 import '../../features/auth/presentation/screens/register_screen.dart';
 import '../../features/auth/presentation/screens/reset_password_screen.dart';
 import '../../features/bible_study/domain/entities/bible_study_course.dart';
-import '../../features/bible_study/domain/entities/bible_study_lesson.dart';
 import '../../features/bible_study/presentation/screens/bible_study_courses_screen.dart';
 import '../../features/bible_study/presentation/screens/course_lessons_screen.dart';
-import '../../features/bible_study/presentation/screens/lesson_detail_screen.dart';
+import '../../features/bible_study/presentation/screens/devotional_screen.dart';
+import '../../features/bible_study/presentation/screens/lesson_step_args.dart';
+import '../../features/bible_study/presentation/screens/scripture_screen.dart';
 import '../../features/church_hub/presentation/screens/home_dashboard_screen.dart';
 import '../../features/church_hub/presentation/screens/prophetic_word_screen.dart';
 import '../../features/dream_journal/domain/entities/dream_entry.dart';
@@ -283,9 +284,17 @@ GoRouter appRouter(Ref ref) {
                     routes: [
                       GoRoute(
                         path: ':lessonId',
-                        builder: (context, state) => LessonDetailScreen(
-                          lesson: state.extra! as BibleStudyLesson,
+                        builder: (context, state) => DevotionalScreen(
+                          args: state.extra! as LessonStepArgs,
                         ),
+                        routes: [
+                          GoRoute(
+                            path: 'scripture',
+                            builder: (context, state) => ScriptureScreen(
+                              args: state.extra! as LessonStepArgs,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

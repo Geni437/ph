@@ -16,7 +16,7 @@ void main() {
     );
   }
 
-  testWidgets('renders the course title, description, and progress text', (
+  testWidgets('renders the course title and "Day X of Y" progress text', (
     tester,
   ) async {
     const progress = CourseProgress(
@@ -28,13 +28,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(testCourse.title), findsOneWidget);
-    expect(find.text(testCourse.description!), findsOneWidget);
-    expect(find.text('1 of 3 lessons complete'), findsOneWidget);
+    // One lesson done means the member is now on day 2.
+    expect(find.text('Day 2 of 3'), findsOneWidget);
   });
 
-  testWidgets('shows zero of total when nothing is completed yet', (
-    tester,
-  ) async {
+  testWidgets('shows day 1 when nothing is completed yet', (tester) async {
     const progress = CourseProgress(
       course: testCourse,
       totalLessons: 2,
@@ -43,10 +41,10 @@ void main() {
     await tester.pumpWidget(wrap(progress, () {}));
     await tester.pumpAndSettle();
 
-    expect(find.text('0 of 2 lessons complete'), findsOneWidget);
+    expect(find.text('Day 1 of 2'), findsOneWidget);
   });
 
-  testWidgets('invokes onTap when tapped', (tester) async {
+  testWidgets('invokes onTap when Continue is tapped', (tester) async {
     var tapped = false;
     const progress = CourseProgress(
       course: testCourse,
@@ -56,7 +54,7 @@ void main() {
     await tester.pumpWidget(wrap(progress, () => tapped = true));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byType(BibleStudyCourseTile));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
     expect(tapped, isTrue);
