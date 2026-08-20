@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/routing/admin_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_app_bar.dart';
+import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../../core/widgets/premium_date_time_field.dart';
 import '../../../live_calls/domain/entities/admin_staff.dart';
@@ -13,6 +16,7 @@ import '../../../live_calls/domain/entities/call_request.dart';
 import '../../../live_calls/presentation/providers/admin_call_requests_provider.dart';
 import '../../../live_calls/presentation/providers/admin_staff_provider.dart';
 import '../../../live_calls/presentation/providers/call_request_decision_view_model.dart';
+import '../../../live_calls/presentation/screens/in_call_args.dart';
 
 /// Phase 1's minimal admin surface — one flat list (pending first),
 /// approve/decline/reschedule/assign all reachable per row. The full
@@ -163,11 +167,21 @@ class _AdminCallRequestTile extends ConsumerWidget {
                     child: const Text('Review & Approve'),
                   ),
                 ] else if (request.status == CallRequestStatus.approved &&
-                    request.callEndedAt == null)
+                    request.callEndedAt == null) ...[
                   OutlinedButton(
                     onPressed: () => _openReview(context, ref),
                     child: const Text('Reschedule / Reassign'),
                   ),
+                  const SizedBox(width: AppSpacing.sm),
+                  if (request.canJoin)
+                    PremiumButton(
+                      label: 'Join Call',
+                      onPressed: () => context.push(
+                        AdminRoutes.videoCallInProgress,
+                        extra: InCallArgs(callType: '1on1', callId: request.id),
+                      ),
+                    ),
+                ],
               ],
             ),
         ],

@@ -47,6 +47,8 @@ import '../../features/church_hub/domain/entities/service_time.dart';
 import '../../features/dream_journal/presentation/screens/dream_review_screen.dart';
 import '../../features/events/domain/entities/event.dart';
 import '../../features/giving/domain/entities/fund.dart';
+import '../../features/live_calls/presentation/screens/in_call_args.dart';
+import '../../features/live_calls/presentation/screens/in_call_screen.dart';
 import '../../features/live_church/domain/entities/sermon.dart';
 import '../../features/ministries/domain/entities/ministry.dart';
 import '../../features/ministries/presentation/screens/ministries_screen.dart';
@@ -398,6 +400,10 @@ GoRouter adminRouter(Ref ref) {
       GoRoute(
         path: AdminRoutes.videoCalls,
         builder: (context, state) => const VideoCallsAdminScreen(),
+      ),
+      GoRoute(
+        path: AdminRoutes.videoCallInProgress,
+        builder: (context, state) => InCallScreen(args: state.extra! as InCallArgs),
       ),
       GoRoute(
         path: '/catalog/:tableKey',
