@@ -84,9 +84,18 @@ class CallSessionController extends Notifier<CallSessionState> {
         token: token,
         channelId: channelName,
         userAccount: ref.read(currentUserIdProvider),
+        // Explicit publish/subscribe flags — leaving these unset is a
+        // known Agora gotcha where a join can succeed (onJoinChannelSuccess
+        // fires) but neither side ever sees the other, since the engine
+        // doesn't reliably infer "publish my camera/mic and subscribe to
+        // everyone else's" from clientRoleType/channelProfile alone.
         options: const ChannelMediaOptions(
           clientRoleType: ClientRoleType.clientRoleBroadcaster,
           channelProfile: ChannelProfileType.channelProfileCommunication,
+          publishCameraTrack: true,
+          publishMicrophoneTrack: true,
+          autoSubscribeVideo: true,
+          autoSubscribeAudio: true,
         ),
       );
     } on Object catch (e) {

@@ -33,7 +33,7 @@ class DashboardTile extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        Icon(icon, size: compact ? 22 : 28, color: scheme.primary),
+        Icon(icon, size: compact ? 16 : 28, color: scheme.primary),
         SizedBox(height: compact ? AppSpacing.xs : AppSpacing.sm),
         Text(
           label,
@@ -63,8 +63,8 @@ class DashboardTile extends StatelessWidget {
           borderRadius: AppRadii.mdRadius,
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: compact ? AppSpacing.sm : AppSpacing.md,
+              horizontal: compact ? AppSpacing.xs : AppSpacing.sm,
+              vertical: compact ? AppSpacing.xs : AppSpacing.md,
             ),
             child: content,
           ),

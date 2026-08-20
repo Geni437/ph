@@ -29,9 +29,9 @@ class QuickAccessGrid extends StatelessWidget {
       itemCount: _tiles.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 3,
-        crossAxisSpacing: AppSpacing.sm,
-        mainAxisSpacing: AppSpacing.sm,
-        childAspectRatio: 0.95,
+        crossAxisSpacing: AppSpacing.xs,
+        mainAxisSpacing: AppSpacing.xs,
+        childAspectRatio: 1.4,
       ),
       itemBuilder: (context, index) {
         final (icon, label, route) = _tiles[index];
