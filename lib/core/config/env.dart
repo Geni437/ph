@@ -21,4 +21,12 @@ abstract final class Env {
   );
 
   static bool get isStripeConfigured => stripePublishableKey.isNotEmpty;
+
+  /// Agora's App ID is not secret (unlike the App Certificate, which only
+  /// ever lives in the Supabase Edge Function's environment and is used to
+  /// mint short-lived join tokens) — safe to embed the same way the Stripe
+  /// publishable key is.
+  static const String agoraAppId = String.fromEnvironment('AGORA_APP_ID');
+
+  static bool get isAgoraConfigured => agoraAppId.isNotEmpty;
 }

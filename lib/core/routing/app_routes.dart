@@ -32,6 +32,12 @@ abstract final class AppRoutes {
   static const String propheticWord = '/prophetic-word';
   static const String notifications = '/notifications';
   static const String profile = '/profile';
+  static const String liveCalls = '/live-calls';
+  static const String liveCallsNew = '/live-calls/new';
+  static const String liveCallsMy = '/live-calls/my';
+  static const String liveCallInProgress = '/live-calls/call';
+  static String callRequestDetail(String requestId) =>
+      '/live-calls/requests/$requestId';
 
   static String givingFund(String fundId) => '/giving/$fundId';
   static String sermonDetail(String sermonId) => '/sermons/$sermonId';

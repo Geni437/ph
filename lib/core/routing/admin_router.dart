@@ -32,6 +32,7 @@ import '../../features/admin_console/presentation/screens/sermon_admin_form_scre
 import '../../features/admin_console/presentation/screens/sermons_admin_screen.dart';
 import '../../features/admin_console/presentation/screens/service_time_admin_form_screen.dart';
 import '../../features/admin_console/presentation/screens/users_admin_screen.dart';
+import '../../features/admin_console/presentation/screens/video_calls_admin_screen.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import '../../features/auth/domain/entities/auth_status.dart';
 import '../../features/auth/presentation/screens/forgot_password_screen.dart';
@@ -393,6 +394,10 @@ GoRouter adminRouter(Ref ref) {
       GoRoute(
         path: AdminRoutes.reports,
         builder: (context, state) => const ReportsAdminScreen(),
+      ),
+      GoRoute(
+        path: AdminRoutes.videoCalls,
+        builder: (context, state) => const VideoCallsAdminScreen(),
       ),
       GoRoute(
         path: '/catalog/:tableKey',

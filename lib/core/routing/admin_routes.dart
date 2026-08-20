@@ -81,6 +81,8 @@ abstract final class AdminRoutes {
   static const String reports = '/reports';
   static const String settings = '/settings';
 
+  static const String videoCalls = '/video-calls';
+
   // Taxonomy — the generic table editor, kept for pure lookup lists only.
   static String catalog(String tableKey) => '/catalog/$tableKey';
   static String catalogNew(String tableKey) => '/catalog/$tableKey/new';

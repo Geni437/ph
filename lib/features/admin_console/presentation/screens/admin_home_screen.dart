@@ -388,6 +388,8 @@ class _ApprovalQueueList extends StatelessWidget {
         TestimoniesQueueRow(),
         SizedBox(height: AppSpacing.xs),
         MinistryMembershipQueueRow(),
+        SizedBox(height: AppSpacing.xs),
+        VideoCallsQueueRow(),
       ],
     );
   }
@@ -568,6 +570,11 @@ class _AdminDrawer extends StatelessWidget {
             icon: Icons.menu_book_outlined,
             label: 'Bible Study',
             route: AdminRoutes.bibleStudy,
+          ),
+          const _DrawerItem(
+            icon: Icons.video_call_outlined,
+            label: 'Video Calls',
+            route: AdminRoutes.videoCalls,
           ),
           const _DrawerSectionLabel('Giving'),
           const _DrawerItem(

@@ -29,6 +29,12 @@ import '../../features/giving/presentation/screens/giving_history_screen.dart';
 import '../../features/giving/presentation/screens/giving_review_screen.dart';
 import '../../features/giving/presentation/screens/giving_screen.dart';
 import '../../features/growth_tracker/presentation/screens/growth_tracker_screen.dart';
+import '../../features/live_calls/presentation/screens/call_request_detail_screen.dart';
+import '../../features/live_calls/presentation/screens/in_call_args.dart';
+import '../../features/live_calls/presentation/screens/in_call_screen.dart';
+import '../../features/live_calls/presentation/screens/live_calls_home_screen.dart';
+import '../../features/live_calls/presentation/screens/my_calls_screen.dart';
+import '../../features/live_calls/presentation/screens/request_call_screen.dart';
 import '../../features/live_church/presentation/screens/my_sermons_screen.dart';
 import '../../features/live_church/presentation/screens/sermon_detail_screen.dart';
 import '../../features/live_church/presentation/screens/sermons_screen.dart';
@@ -148,6 +154,33 @@ GoRouter appRouter(Ref ref) {
               GoRoute(
                 path: AppRoutes.propheticWord,
                 builder: (context, state) => const PropheticWordScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.liveCalls,
+                builder: (context, state) => const LiveCallsHomeScreen(),
+                routes: [
+                  // Listed before 'requests/:requestId' so 'new'/'my'/'call'
+                  // match these literal routes rather than being captured.
+                  GoRoute(
+                    path: 'new',
+                    builder: (context, state) => const RequestCallScreen(),
+                  ),
+                  GoRoute(
+                    path: 'my',
+                    builder: (context, state) => const MyCallsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'call',
+                    builder: (context, state) =>
+                        InCallScreen(args: state.extra! as InCallArgs),
+                  ),
+                  GoRoute(
+                    path: 'requests/:requestId',
+                    builder: (context, state) => CallRequestDetailScreen(
+                      requestId: state.pathParameters['requestId']!,
+                    ),
+                  ),
+                ],
               ),
               GoRoute(
                 path: AppRoutes.sermons,

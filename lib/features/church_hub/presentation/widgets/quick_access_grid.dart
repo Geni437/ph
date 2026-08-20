@@ -18,6 +18,7 @@ class QuickAccessGrid extends StatelessWidget {
     (Icons.auto_awesome_outlined, 'Prophetic Word', AppRoutes.propheticWord),
     (Icons.play_circle_outline, 'Sermons', AppRoutes.sermons),
     (Icons.notifications_outlined, 'Notifications', AppRoutes.notifications),
+    (Icons.video_call_outlined, 'Live Calls', AppRoutes.liveCalls),
   ];
 
   @override

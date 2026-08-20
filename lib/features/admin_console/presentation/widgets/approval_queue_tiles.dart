@@ -6,6 +6,8 @@ import '../../../../core/routing/admin_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../dream_journal/presentation/providers/shared_entries_for_review_provider.dart';
+import '../../../live_calls/domain/entities/call_request.dart';
+import '../../../live_calls/presentation/providers/admin_call_requests_provider.dart';
 import '../../../prayer_requests/presentation/providers/prayer_requests_for_review_provider.dart';
 import '../../../prayer_wall/presentation/providers/wall_posts_provider.dart';
 import '../../../testimony_tracker/presentation/providers/testimonies_for_review_provider.dart';
@@ -87,6 +89,23 @@ class MinistryMembershipQueueRow extends ConsumerWidget {
       label: 'Ministry Membership Pending',
       route: AdminRoutes.approvalsMinistries,
       countAsync: async,
+    );
+  }
+}
+
+class VideoCallsQueueRow extends ConsumerWidget {
+  const VideoCallsQueueRow({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(adminCallRequestsProvider);
+    return QueueRow(
+      icon: Icons.video_call_outlined,
+      label: 'Live Call Requests',
+      route: AdminRoutes.videoCalls,
+      countAsync: async.whenData(
+        (list) => list.where((r) => r.status == CallRequestStatus.pending).length,
+      ),
     );
   }
 }
