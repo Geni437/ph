@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:kingdom_platform/core/error/failure.dart';
 import 'package:kingdom_platform/core/theming/app_theme.dart';
 import 'package:kingdom_platform/features/admin_console/data/repositories/admin_users_repository_impl.dart';
 import 'package:kingdom_platform/features/admin_console/presentation/screens/users_admin_screen.dart';
@@ -57,6 +58,34 @@ void main() {
 
       expect(repository.lastUpdateArgs?.userId, testAdminUser.id);
       expect(repository.lastUpdateArgs?.role, UserRole.admin);
+    },
+  );
+
+  testWidgets(
+    'a failed role change shows the error instead of failing silently',
+    (tester) async {
+      final repository = FakeAdminUsersRepository();
+      await tester.pumpWidget(wrap(repository: repository));
+      await tester.pumpAndSettle();
+
+      // The list already loaded successfully; only the upcoming update
+      // call should fail — matches an RLS rejection on a write that
+      // otherwise looks like nothing happened.
+      repository.failureToReturn = const Failure.server(
+        message: 'new row violates row-level security policy',
+      );
+
+      await tester.tap(find.text('Member'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Admin').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('new row violates row-level security policy'),
+        findsOneWidget,
+      );
     },
   );
 

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/error/failure.dart';
+import '../../../../core/error/failure_message.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../../core/widgets/max_width_center.dart';
@@ -82,6 +84,18 @@ class _UserTile extends ConsumerWidget {
     final bool isUpdating = ref.watch(
       userRoleViewModelProvider(user.id).select((state) => state.isLoading),
     );
+    // A failed role change (most likely an RLS rejection) otherwise
+    // fails silently — the spinner just disappears and the row reverts
+    // to its old role with no explanation, which reads as "nothing
+    // happened" rather than a real, surfaced error.
+    ref.listen(userRoleViewModelProvider(user.id), (previous, next) {
+      final Object? error = next.error;
+      if (error is Failure) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(failureMessage(error))),
+        );
+      }
+    });
     // An admin can't demote themselves here — losing admin access
     // mid-session would lock them out of the app with no way back in
     // short of another admin (or direct database access) restoring it.
