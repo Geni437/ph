@@ -9,13 +9,13 @@ part of 'my_call_requests_provider.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// The signed-in member's own requests, every status — the My Calls
-/// screen partitions by [CallRequest.stage] client-side.
+/// screen partitions by [CallRequestX.stage] client-side.
 
 @ProviderFor(myCallRequests)
 final myCallRequestsProvider = MyCallRequestsFamily._();
 
 /// The signed-in member's own requests, every status — the My Calls
-/// screen partitions by [CallRequest.stage] client-side.
+/// screen partitions by [CallRequestX.stage] client-side.
 
 final class MyCallRequestsProvider
     extends
@@ -28,7 +28,7 @@ final class MyCallRequestsProvider
         $FutureModifier<List<CallRequest>>,
         $FutureProvider<List<CallRequest>> {
   /// The signed-in member's own requests, every status — the My Calls
-  /// screen partitions by [CallRequest.stage] client-side.
+  /// screen partitions by [CallRequestX.stage] client-side.
   MyCallRequestsProvider._({
     required MyCallRequestsFamily super.from,
     required String super.argument,
@@ -76,7 +76,7 @@ final class MyCallRequestsProvider
 String _$myCallRequestsHash() => r'e8504a968beb7ee869072158160bcc43f757df0f';
 
 /// The signed-in member's own requests, every status — the My Calls
-/// screen partitions by [CallRequest.stage] client-side.
+/// screen partitions by [CallRequestX.stage] client-side.
 
 final class MyCallRequestsFamily extends $Family
     with $FunctionalFamilyOverride<FutureOr<List<CallRequest>>, String> {
@@ -90,7 +90,7 @@ final class MyCallRequestsFamily extends $Family
       );
 
   /// The signed-in member's own requests, every status — the My Calls
-  /// screen partitions by [CallRequest.stage] client-side.
+  /// screen partitions by [CallRequestX.stage] client-side.
 
   MyCallRequestsProvider call(String userId) =>
       MyCallRequestsProvider._(argument: userId, from: this);

@@ -45,4 +45,9 @@ extension GroupCallX on GroupCall {
     if (callStartedAt != null) return CallLifecycleStage.active;
     return CallLifecycleStage.upcoming;
   }
+
+  bool get isStartingSoon =>
+      stage == CallLifecycleStage.upcoming && isWithinStartingSoonWindow(scheduledTime);
+
+  bool get canJoinDirectly => stage != CallLifecycleStage.cancelled && callEndedAt == null;
 }

@@ -38,6 +38,8 @@ abstract final class AppRoutes {
   static const String liveCallInProgress = '/live-calls/call';
   static String callRequestDetail(String requestId) =>
       '/live-calls/requests/$requestId';
+  static String groupCallDetail(String groupCallId) =>
+      '/live-calls/groups/$groupCallId';
 
   static String givingFund(String fundId) => '/giving/$fundId';
   static String sermonDetail(String sermonId) => '/sermons/$sermonId';

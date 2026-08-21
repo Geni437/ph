@@ -8,6 +8,7 @@ import '../../../../core/widgets/premium_card.dart';
 import '../../../dream_journal/presentation/providers/shared_entries_for_review_provider.dart';
 import '../../../live_calls/domain/entities/call_request.dart';
 import '../../../live_calls/presentation/providers/admin_call_requests_provider.dart';
+import '../../../live_calls/presentation/providers/pending_group_call_participant_count_provider.dart';
 import '../../../prayer_requests/presentation/providers/prayer_requests_for_review_provider.dart';
 import '../../../prayer_wall/presentation/providers/wall_posts_provider.dart';
 import '../../../testimony_tracker/presentation/providers/testimonies_for_review_provider.dart';
@@ -98,14 +99,25 @@ class VideoCallsQueueRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(adminCallRequestsProvider);
+    final asyncRequests = ref.watch(adminCallRequestsProvider);
+    final asyncGroupPending = ref.watch(pendingGroupCallParticipantCountProvider);
+    final AsyncValue<int> combined = asyncRequests.isLoading || asyncGroupPending.isLoading
+        ? const AsyncLoading<int>()
+        : asyncRequests.hasError
+        ? AsyncError<int>(asyncRequests.error!, asyncRequests.stackTrace!)
+        : asyncGroupPending.hasError
+        ? AsyncError<int>(asyncGroupPending.error!, asyncGroupPending.stackTrace!)
+        : AsyncData<int>(
+            asyncRequests.requireValue
+                    .where((r) => r.status == CallRequestStatus.pending)
+                    .length +
+                asyncGroupPending.requireValue,
+          );
     return QueueRow(
       icon: Icons.video_call_outlined,
       label: 'Live Call Requests',
       route: AdminRoutes.videoCalls,
-      countAsync: async.whenData(
-        (list) => list.where((r) => r.status == CallRequestStatus.pending).length,
-      ),
+      countAsync: combined,
     );
   }
 }

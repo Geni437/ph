@@ -10,7 +10,7 @@ part of 'admin_call_requests_provider.dart';
 // ignore_for_file: type=lint, type=warning
 /// Every 1-on-1 request, every status — admin-only in practice (enforced
 /// by RLS, not a client-side check). The admin dashboard partitions by
-/// [CallRequest.stage] client-side, same fetch-all convention
+/// [CallRequestX.stage] client-side, same fetch-all convention
 /// `ministryMembers`/`PrayerRequestsQueueRow` use.
 
 @ProviderFor(adminCallRequests)
@@ -18,7 +18,7 @@ final adminCallRequestsProvider = AdminCallRequestsProvider._();
 
 /// Every 1-on-1 request, every status — admin-only in practice (enforced
 /// by RLS, not a client-side check). The admin dashboard partitions by
-/// [CallRequest.stage] client-side, same fetch-all convention
+/// [CallRequestX.stage] client-side, same fetch-all convention
 /// `ministryMembers`/`PrayerRequestsQueueRow` use.
 
 final class AdminCallRequestsProvider
@@ -33,7 +33,7 @@ final class AdminCallRequestsProvider
         $FutureProvider<List<CallRequest>> {
   /// Every 1-on-1 request, every status — admin-only in practice (enforced
   /// by RLS, not a client-side check). The admin dashboard partitions by
-  /// [CallRequest.stage] client-side, same fetch-all convention
+  /// [CallRequestX.stage] client-side, same fetch-all convention
   /// `ministryMembers`/`PrayerRequestsQueueRow` use.
   AdminCallRequestsProvider._()
     : super(

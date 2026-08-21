@@ -20,6 +20,8 @@ import '../../features/admin_console/presentation/screens/daily_content_admin_fo
 import '../../features/admin_console/presentation/screens/event_admin_form_screen.dart';
 import '../../features/admin_console/presentation/screens/events_admin_screen.dart';
 import '../../features/admin_console/presentation/screens/fund_admin_form_screen.dart';
+import '../../features/admin_console/presentation/screens/group_call_admin_detail_screen.dart';
+import '../../features/admin_console/presentation/screens/group_call_admin_form_screen.dart';
 import '../../features/admin_console/presentation/screens/live_stream_service_times_admin_screen.dart';
 import '../../features/admin_console/presentation/screens/ministries_admin_screen.dart';
 import '../../features/admin_console/presentation/screens/ministry_admin_form_screen.dart';
@@ -47,6 +49,7 @@ import '../../features/church_hub/domain/entities/service_time.dart';
 import '../../features/dream_journal/presentation/screens/dream_review_screen.dart';
 import '../../features/events/domain/entities/event.dart';
 import '../../features/giving/domain/entities/fund.dart';
+import '../../features/live_calls/domain/entities/group_call.dart';
 import '../../features/live_calls/presentation/screens/in_call_args.dart';
 import '../../features/live_calls/presentation/screens/in_call_screen.dart';
 import '../../features/live_church/domain/entities/sermon.dart';
@@ -400,6 +403,26 @@ GoRouter adminRouter(Ref ref) {
       GoRoute(
         path: AdminRoutes.videoCalls,
         builder: (context, state) => const VideoCallsAdminScreen(),
+      ),
+      // 'groups/new' listed before 'groups/:groupCallId' so it matches
+      // this literal route rather than being captured as a group call id;
+      // 'groups/:groupCallId/edit' is unambiguous regardless of order
+      // since it's a different segment count.
+      GoRoute(
+        path: AdminRoutes.videoCallGroupNew,
+        builder: (context, state) => const GroupCallAdminFormScreen(),
+      ),
+      GoRoute(
+        path: '/video-calls/groups/:groupCallId/edit',
+        builder: (context, state) => GroupCallAdminFormScreen(
+          existingGroupCall: state.extra as GroupCall?,
+        ),
+      ),
+      GoRoute(
+        path: '/video-calls/groups/:groupCallId',
+        builder: (context, state) => GroupCallAdminDetailScreen(
+          groupCallId: state.pathParameters['groupCallId']!,
+        ),
       ),
       GoRoute(
         path: AdminRoutes.videoCallInProgress,

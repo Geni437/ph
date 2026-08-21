@@ -5,12 +5,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/result.dart';
+import '../../../../core/theming/app_spacing.dart';
 import '../../data/repositories/agora_call_service_impl.dart';
 import '../../data/repositories/live_calls_repository_impl.dart';
 import '../providers/call_session_controller.dart';
 import '../providers/call_session_state.dart';
+import '../providers/group_call_end_view_model.dart';
 import '../widgets/in_call_controls_bar.dart';
 import 'in_call_args.dart';
+
+const Duration _groupCallEndPollInterval = Duration(seconds: 10);
 
 /// Shared by both 1-on-1 and group calls — parameterized by [args] only.
 /// Mints a token, joins the Agora channel, and renders local/remote video.
@@ -27,11 +31,33 @@ class _InCallScreenState extends ConsumerState<InCallScreen> {
   String? _mintError;
   String? _channelName;
   bool _hasMarkedStarted = false;
+  Timer? _endPollTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
+    if (widget.args.callType == 'group') {
+      // No push infrastructure exists in this app, so a participant
+      // finding out the host ended the session relies on polling this
+      // row rather than Supabase Realtime (unused anywhere else in this
+      // codebase) or a push notification.
+      _endPollTimer = Timer.periodic(_groupCallEndPollInterval, (_) => _checkEnded());
+    }
+  }
+
+  @override
+  void dispose() {
+    _endPollTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _checkEnded() async {
+    final result = await ref.read(liveCallsRepositoryProvider).getGroupCall(widget.args.callId);
+    if (!mounted) return;
+    result.fold((failure) {}, (groupCall) {
+      if (groupCall.callEndedAt != null) unawaited(_leave());
+    });
   }
 
   Future<void> _connect() async {
@@ -53,6 +79,7 @@ class _InCallScreenState extends ConsumerState<InCallScreen> {
   }
 
   Future<void> _leave() async {
+    _endPollTimer?.cancel();
     await ref.read(callSessionControllerProvider.notifier).leave();
     if (widget.args.callType == '1on1') {
       await ref
@@ -62,16 +89,24 @@ class _InCallScreenState extends ConsumerState<InCallScreen> {
     if (mounted) Navigator.of(context).pop();
   }
 
+  Future<void> _endSessionForEveryone() async {
+    await ref.read(groupCallEndViewModelProvider(widget.args.callId).notifier).end();
+    await _leave();
+  }
+
   @override
   Widget build(BuildContext context) {
     final CallSessionState sessionState = ref.watch(callSessionControllerProvider);
 
     ref.listen(callSessionControllerProvider, (previous, next) {
-      if (next.status == CallConnectionStatus.joined &&
-          !_hasMarkedStarted &&
-          widget.args.callType == '1on1') {
+      if (next.status == CallConnectionStatus.joined && !_hasMarkedStarted) {
         _hasMarkedStarted = true;
-        unawaited(ref.read(liveCallsRepositoryProvider).markCallStarted(widget.args.callId));
+        final repository = ref.read(liveCallsRepositoryProvider);
+        unawaited(
+          widget.args.callType == '1on1'
+              ? repository.markCallStarted(widget.args.callId)
+              : repository.markGroupCallStarted(widget.args.callId),
+        );
       }
     });
 
@@ -111,6 +146,25 @@ class _InCallScreenState extends ConsumerState<InCallScreen> {
                     if (sessionState.status == CallConnectionStatus.connecting)
                       const Center(
                         child: CircularProgressIndicator(color: Colors.white),
+                      ),
+                    if (widget.args.isHost && widget.args.callType == 'group')
+                      Positioned(
+                        top: AppSpacing.md,
+                        left: AppSpacing.md,
+                        child: SafeArea(
+                          bottom: false,
+                          child: TextButton.icon(
+                            onPressed: _endSessionForEveryone,
+                            icon: const Icon(Icons.stop_circle_outlined, color: Colors.white),
+                            label: const Text(
+                              'End Session',
+                              style: TextStyle(color: Colors.white),
+                            ),
+                            style: TextButton.styleFrom(
+                              backgroundColor: Colors.black45,
+                            ),
+                          ),
+                        ),
                       ),
                     Positioned(
                       left: 0,

@@ -75,4 +75,99 @@ class LiveCallsRemoteDataSource {
   ) {
     return _client.from('call_requests').update(data).eq('id', requestId);
   }
+
+  // --- Group calls ---
+
+  Future<List<Map<String, dynamic>>> getGroupCallRows() async {
+    final rows = await _client
+        .from('group_calls')
+        .select()
+        .order('scheduled_time', ascending: false);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<Map<String, dynamic>> getGroupCallRow(String groupCallId) {
+    return _client.from('group_calls').select().eq('id', groupCallId).single();
+  }
+
+  Future<Map<String, dynamic>?> getMyParticipationRow({
+    required String groupCallId,
+    required String userId,
+  }) {
+    return _client
+        .from('group_call_participants')
+        .select()
+        .eq('group_call_id', groupCallId)
+        .eq('user_id', userId)
+        .maybeSingle();
+  }
+
+  Future<void> upsertParticipationRequest({
+    required String groupCallId,
+    required String userId,
+    required String status,
+  }) {
+    return _client.from('group_call_participants').upsert({
+      'group_call_id': groupCallId,
+      'user_id': userId,
+      'status': status,
+    }, onConflict: 'group_call_id,user_id');
+  }
+
+  Future<void> deleteParticipation({
+    required String groupCallId,
+    required String userId,
+  }) {
+    return _client
+        .from('group_call_participants')
+        .delete()
+        .eq('group_call_id', groupCallId)
+        .eq('user_id', userId);
+  }
+
+  // `group_call_participants` has one FK to `profiles` (`user_id`) —
+  // unambiguous, no disambiguation needed unlike `call_requests`.
+  Future<List<Map<String, dynamic>>> getGroupCallParticipantRows(
+    String groupCallId,
+  ) async {
+    final rows = await _client
+        .from('group_call_participants')
+        .select('*, profiles!user_id(display_name, avatar_url)')
+        .eq('group_call_id', groupCallId);
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> updateParticipantStatus({
+    required String groupCallId,
+    required String userId,
+    required String status,
+    required String decidedBy,
+  }) {
+    return _client
+        .from('group_call_participants')
+        .update({
+          'status': status,
+          'decided_at': DateTime.now().toUtc().toIso8601String(),
+          'decided_by': decidedBy,
+        })
+        .eq('group_call_id', groupCallId)
+        .eq('user_id', userId);
+  }
+
+  Future<void> insertGroupCall(Map<String, dynamic> data) {
+    return _client.from('group_calls').insert(data);
+  }
+
+  Future<void> updateGroupCallRow(String groupCallId, Map<String, dynamic> data) {
+    return _client.from('group_calls').update(data).eq('id', groupCallId);
+  }
+
+  Future<int> getPendingGroupCallParticipantCount() async {
+    final response = await _client
+        .from('group_call_participants')
+        .select()
+        .eq('status', 'pending')
+        .count(CountOption.exact);
+    return response.count;
+  }
 }

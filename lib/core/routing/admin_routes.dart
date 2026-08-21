@@ -83,6 +83,11 @@ abstract final class AdminRoutes {
 
   static const String videoCalls = '/video-calls';
   static const String videoCallInProgress = '/video-calls/call';
+  static const String videoCallGroupNew = '/video-calls/groups/new';
+  static String videoCallGroupEdit(String groupCallId) =>
+      '/video-calls/groups/$groupCallId/edit';
+  static String videoCallGroupDetail(String groupCallId) =>
+      '/video-calls/groups/$groupCallId';
 
   // Taxonomy — the generic table editor, kept for pure lookup lists only.
   static String catalog(String tableKey) => '/catalog/$tableKey';

@@ -30,6 +30,7 @@ import '../../features/giving/presentation/screens/giving_review_screen.dart';
 import '../../features/giving/presentation/screens/giving_screen.dart';
 import '../../features/growth_tracker/presentation/screens/growth_tracker_screen.dart';
 import '../../features/live_calls/presentation/screens/call_request_detail_screen.dart';
+import '../../features/live_calls/presentation/screens/group_call_detail_screen.dart';
 import '../../features/live_calls/presentation/screens/in_call_args.dart';
 import '../../features/live_calls/presentation/screens/in_call_screen.dart';
 import '../../features/live_calls/presentation/screens/live_calls_home_screen.dart';
@@ -178,6 +179,12 @@ GoRouter appRouter(Ref ref) {
                     path: 'requests/:requestId',
                     builder: (context, state) => CallRequestDetailScreen(
                       requestId: state.pathParameters['requestId']!,
+                    ),
+                  ),
+                  GoRoute(
+                    path: 'groups/:groupCallId',
+                    builder: (context, state) => GroupCallDetailScreen(
+                      groupCallId: state.pathParameters['groupCallId']!,
                     ),
                   ),
                 ],

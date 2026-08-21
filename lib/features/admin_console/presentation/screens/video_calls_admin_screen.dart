@@ -4,72 +4,206 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/routing/admin_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
+import '../../../../core/utils/date_formatting.dart';
 import '../../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_app_bar.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../../core/widgets/premium_date_time_field.dart';
+import '../../../../core/widgets/premium_segmented_control.dart';
 import '../../../live_calls/domain/entities/admin_staff.dart';
 import '../../../live_calls/domain/entities/call_lifecycle_stage.dart';
 import '../../../live_calls/domain/entities/call_request.dart';
+import '../../../live_calls/domain/entities/group_call.dart';
 import '../../../live_calls/presentation/providers/admin_call_requests_provider.dart';
 import '../../../live_calls/presentation/providers/admin_staff_provider.dart';
 import '../../../live_calls/presentation/providers/call_request_decision_view_model.dart';
+import '../../../live_calls/presentation/providers/group_calls_provider.dart';
 import '../../../live_calls/presentation/screens/in_call_args.dart';
 
-/// Phase 1's minimal admin surface — one flat list (pending first),
-/// approve/decline/reschedule/assign all reachable per row. The full
-/// tabbed (Pending/Upcoming/Active/Completed/Cancelled × 1-on-1/Group)
-/// dashboard is a later phase; this proves the decision flow end-to-end
-/// first.
-class VideoCallsAdminScreen extends ConsumerWidget {
+enum _CallKind { oneOnOne, group }
+
+const List<CallLifecycleStage> _stageTabs = [
+  CallLifecycleStage.pending,
+  CallLifecycleStage.upcoming,
+  CallLifecycleStage.active,
+  CallLifecycleStage.completed,
+  CallLifecycleStage.cancelled,
+];
+
+/// One toggle (One-on-One / Group Sessions) over 5 lifecycle-stage tabs —
+/// both record types share the same derived-stage lens (see
+/// `CallLifecycleStage`), so one shell with an inner type toggle avoids
+/// duplicating the tab chrome for what would otherwise be two near-
+/// identical screens.
+class VideoCallsAdminScreen extends StatefulWidget {
   const VideoCallsAdminScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final asyncRequests = ref.watch(adminCallRequestsProvider);
+  State<VideoCallsAdminScreen> createState() => _VideoCallsAdminScreenState();
+}
 
+class _VideoCallsAdminScreenState extends State<VideoCallsAdminScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabController = TabController(
+    length: _stageTabs.length,
+    vsync: this,
+  );
+  _CallKind _kind = _CallKind.oneOnOne;
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: const PremiumAppBar(title: 'Video Calls'),
-      body: asyncRequests.when(
-        data: (requests) {
-          if (requests.isEmpty) {
-            return const _EmptyState(message: 'No call requests yet.');
-          }
-          final sorted = [...requests]..sort(
-            (a, b) => _stageSortOrder(
-              a.stage,
-            ).compareTo(_stageSortOrder(b.stage)),
-          );
-          return MaxWidthCenter(
-            child: ListView.separated(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              itemCount: sorted.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: AppSpacing.sm),
-              itemBuilder: (context, index) =>
-                  _AdminCallRequestTile(request: sorted[index]),
+      floatingActionButton: _kind == _CallKind.group
+          ? FloatingActionButton.extended(
+              onPressed: () => context.push(AdminRoutes.videoCallGroupNew),
+              icon: const Icon(Icons.add),
+              label: const Text('New Session'),
+            )
+          : null,
+      body: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: PremiumSegmentedControl<_CallKind>(
+              selected: _kind,
+              onChanged: (value) => setState(() => _kind = value),
+              segments: const [
+                PremiumSegment(value: _CallKind.oneOnOne, label: 'One-on-One'),
+                PremiumSegment(value: _CallKind.group, label: 'Group Sessions'),
+              ],
             ),
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) => _EmptyState(
-          message: "Couldn't load requests.",
-          onRetry: () => ref.invalidate(adminCallRequestsProvider),
-        ),
+          ),
+          TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            tabs: [for (final stage in _stageTabs) Tab(text: _stageLabel(stage))],
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                for (final stage in _stageTabs)
+                  _kind == _CallKind.oneOnOne
+                      ? _CallRequestsByStageTab(stage: stage)
+                      : _GroupCallsByStageTab(stage: stage),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-int _stageSortOrder(CallLifecycleStage stage) => switch (stage) {
-  CallLifecycleStage.pending => 0,
-  CallLifecycleStage.active => 1,
-  CallLifecycleStage.upcoming => 2,
-  CallLifecycleStage.completed => 3,
-  CallLifecycleStage.cancelled => 4,
-};
+class _CallRequestsByStageTab extends ConsumerWidget {
+  const _CallRequestsByStageTab({required this.stage});
+
+  final CallLifecycleStage stage;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncRequests = ref.watch(adminCallRequestsProvider);
+    return asyncRequests.when(
+      data: (requests) {
+        final filtered = requests.where((r) => r.stage == stage).toList();
+        if (filtered.isEmpty) return const _EmptyState(message: 'Nothing here.');
+        return MaxWidthCenter(
+          child: ListView.separated(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            itemCount: filtered.length,
+            separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.sm),
+            itemBuilder: (context, index) => _AdminCallRequestTile(request: filtered[index]),
+          ),
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stackTrace) => _EmptyState(
+        message: "Couldn't load requests.",
+        onRetry: () => ref.invalidate(adminCallRequestsProvider),
+      ),
+    );
+  }
+}
+
+class _GroupCallsByStageTab extends ConsumerWidget {
+  const _GroupCallsByStageTab({required this.stage});
+
+  final CallLifecycleStage stage;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncGroupCalls = ref.watch(groupCallsProvider);
+    return asyncGroupCalls.when(
+      data: (sessions) {
+        final filtered = sessions.where((s) => s.stage == stage).toList();
+        if (filtered.isEmpty) {
+          return _EmptyState(
+            message: stage == CallLifecycleStage.pending
+                ? 'Sessions themselves are never "pending" — pending join '
+                      "requests are managed from each session's own page."
+                : 'Nothing here.',
+          );
+        }
+        return MaxWidthCenter(
+          child: ListView.separated(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            itemCount: filtered.length,
+            separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.sm),
+            itemBuilder: (context, index) => _AdminGroupCallTile(groupCall: filtered[index]),
+          ),
+        );
+      },
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stackTrace) => _EmptyState(
+        message: "Couldn't load sessions.",
+        onRetry: () => ref.invalidate(groupCallsProvider),
+      ),
+    );
+  }
+}
+
+class _AdminGroupCallTile extends StatelessWidget {
+  const _AdminGroupCallTile({required this.groupCall});
+
+  final GroupCall groupCall;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    return PremiumCard(
+      onTap: () => context.push(AdminRoutes.videoCallGroupDetail(groupCall.id)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(groupCall.title, style: textTheme.titleSmall)),
+              Text(
+                groupCall.isOpen ? 'Open' : 'Request to join',
+                style: textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            formatShortDate(groupCall.scheduledTime),
+            style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 String _stageLabel(CallLifecycleStage stage) => switch (stage) {
   CallLifecycleStage.pending => 'Pending',

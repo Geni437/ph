@@ -62,4 +62,8 @@ extension CallRequestX on CallRequest {
   /// Mirrors the mint-agora-token Edge Function's own join check, so the
   /// "Join Call" button doesn't appear only to 403 when tapped.
   bool get canJoin => status == CallRequestStatus.approved && callEndedAt == null;
+
+  bool get isStartingSoon =>
+      stage == CallLifecycleStage.upcoming &&
+      isWithinStartingSoonWindow(scheduledTime ?? preferredTime);
 }
