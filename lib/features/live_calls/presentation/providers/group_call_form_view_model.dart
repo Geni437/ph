@@ -2,6 +2,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../../../core/error/result.dart';
 import '../../data/repositories/live_calls_repository_impl.dart';
+import 'group_call_detail_provider.dart';
 import 'group_calls_provider.dart';
 
 part 'group_call_form_view_model.g.dart';
@@ -24,6 +25,9 @@ class GroupCallFormViewModel extends _$GroupCallFormViewModel {
       (failure) => AsyncError(failure, StackTrace.current),
       (_) => const AsyncData(null),
     );
-    if (result.isSuccess) ref.invalidate(groupCallsProvider);
+    if (result.isSuccess) {
+      ref.invalidate(groupCallsProvider);
+      if (id != null) ref.invalidate(groupCallDetailProvider(id));
+    }
   }
 }

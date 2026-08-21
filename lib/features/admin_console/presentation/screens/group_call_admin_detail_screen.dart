@@ -9,7 +9,6 @@ import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_app_bar.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_card.dart';
-import '../../../live_calls/domain/entities/call_lifecycle_stage.dart';
 import '../../../live_calls/domain/entities/group_call.dart';
 import '../../../live_calls/domain/entities/group_call_participant.dart';
 import '../../../live_calls/presentation/providers/group_call_detail_provider.dart';
@@ -72,8 +71,7 @@ class GroupCallAdminDetailScreen extends ConsumerWidget {
                             ),
                             child: const Text('Edit'),
                           ),
-                          if (groupCall.stage != CallLifecycleStage.cancelled &&
-                              groupCall.callEndedAt == null) ...[
+                          if (groupCall.canJoinDirectly) ...[
                             OutlinedButton(
                               onPressed: () => context.push(
                                 AdminRoutes.videoCallInProgress,

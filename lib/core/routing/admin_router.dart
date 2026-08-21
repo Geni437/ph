@@ -4,6 +4,7 @@ import 'package:riverpod_annotation/riverpod_annotation.dart';
 
 import '../../features/admin_console/domain/catalog_table_spec.dart';
 import '../../features/admin_console/domain/entities/app_notification.dart';
+import '../../features/admin_console/domain/group_call_prefill.dart';
 import '../../features/admin_console/presentation/screens/admin_approvals_screen.dart';
 import '../../features/admin_console/presentation/screens/admin_catalog_form_screen.dart';
 import '../../features/admin_console/presentation/screens/admin_catalog_list_screen.dart';
@@ -410,7 +411,9 @@ GoRouter adminRouter(Ref ref) {
       // since it's a different segment count.
       GoRoute(
         path: AdminRoutes.videoCallGroupNew,
-        builder: (context, state) => const GroupCallAdminFormScreen(),
+        builder: (context, state) => GroupCallAdminFormScreen(
+          prefill: state.extra as GroupCallPrefill?,
+        ),
       ),
       GoRoute(
         path: '/video-calls/groups/:groupCallId/edit',

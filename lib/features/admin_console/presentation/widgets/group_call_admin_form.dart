@@ -12,13 +12,23 @@ import '../../../auth/presentation/providers/current_user_id_provider.dart';
 import '../../../live_calls/domain/entities/group_call.dart';
 import '../../../live_calls/presentation/providers/group_call_cancel_view_model.dart';
 import '../../../live_calls/presentation/providers/group_call_form_view_model.dart';
+import '../../domain/group_call_prefill.dart';
 
 /// Owns its own field state and calls [onSaved] rather than navigating
 /// itself, same screen/widget split every prior admin form uses.
+/// [prefill] only applies when creating (i.e. [existingGroupCall] is
+/// null) — it seeds the title/description when an admin converts a
+/// pending 1-on-1 request into a group session.
 class GroupCallAdminForm extends ConsumerStatefulWidget {
-  const GroupCallAdminForm({required this.onSaved, this.existingGroupCall, super.key});
+  const GroupCallAdminForm({
+    required this.onSaved,
+    this.existingGroupCall,
+    this.prefill,
+    super.key,
+  });
 
   final GroupCall? existingGroupCall;
+  final GroupCallPrefill? prefill;
   final VoidCallback onSaved;
 
   @override
@@ -27,10 +37,10 @@ class GroupCallAdminForm extends ConsumerStatefulWidget {
 
 class _GroupCallAdminFormState extends ConsumerState<GroupCallAdminForm> {
   late final TextEditingController _title = TextEditingController(
-    text: widget.existingGroupCall?.title ?? '',
+    text: widget.existingGroupCall?.title ?? widget.prefill?.title ?? '',
   );
   late final TextEditingController _description = TextEditingController(
-    text: widget.existingGroupCall?.description ?? '',
+    text: widget.existingGroupCall?.description ?? widget.prefill?.description ?? '',
   );
   late final TextEditingController _maxParticipants = TextEditingController(
     text: widget.existingGroupCall?.maxParticipants?.toString() ?? '',

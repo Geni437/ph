@@ -4,6 +4,7 @@ import '../../../../core/error/result.dart';
 import '../../../auth/presentation/providers/current_user_id_provider.dart';
 import '../../data/repositories/live_calls_repository_impl.dart';
 import 'group_call_participants_provider.dart';
+import 'pending_group_call_participant_count_provider.dart';
 
 part 'group_call_participant_decision_view_model.g.dart';
 
@@ -35,7 +36,9 @@ class GroupCallParticipantDecisionViewModel
       (_) => const AsyncData(null),
     );
     if (result.isSuccess) {
-      ref.invalidate(groupCallParticipantsProvider(groupCallId));
+      ref
+        ..invalidate(groupCallParticipantsProvider(groupCallId))
+        ..invalidate(pendingGroupCallParticipantCountProvider);
     }
   }
 }

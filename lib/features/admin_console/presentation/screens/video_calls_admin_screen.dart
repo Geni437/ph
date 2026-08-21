@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -21,6 +23,7 @@ import '../../../live_calls/presentation/providers/admin_staff_provider.dart';
 import '../../../live_calls/presentation/providers/call_request_decision_view_model.dart';
 import '../../../live_calls/presentation/providers/group_calls_provider.dart';
 import '../../../live_calls/presentation/screens/in_call_args.dart';
+import '../../domain/group_call_prefill.dart';
 
 enum _CallKind { oneOnOne, group }
 
@@ -391,7 +394,27 @@ class _CallRequestReviewSheetState extends ConsumerState<_CallRequestReviewSheet
             onPressed: isBusy ? null : () => _submit(isPending),
             child: Text(isPending ? 'Approve' : 'Save Changes'),
           ),
+          if (isPending) ...[
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton(
+              onPressed: isBusy ? null : () => _convertToGroupSession(context),
+              child: const Text('Convert to Group Session'),
+            ),
+          ],
         ],
+      ),
+    );
+  }
+
+  void _convertToGroupSession(BuildContext context) {
+    Navigator.of(context).pop();
+    unawaited(
+      context.push(
+        AdminRoutes.videoCallGroupNew,
+        extra: GroupCallPrefill(
+          title: 'Call with ${widget.request.requesterName}',
+          description: widget.request.reason,
+        ),
       ),
     );
   }
