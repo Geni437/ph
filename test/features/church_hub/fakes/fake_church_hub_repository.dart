@@ -5,6 +5,7 @@ import 'package:kingdom_platform/features/church_hub/domain/entities/daily_conte
 import 'package:kingdom_platform/features/church_hub/domain/entities/event_summary.dart';
 import 'package:kingdom_platform/features/church_hub/domain/entities/featured_sermon.dart';
 import 'package:kingdom_platform/features/church_hub/domain/entities/live_stream_status.dart';
+import 'package:kingdom_platform/features/church_hub/domain/entities/live_tv_program.dart';
 import 'package:kingdom_platform/features/church_hub/domain/entities/prayer_focus.dart';
 import 'package:kingdom_platform/features/church_hub/domain/entities/service_time.dart';
 import 'package:kingdom_platform/features/church_hub/domain/repositories/church_hub_repository.dart';
@@ -53,6 +54,14 @@ const ServiceTime testServiceTime = ServiceTime(
   location: 'Main Sanctuary',
 );
 
+const LiveTvProgram testLiveTvProgram = LiveTvProgram(
+  id: 'ltv1',
+  title: 'Sunday Service',
+  dayOfWeek: 0,
+  startTime: '09:00:00',
+  isLive: true,
+);
+
 /// Hand-written test double — lets each test decide success/failure per
 /// method without a mocking framework, the same pattern used by
 /// `FakeAuthRepository` in Phase 1.
@@ -66,6 +75,7 @@ class FakeChurchHubRepository implements ChurchHubRepository {
   String? lastDeletedDailyContentId;
   String? lastDeletedPrayerFocusId;
   String? lastDeletedServiceTimeId;
+  String? lastDeletedLiveTvProgramId;
   Map<String, dynamic>? lastLiveStreamStatusUpdate;
 
   @override
@@ -263,6 +273,47 @@ class FakeChurchHubRepository implements ChurchHubRepository {
   @override
   Future<Result<void>> updateLiveStreamStatus(Map<String, dynamic> data) async {
     lastLiveStreamStatusUpdate = data;
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<List<LiveTvProgram>>> getLiveTvPrograms() async {
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success([]);
+  }
+
+  @override
+  Future<Result<List<LiveTvProgram>>> getAllLiveTvPrograms() async {
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success([testLiveTvProgram]);
+  }
+
+  @override
+  Future<Result<void>> createLiveTvProgram(Map<String, dynamic> data) async {
+    lastSaveArgs = (id: null, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> updateLiveTvProgram(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    lastSaveArgs = (id: id, data: data);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> deleteLiveTvProgram(String id) async {
+    lastDeletedLiveTvProgramId = id;
     final failure = failureToReturn;
     if (failure != null) return Result.failure(failure);
     return const Result.success(null);

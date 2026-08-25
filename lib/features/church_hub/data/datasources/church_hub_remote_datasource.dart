@@ -184,6 +184,40 @@ class ChurchHubRemoteDataSource {
     return _client.from('service_times').delete().eq('id', id);
   }
 
+  Future<List<Map<String, dynamic>>> getLiveTvProgramRows() async {
+    final rows = await _client
+        .from('live_tv_programs')
+        .select()
+        .eq('is_active', true)
+        .order('day_of_week')
+        .order('start_time');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  /// Every program slot regardless of active state — unlike
+  /// [getLiveTvProgramRows], which only returns active ones for the
+  /// member-facing program guide.
+  Future<List<Map<String, dynamic>>> getAllLiveTvProgramRows() async {
+    final rows = await _client
+        .from('live_tv_programs')
+        .select()
+        .order('day_of_week')
+        .order('start_time');
+    return List<Map<String, dynamic>>.from(rows);
+  }
+
+  Future<void> insertLiveTvProgram(Map<String, dynamic> data) {
+    return _client.from('live_tv_programs').insert(data);
+  }
+
+  Future<void> updateLiveTvProgramRow(String id, Map<String, dynamic> data) {
+    return _client.from('live_tv_programs').update(data).eq('id', id);
+  }
+
+  Future<void> deleteLiveTvProgramRow(String id) {
+    return _client.from('live_tv_programs').delete().eq('id', id);
+  }
+
   /// `live_stream_status` is a true singleton — there is always exactly
   /// one row, seeded once and only ever updated, never inserted or
   /// deleted again. An unconditional `.update()` with no `.eq()` filter

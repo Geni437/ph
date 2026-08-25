@@ -9,6 +9,7 @@ import '../../domain/entities/daily_content.dart';
 import '../../domain/entities/event_summary.dart';
 import '../../domain/entities/featured_sermon.dart';
 import '../../domain/entities/live_stream_status.dart';
+import '../../domain/entities/live_tv_program.dart';
 import '../../domain/entities/prayer_focus.dart';
 import '../../domain/entities/service_time.dart';
 import '../../domain/repositories/church_hub_repository.dart';
@@ -334,6 +335,69 @@ class ChurchHubRepositoryImpl implements ChurchHubRepository {
     }
   }
 
+  @override
+  Future<Result<List<LiveTvProgram>>> getLiveTvPrograms() async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      final rows = await ds.getLiveTvProgramRows();
+      return Result.success(rows.map(_liveTvProgramFromRow).toList());
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<List<LiveTvProgram>>> getAllLiveTvPrograms() async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      final rows = await ds.getAllLiveTvProgramRows();
+      return Result.success(rows.map(_liveTvProgramFromRow).toList());
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> createLiveTvProgram(Map<String, dynamic> data) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.insertLiveTvProgram(data);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> updateLiveTvProgram(
+    String id,
+    Map<String, dynamic> data,
+  ) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.updateLiveTvProgramRow(id, data);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
+  Future<Result<void>> deleteLiveTvProgram(String id) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.deleteLiveTvProgramRow(id);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
   DailyContent _dailyContentFromRow(Map<String, dynamic> row) {
     return DailyContent(
       id: row['id'] as String,
@@ -367,6 +431,20 @@ class ChurchHubRepositoryImpl implements ChurchHubRepository {
       dayOfWeek: row['day_of_week'] as int,
       startTime: row['start_time'] as String,
       location: row['location'] as String?,
+      isActive: row['is_active'] as bool? ?? true,
+      sortOrder: row['sort_order'] as int? ?? 0,
+    );
+  }
+
+  LiveTvProgram _liveTvProgramFromRow(Map<String, dynamic> row) {
+    return LiveTvProgram(
+      id: row['id'] as String,
+      title: row['title'] as String,
+      dayOfWeek: row['day_of_week'] as int,
+      startTime: row['start_time'] as String,
+      endTime: row['end_time'] as String?,
+      isLive: row['is_live'] as bool? ?? false,
+      description: row['description'] as String?,
       isActive: row['is_active'] as bool? ?? true,
       sortOrder: row['sort_order'] as int? ?? 0,
     );

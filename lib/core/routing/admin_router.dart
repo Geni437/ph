@@ -24,6 +24,7 @@ import '../../features/admin_console/presentation/screens/fund_admin_form_screen
 import '../../features/admin_console/presentation/screens/group_call_admin_detail_screen.dart';
 import '../../features/admin_console/presentation/screens/group_call_admin_form_screen.dart';
 import '../../features/admin_console/presentation/screens/live_stream_service_times_admin_screen.dart';
+import '../../features/admin_console/presentation/screens/live_tv_program_admin_form_screen.dart';
 import '../../features/admin_console/presentation/screens/ministries_admin_screen.dart';
 import '../../features/admin_console/presentation/screens/ministry_admin_form_screen.dart';
 import '../../features/admin_console/presentation/screens/notification_admin_form_screen.dart';
@@ -45,6 +46,7 @@ import '../../features/bible_study/domain/entities/bible_study_course.dart';
 import '../../features/bible_study/domain/entities/bible_study_lesson.dart';
 import '../../features/church_hub/domain/entities/announcement.dart';
 import '../../features/church_hub/domain/entities/daily_content.dart';
+import '../../features/church_hub/domain/entities/live_tv_program.dart';
 import '../../features/church_hub/domain/entities/prayer_focus.dart';
 import '../../features/church_hub/domain/entities/service_time.dart';
 import '../../features/dream_journal/presentation/screens/dream_review_screen.dart';
@@ -330,6 +332,18 @@ GoRouter adminRouter(Ref ref) {
             path: 'service-times/:serviceTimeId',
             builder: (context, state) => ServiceTimeAdminFormScreen(
               existingServiceTime: state.extra as ServiceTime?,
+            ),
+          ),
+          // Listed before ':programId' so 'programs/new' matches this
+          // literal route rather than being captured as a program id.
+          GoRoute(
+            path: 'programs/new',
+            builder: (context, state) => const LiveTvProgramAdminFormScreen(),
+          ),
+          GoRoute(
+            path: 'programs/:programId',
+            builder: (context, state) => LiveTvProgramAdminFormScreen(
+              existingProgram: state.extra as LiveTvProgram?,
             ),
           ),
         ],

@@ -4,6 +4,7 @@ import '../entities/daily_content.dart';
 import '../entities/event_summary.dart';
 import '../entities/featured_sermon.dart';
 import '../entities/live_stream_status.dart';
+import '../entities/live_tv_program.dart';
 import '../entities/prayer_focus.dart';
 import '../entities/service_time.dart';
 
@@ -73,4 +74,18 @@ abstract class ChurchHubRepository {
   /// `live_stream_status` is a singleton row — admin authoring only ever
   /// updates it, never creates or deletes.
   Future<Result<void>> updateLiveStreamStatus(Map<String, dynamic> data);
+
+  /// Active slots only, ordered by day/time — Live TV's member-facing
+  /// weekly program guide.
+  Future<Result<List<LiveTvProgram>>> getLiveTvPrograms();
+
+  /// Admin authoring — every program slot regardless of active state,
+  /// unlike [getLiveTvPrograms].
+  Future<Result<List<LiveTvProgram>>> getAllLiveTvPrograms();
+
+  Future<Result<void>> createLiveTvProgram(Map<String, dynamic> data);
+
+  Future<Result<void>> updateLiveTvProgram(String id, Map<String, dynamic> data);
+
+  Future<Result<void>> deleteLiveTvProgram(String id);
 }

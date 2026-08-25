@@ -558,7 +558,7 @@ class _AdminDrawer extends StatelessWidget {
           ),
           const _DrawerItem(
             icon: Icons.live_tv_outlined,
-            label: 'Live Stream & Service Times',
+            label: 'Live TV',
             route: AdminRoutes.liveStream,
           ),
           const _DrawerItem(

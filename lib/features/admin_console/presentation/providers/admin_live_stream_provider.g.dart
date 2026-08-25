@@ -100,3 +100,56 @@ final class AdminServiceTimesProvider
 }
 
 String _$adminServiceTimesHash() => r'25a7b50e48005ee7c930093c45cfad0524f568fc';
+
+/// Every program slot regardless of active state — unlike
+/// `liveTvProgramsProvider`, which only returns active ones for the
+/// member-facing program guide.
+
+@ProviderFor(adminLiveTvPrograms)
+final adminLiveTvProgramsProvider = AdminLiveTvProgramsProvider._();
+
+/// Every program slot regardless of active state — unlike
+/// `liveTvProgramsProvider`, which only returns active ones for the
+/// member-facing program guide.
+
+final class AdminLiveTvProgramsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<LiveTvProgram>>,
+          List<LiveTvProgram>,
+          FutureOr<List<LiveTvProgram>>
+        >
+    with
+        $FutureModifier<List<LiveTvProgram>>,
+        $FutureProvider<List<LiveTvProgram>> {
+  /// Every program slot regardless of active state — unlike
+  /// `liveTvProgramsProvider`, which only returns active ones for the
+  /// member-facing program guide.
+  AdminLiveTvProgramsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'adminLiveTvProgramsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$adminLiveTvProgramsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<LiveTvProgram>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<LiveTvProgram>> create(Ref ref) {
+    return adminLiveTvPrograms(ref);
+  }
+}
+
+String _$adminLiveTvProgramsHash() =>
+    r'f18a07725b6a1c8df1e7f5ade7a14e467f934724';

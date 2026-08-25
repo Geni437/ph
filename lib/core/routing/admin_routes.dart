@@ -52,6 +52,8 @@ abstract final class AdminRoutes {
   static const String serviceTimeNew = '/live-stream/service-times/new';
   static String serviceTimeEdit(String id) =>
       '/live-stream/service-times/$id';
+  static const String liveTvProgramNew = '/live-stream/programs/new';
+  static String liveTvProgramEdit(String id) => '/live-stream/programs/$id';
 
   static const String ministries = '/ministries';
   static const String ministryNew = '/ministries/new';

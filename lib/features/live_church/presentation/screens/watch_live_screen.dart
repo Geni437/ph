@@ -10,14 +10,16 @@ import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../church_hub/domain/entities/live_stream_status.dart';
 import '../../../church_hub/presentation/providers/live_stream_status_provider.dart';
-import '../../../church_hub/presentation/widgets/service_times_card.dart';
+import '../../../church_hub/presentation/widgets/live_tv_program_guide_card.dart';
 
-/// Reads `church_hub`'s `liveStreamStatusProvider` and `ServiceTimesCard`
-/// directly — a one-directional dependency, not a duplicated fetch (see
-/// the Phase 3 plan for why live-stream status stays owned by
-/// `church_hub`). `ServiceTimesCard` moved here from Home's dashboard —
-/// "this week's program" belongs next to the live view it schedules,
-/// not on the daily-touchpoint Home screen.
+/// Reads `church_hub`'s `liveStreamStatusProvider` and
+/// `LiveTvProgramGuideCard` directly — a one-directional dependency, not
+/// a duplicated fetch (see the Phase 3 plan for why live-stream status
+/// stays owned by `church_hub`). This screen is deliberately not about
+/// sermons — it's its own "TV channel" concept: a live view plus a
+/// weekly program guide the admin manages independently, per client
+/// feedback (see `live_tv_programs` table, distinct from
+/// `service_times`).
 class WatchLiveScreen extends ConsumerStatefulWidget {
   const WatchLiveScreen({super.key});
 
@@ -126,7 +128,7 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> {
           children: [
             liveSection,
             const SizedBox(height: AppSpacing.xxl),
-            const ServiceTimesCard(),
+            const LiveTvProgramGuideCard(),
           ],
         ),
       ),

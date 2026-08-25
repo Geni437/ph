@@ -79,4 +79,4 @@ final class AdminRouterProvider
   }
 }
 
-String _$adminRouterHash() => r'1ec871e7a40793db923b3e3fe240cb60c5852de2';
+String _$adminRouterHash() => r'fc441f54c556cfd31f81efd4faa668a6ce4fb12d';
