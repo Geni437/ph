@@ -36,6 +36,7 @@ class PremiumImagePickerField extends ConsumerStatefulWidget {
     required this.label,
     required this.controller,
     required this.storageFolder,
+    this.bucket = _contentImagesBucket,
     this.onChanged,
     super.key,
   });
@@ -43,10 +44,16 @@ class PremiumImagePickerField extends ConsumerStatefulWidget {
   final String label;
   final TextEditingController controller;
 
-  /// Folder prefix within the shared `content-images` bucket, e.g.
-  /// `'sermons'` or `'church-settings'` — keeps uploads organized by
-  /// content type without needing a bucket per type.
+  /// Folder prefix within [bucket], e.g. `'sermons'` or
+  /// `'church-settings'` — keeps uploads organized by content type
+  /// without needing a bucket per type.
   final String storageFolder;
+
+  /// Defaults to the shared `content-images` bucket (admin-authored
+  /// content, e.g. sermons/events/ministries) — pass a different bucket
+  /// for a member-facing use (e.g. `community-feed-images`), since
+  /// `content-images` only grants admins INSERT.
+  final String bucket;
   final ValueChanged<String>? onChanged;
 
   @override
@@ -84,14 +91,14 @@ class _PremiumImagePickerFieldState
       final String path =
           '${widget.storageFolder}/${DateTime.now().microsecondsSinceEpoch}.$extension';
       await client.storage
-          .from(_contentImagesBucket)
+          .from(widget.bucket)
           .uploadBinary(
             path,
             bytes,
             fileOptions: FileOptions(contentType: _mimeTypeFor(extension)),
           );
       final String publicUrl = client.storage
-          .from(_contentImagesBucket)
+          .from(widget.bucket)
           .getPublicUrl(path);
       widget.controller.text = publicUrl;
       widget.onChanged?.call(publicUrl);

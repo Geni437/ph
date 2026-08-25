@@ -40,6 +40,9 @@ abstract final class AppRoutes {
       '/live-calls/requests/$requestId';
   static String groupCallDetail(String groupCallId) =>
       '/live-calls/groups/$groupCallId';
+  static const String communityFeed = '/community';
+  static const String communityFeedNew = '/community/new';
+  static String communityPostDetail(String postId) => '/community/$postId';
 
   static String givingFund(String fundId) => '/giving/$fundId';
   static String sermonDetail(String sermonId) => '/sermons/$sermonId';

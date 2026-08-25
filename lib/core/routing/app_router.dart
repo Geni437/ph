@@ -16,6 +16,9 @@ import '../../features/bible_study/presentation/screens/lesson_step_args.dart';
 import '../../features/bible_study/presentation/screens/scripture_screen.dart';
 import '../../features/church_hub/presentation/screens/home_dashboard_screen.dart';
 import '../../features/church_hub/presentation/screens/prophetic_word_screen.dart';
+import '../../features/community_feed/presentation/screens/community_feed_screen.dart';
+import '../../features/community_feed/presentation/screens/new_post_screen.dart';
+import '../../features/community_feed/presentation/screens/post_detail_screen.dart';
 import '../../features/dream_journal/domain/entities/dream_entry.dart';
 import '../../features/dream_journal/presentation/screens/dream_entry_form_screen.dart';
 import '../../features/dream_journal/presentation/screens/dream_journal_screen.dart';
@@ -76,6 +79,8 @@ final GlobalKey<NavigatorState> _studyNavigatorKey = GlobalKey<NavigatorState>(
 final GlobalKey<NavigatorState> _eventsNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'events',
 );
+final GlobalKey<NavigatorState> _communityNavigatorKey =
+    GlobalKey<NavigatorState>(debugLabel: 'community');
 final GlobalKey<NavigatorState> _giveNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'give',
 );
@@ -364,6 +369,31 @@ GoRouter appRouter(Ref ref) {
                     path: ':eventId',
                     builder: (context, state) => EventDetailScreen(
                       eventId: state.pathParameters['eventId']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          // Community (Community Feed).
+          StatefulShellBranch(
+            navigatorKey: _communityNavigatorKey,
+            routes: [
+              GoRoute(
+                path: AppRoutes.communityFeed,
+                builder: (context, state) => const CommunityFeedScreen(),
+                routes: [
+                  // Listed before ':postId' so '/community/new' matches
+                  // this literal route rather than being captured as a
+                  // post id.
+                  GoRoute(
+                    path: 'new',
+                    builder: (context, state) => const NewPostScreen(),
+                  ),
+                  GoRoute(
+                    path: ':postId',
+                    builder: (context, state) => PostDetailScreen(
+                      postId: state.pathParameters['postId']!,
                     ),
                   ),
                 ],

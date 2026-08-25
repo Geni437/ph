@@ -71,7 +71,7 @@ final class GroupCallEndViewModelProvider
 }
 
 String _$groupCallEndViewModelHash() =>
-    r'18de09dfffd4183373f80e76eefe8d5464961aa4';
+    r'48adbd39460c8b874c5b4221c989dc69a1741492';
 
 /// Host-only in intent (enforced by RLS, not a client-side check) — ends
 /// a session for every participant. Reachable from both the in-call

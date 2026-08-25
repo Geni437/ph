@@ -76,7 +76,7 @@ final class GroupCallParticipantDecisionViewModelProvider
 }
 
 String _$groupCallParticipantDecisionViewModelHash() =>
-    r'32c8a4293004405d99f4fca31d597900034238b5';
+    r'9200f680af4e3a3a77430c363aad648fda809554';
 
 /// An admin's approve/decline action on one pending participant.
 /// Family-keyed by `(groupCallId, userId)`, same reasoning as

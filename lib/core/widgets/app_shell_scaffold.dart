@@ -9,7 +9,7 @@ import '../../features/live_church/presentation/widgets/mini_audio_player_bar.da
 import '../routing/app_routes.dart';
 import 'premium_bottom_nav_bar.dart';
 
-/// Hosts the five bottom-nav branches' `StatefulNavigationShell`, the
+/// Hosts the six bottom-nav branches' `StatefulNavigationShell`, the
 /// persistent bottom tab bar, and the mini audio player — composed here
 /// rather than in `app.dart` so the mini player only shows once a user
 /// is inside the authenticated tab shell, never over the auth screens.
@@ -33,6 +33,11 @@ class AppShellScaffold extends ConsumerWidget {
       icon: Icons.event_outlined,
       activeIcon: Icons.event_rounded,
       label: 'Events',
+    ),
+    PremiumNavItem(
+      icon: Icons.groups_outlined,
+      activeIcon: Icons.groups_rounded,
+      label: 'Community',
     ),
     PremiumNavItem(
       icon: Icons.favorite_outline,
