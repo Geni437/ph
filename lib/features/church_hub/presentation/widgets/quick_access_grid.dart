@@ -15,7 +15,7 @@ class QuickAccessGrid extends StatelessWidget {
     (Icons.favorite_outline, 'Prayer Wall', AppRoutes.prayerWall),
     (Icons.nightlight_outlined, 'Dream Journal', AppRoutes.dreamJournal),
     (Icons.auto_stories_outlined, 'Testimonies', AppRoutes.testimonies),
-    (Icons.auto_awesome_outlined, 'Prophetic Word', AppRoutes.propheticWord),
+    (Icons.live_tv_outlined, 'Live TV', AppRoutes.live),
     (Icons.play_circle_outline, 'Sermons', AppRoutes.sermons),
     (Icons.video_call_outlined, 'Live Calls', AppRoutes.liveCalls),
   ];

@@ -10,10 +10,14 @@ import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../church_hub/domain/entities/live_stream_status.dart';
 import '../../../church_hub/presentation/providers/live_stream_status_provider.dart';
+import '../../../church_hub/presentation/widgets/service_times_card.dart';
 
-/// Reads `church_hub`'s `liveStreamStatusProvider` directly — a
-/// one-directional dependency, not a duplicated fetch (see the Phase 3
-/// plan for why live-stream status stays owned by `church_hub`).
+/// Reads `church_hub`'s `liveStreamStatusProvider` and `ServiceTimesCard`
+/// directly — a one-directional dependency, not a duplicated fetch (see
+/// the Phase 3 plan for why live-stream status stays owned by
+/// `church_hub`). `ServiceTimesCard` moved here from Home's dashboard —
+/// "this week's program" belongs next to the live view it schedules,
+/// not on the daily-touchpoint Home screen.
 class WatchLiveScreen extends ConsumerStatefulWidget {
   const WatchLiveScreen({super.key});
 
@@ -46,7 +50,7 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> {
     final asyncStatus = ref.watch(liveStreamStatusProvider);
 
     return PremiumScaffold(
-      title: 'Watch Live',
+      title: 'Live TV',
       body: asyncStatus.when(
         data: (status) => _buildBody(context, status),
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -69,10 +73,11 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final String? videoId = status.youtubeVideoId;
 
+    final Widget liveSection;
     if (!status.isLive || videoId == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xxl),
+      liveSection = Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
+        child: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -96,23 +101,32 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> {
           ),
         ),
       );
+    } else {
+      _ensureController(videoId);
+      liveSection = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ClipRRect(
+            borderRadius: AppRadii.lgRadius,
+            child: YoutubePlayer(controller: _controller!),
+          ),
+          if (status.title != null) ...[
+            const SizedBox(height: AppSpacing.lg),
+            Text(status.title!, style: textTheme.titleMedium),
+          ],
+        ],
+      );
     }
 
-    _ensureController(videoId);
-    return Padding(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: MaxWidthCenter(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            ClipRRect(
-              borderRadius: AppRadii.lgRadius,
-              child: YoutubePlayer(controller: _controller!),
-            ),
-            if (status.title != null) ...[
-              const SizedBox(height: AppSpacing.lg),
-              Text(status.title!, style: textTheme.titleMedium),
-            ],
+            liveSection,
+            const SizedBox(height: AppSpacing.xxl),
+            const ServiceTimesCard(),
           ],
         ),
       ),

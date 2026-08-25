@@ -17,17 +17,16 @@ import '../providers/daily_verse_provider.dart';
 import '../providers/featured_sermon_provider.dart';
 import '../providers/live_stream_status_provider.dart';
 import '../providers/prayer_focus_provider.dart';
-import '../providers/service_times_provider.dart';
+import '../providers/prophetic_word_provider.dart';
 import '../providers/upcoming_events_provider.dart';
 import '../widgets/announcements_section.dart';
 import '../widgets/daily_content_cards.dart';
 import '../widgets/featured_sermon_card.dart';
 import '../widgets/greeting_header.dart';
 import '../widgets/live_stream_banner.dart';
-import '../widgets/next_event_card.dart';
 import '../widgets/prayer_focus_card.dart';
+import '../widgets/prophetic_word_preview_card.dart';
 import '../widgets/quick_access_grid.dart';
-import '../widgets/service_times_card.dart';
 import '../widgets/upcoming_events_section.dart';
 
 /// The Home tab — the church's daily touchpoint. The account-level
@@ -45,7 +44,7 @@ class HomeDashboardScreen extends ConsumerWidget {
       ..invalidate(dailyDeclarationProvider)
       ..invalidate(prayerFocusProvider)
       ..invalidate(announcementsProvider)
-      ..invalidate(serviceTimesProvider)
+      ..invalidate(propheticWordProvider)
       ..invalidate(upcomingEventsProvider)
       ..invalidate(featuredSermonProvider);
     // Let every invalidated provider finish its re-fetch before the
@@ -60,7 +59,7 @@ class HomeDashboardScreen extends ConsumerWidget {
       ref.read(dailyDeclarationProvider.future),
       ref.read(prayerFocusProvider.future),
       ref.read(announcementsProvider.future),
-      ref.read(serviceTimesProvider.future),
+      ref.read(propheticWordProvider.future),
       ref.read(upcomingEventsProvider.future),
       ref.read(featuredSermonProvider.future),
     ]).catchError((_) => const <void>[]);
@@ -106,10 +105,10 @@ class HomeDashboardScreen extends ConsumerWidget {
   }
 }
 
-/// Section header style shared by "Quick access" and "Upcoming" — the
-/// same small-muted-caps treatment `AnnouncementsSection` and
-/// `UpcomingEventsSection` already use for their own internal headers,
-/// per the 2026-08-17 design-token handoff.
+/// Section header style for "Quick access" — the same small-muted-caps
+/// treatment `AnnouncementsSection` and `UpcomingEventsSection` already
+/// use for their own internal headers, per the 2026-08-17 design-token
+/// handoff.
 class _SectionLabel extends StatelessWidget {
   const _SectionLabel(this.label);
 
@@ -153,22 +152,19 @@ class _DashboardBody extends StatelessWidget {
               StaggeredFadeSlideIn(index: 3, child: QuickAccessGrid()),
               SizedBox(height: AppSpacing.lg),
               StaggeredFadeSlideIn(index: 4, child: AnnouncementsSection()),
-              SizedBox(height: AppSpacing.lg),
-              StaggeredFadeSlideIn(index: 5, child: _SectionLabel('Upcoming')),
-              StaggeredFadeSlideIn(index: 5, child: NextEventCard()),
               SizedBox(height: AppSpacing.xxl),
               Divider(),
               SizedBox(height: AppSpacing.md),
-              StaggeredFadeSlideIn(index: 6, child: DailyVerseCard()),
+              StaggeredFadeSlideIn(index: 5, child: DailyVerseCard()),
               SizedBox(height: AppSpacing.md),
-              StaggeredFadeSlideIn(index: 7, child: DailyDeclarationCard()),
+              StaggeredFadeSlideIn(index: 6, child: DailyDeclarationCard()),
               SizedBox(height: AppSpacing.md),
-              StaggeredFadeSlideIn(index: 8, child: PrayerFocusCard()),
+              StaggeredFadeSlideIn(index: 7, child: PrayerFocusCard()),
               SizedBox(height: AppSpacing.lg),
-              StaggeredFadeSlideIn(index: 9, child: ServiceTimesCard()),
+              StaggeredFadeSlideIn(index: 8, child: PropheticWordPreviewCard()),
               SizedBox(height: AppSpacing.lg),
               StaggeredFadeSlideIn(
-                index: 10,
+                index: 9,
                 child: UpcomingEventsSection(),
               ),
               SizedBox(height: AppSpacing.lg),
@@ -197,28 +193,9 @@ class _TwoColumnLayout extends StatelessWidget {
         SizedBox(height: AppSpacing.lg),
         StaggeredFadeSlideIn(
           index: 3,
-          child: Row(
+          child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 3,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _SectionLabel('Quick access'),
-                    QuickAccessGrid(),
-                  ],
-                ),
-              ),
-              SizedBox(width: AppSpacing.md),
-              Expanded(
-                flex: 2,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [_SectionLabel('Upcoming'), NextEventCard()],
-                ),
-              ),
-            ],
+            children: [_SectionLabel('Quick access'), QuickAccessGrid()],
           ),
         ),
         SizedBox(height: AppSpacing.lg),
@@ -245,7 +222,7 @@ class _TwoColumnLayout extends StatelessWidget {
             children: [
               Expanded(flex: 3, child: PrayerFocusCard()),
               SizedBox(width: AppSpacing.md),
-              Expanded(flex: 2, child: ServiceTimesCard()),
+              Expanded(flex: 2, child: PropheticWordPreviewCard()),
             ],
           ),
         ),
