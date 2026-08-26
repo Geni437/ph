@@ -10,6 +10,7 @@ import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
+import '../../../../core/widgets/youtube_fullscreen_orientation_mixin.dart';
 import '../../../auth/domain/entities/auth_status.dart';
 import '../../../auth/presentation/providers/auth_state_provider.dart';
 import '../../data/repositories/live_church_repository_impl.dart';
@@ -35,7 +36,8 @@ class SermonDetailScreen extends ConsumerStatefulWidget {
   ConsumerState<SermonDetailScreen> createState() => _SermonDetailScreenState();
 }
 
-class _SermonDetailScreenState extends ConsumerState<SermonDetailScreen> {
+class _SermonDetailScreenState extends ConsumerState<SermonDetailScreen>
+    with YoutubeFullscreenOrientationMixin {
   YoutubePlayerController? _videoController;
   Timer? _progressTimer;
   String? _loadedVideoForSermonId;
@@ -44,6 +46,7 @@ class _SermonDetailScreenState extends ConsumerState<SermonDetailScreen> {
   void dispose() {
     _progressTimer?.cancel();
     unawaited(_videoController?.close());
+    restoreOrientation();
     super.dispose();
   }
 
@@ -54,6 +57,7 @@ class _SermonDetailScreenState extends ConsumerState<SermonDetailScreen> {
       videoId: sermon.videoUrl!,
       params: const YoutubePlayerParams(showFullscreenButton: true),
     );
+    wireFullscreenOrientation(_videoController!);
     _progressTimer?.cancel();
     _progressTimer = Timer.periodic(
       _progressSaveInterval,

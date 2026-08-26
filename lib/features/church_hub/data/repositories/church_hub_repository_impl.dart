@@ -489,6 +489,7 @@ class ChurchHubRepositoryImpl implements ChurchHubRepository {
       title: row['title'] as String?,
       thumbnailUrl: row['thumbnail_url'] as String?,
       youtubeVideoId: row['youtube_video_id'] as String?,
+      streamUrl: row['stream_url'] as String?,
     );
   }
 }

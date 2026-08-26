@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$LiveStreamStatus {
 
- bool get isLive; String? get title; String? get thumbnailUrl; String? get youtubeVideoId;
+ bool get isLive; String? get title; String? get thumbnailUrl; String? get youtubeVideoId; String? get streamUrl;
 /// Create a copy of LiveStreamStatus
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $LiveStreamStatusCopyWith<LiveStreamStatus> get copyWith => _$LiveStreamStatusCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LiveStreamStatus&&(identical(other.isLive, isLive) || other.isLive == isLive)&&(identical(other.title, title) || other.title == title)&&(identical(other.thumbnailUrl, thumbnailUrl) || other.thumbnailUrl == thumbnailUrl)&&(identical(other.youtubeVideoId, youtubeVideoId) || other.youtubeVideoId == youtubeVideoId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LiveStreamStatus&&(identical(other.isLive, isLive) || other.isLive == isLive)&&(identical(other.title, title) || other.title == title)&&(identical(other.thumbnailUrl, thumbnailUrl) || other.thumbnailUrl == thumbnailUrl)&&(identical(other.youtubeVideoId, youtubeVideoId) || other.youtubeVideoId == youtubeVideoId)&&(identical(other.streamUrl, streamUrl) || other.streamUrl == streamUrl));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,isLive,title,thumbnailUrl,youtubeVideoId);
+int get hashCode => Object.hash(runtimeType,isLive,title,thumbnailUrl,youtubeVideoId,streamUrl);
 
 @override
 String toString() {
-  return 'LiveStreamStatus(isLive: $isLive, title: $title, thumbnailUrl: $thumbnailUrl, youtubeVideoId: $youtubeVideoId)';
+  return 'LiveStreamStatus(isLive: $isLive, title: $title, thumbnailUrl: $thumbnailUrl, youtubeVideoId: $youtubeVideoId, streamUrl: $streamUrl)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $LiveStreamStatusCopyWith<$Res>  {
   factory $LiveStreamStatusCopyWith(LiveStreamStatus value, $Res Function(LiveStreamStatus) _then) = _$LiveStreamStatusCopyWithImpl;
 @useResult
 $Res call({
- bool isLive, String? title, String? thumbnailUrl, String? youtubeVideoId
+ bool isLive, String? title, String? thumbnailUrl, String? youtubeVideoId, String? streamUrl
 });
 
 
@@ -62,12 +62,13 @@ class _$LiveStreamStatusCopyWithImpl<$Res>
 
 /// Create a copy of LiveStreamStatus
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? isLive = null,Object? title = freezed,Object? thumbnailUrl = freezed,Object? youtubeVideoId = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? isLive = null,Object? title = freezed,Object? thumbnailUrl = freezed,Object? youtubeVideoId = freezed,Object? streamUrl = freezed,}) {
   return _then(_self.copyWith(
 isLive: null == isLive ? _self.isLive : isLive // ignore: cast_nullable_to_non_nullable
 as bool,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String?,thumbnailUrl: freezed == thumbnailUrl ? _self.thumbnailUrl : thumbnailUrl // ignore: cast_nullable_to_non_nullable
 as String?,youtubeVideoId: freezed == youtubeVideoId ? _self.youtubeVideoId : youtubeVideoId // ignore: cast_nullable_to_non_nullable
+as String?,streamUrl: freezed == streamUrl ? _self.streamUrl : streamUrl // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }
@@ -150,10 +151,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool isLive,  String? title,  String? thumbnailUrl,  String? youtubeVideoId)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( bool isLive,  String? title,  String? thumbnailUrl,  String? youtubeVideoId,  String? streamUrl)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _LiveStreamStatus() when $default != null:
-return $default(_that.isLive,_that.title,_that.thumbnailUrl,_that.youtubeVideoId);case _:
+return $default(_that.isLive,_that.title,_that.thumbnailUrl,_that.youtubeVideoId,_that.streamUrl);case _:
   return orElse();
 
 }
@@ -171,10 +172,10 @@ return $default(_that.isLive,_that.title,_that.thumbnailUrl,_that.youtubeVideoId
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool isLive,  String? title,  String? thumbnailUrl,  String? youtubeVideoId)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( bool isLive,  String? title,  String? thumbnailUrl,  String? youtubeVideoId,  String? streamUrl)  $default,) {final _that = this;
 switch (_that) {
 case _LiveStreamStatus():
-return $default(_that.isLive,_that.title,_that.thumbnailUrl,_that.youtubeVideoId);}
+return $default(_that.isLive,_that.title,_that.thumbnailUrl,_that.youtubeVideoId,_that.streamUrl);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -188,10 +189,10 @@ return $default(_that.isLive,_that.title,_that.thumbnailUrl,_that.youtubeVideoId
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool isLive,  String? title,  String? thumbnailUrl,  String? youtubeVideoId)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( bool isLive,  String? title,  String? thumbnailUrl,  String? youtubeVideoId,  String? streamUrl)?  $default,) {final _that = this;
 switch (_that) {
 case _LiveStreamStatus() when $default != null:
-return $default(_that.isLive,_that.title,_that.thumbnailUrl,_that.youtubeVideoId);case _:
+return $default(_that.isLive,_that.title,_that.thumbnailUrl,_that.youtubeVideoId,_that.streamUrl);case _:
   return null;
 
 }
@@ -203,13 +204,14 @@ return $default(_that.isLive,_that.title,_that.thumbnailUrl,_that.youtubeVideoId
 
 
 class _LiveStreamStatus implements LiveStreamStatus {
-  const _LiveStreamStatus({required this.isLive, this.title, this.thumbnailUrl, this.youtubeVideoId});
+  const _LiveStreamStatus({required this.isLive, this.title, this.thumbnailUrl, this.youtubeVideoId, this.streamUrl});
   
 
 @override final  bool isLive;
 @override final  String? title;
 @override final  String? thumbnailUrl;
 @override final  String? youtubeVideoId;
+@override final  String? streamUrl;
 
 /// Create a copy of LiveStreamStatus
 /// with the given fields replaced by the non-null parameter values.
@@ -221,16 +223,16 @@ _$LiveStreamStatusCopyWith<_LiveStreamStatus> get copyWith => __$LiveStreamStatu
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LiveStreamStatus&&(identical(other.isLive, isLive) || other.isLive == isLive)&&(identical(other.title, title) || other.title == title)&&(identical(other.thumbnailUrl, thumbnailUrl) || other.thumbnailUrl == thumbnailUrl)&&(identical(other.youtubeVideoId, youtubeVideoId) || other.youtubeVideoId == youtubeVideoId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LiveStreamStatus&&(identical(other.isLive, isLive) || other.isLive == isLive)&&(identical(other.title, title) || other.title == title)&&(identical(other.thumbnailUrl, thumbnailUrl) || other.thumbnailUrl == thumbnailUrl)&&(identical(other.youtubeVideoId, youtubeVideoId) || other.youtubeVideoId == youtubeVideoId)&&(identical(other.streamUrl, streamUrl) || other.streamUrl == streamUrl));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,isLive,title,thumbnailUrl,youtubeVideoId);
+int get hashCode => Object.hash(runtimeType,isLive,title,thumbnailUrl,youtubeVideoId,streamUrl);
 
 @override
 String toString() {
-  return 'LiveStreamStatus(isLive: $isLive, title: $title, thumbnailUrl: $thumbnailUrl, youtubeVideoId: $youtubeVideoId)';
+  return 'LiveStreamStatus(isLive: $isLive, title: $title, thumbnailUrl: $thumbnailUrl, youtubeVideoId: $youtubeVideoId, streamUrl: $streamUrl)';
 }
 
 
@@ -241,7 +243,7 @@ abstract mixin class _$LiveStreamStatusCopyWith<$Res> implements $LiveStreamStat
   factory _$LiveStreamStatusCopyWith(_LiveStreamStatus value, $Res Function(_LiveStreamStatus) _then) = __$LiveStreamStatusCopyWithImpl;
 @override @useResult
 $Res call({
- bool isLive, String? title, String? thumbnailUrl, String? youtubeVideoId
+ bool isLive, String? title, String? thumbnailUrl, String? youtubeVideoId, String? streamUrl
 });
 
 
@@ -258,12 +260,13 @@ class __$LiveStreamStatusCopyWithImpl<$Res>
 
 /// Create a copy of LiveStreamStatus
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? isLive = null,Object? title = freezed,Object? thumbnailUrl = freezed,Object? youtubeVideoId = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? isLive = null,Object? title = freezed,Object? thumbnailUrl = freezed,Object? youtubeVideoId = freezed,Object? streamUrl = freezed,}) {
   return _then(_LiveStreamStatus(
 isLive: null == isLive ? _self.isLive : isLive // ignore: cast_nullable_to_non_nullable
 as bool,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String?,thumbnailUrl: freezed == thumbnailUrl ? _self.thumbnailUrl : thumbnailUrl // ignore: cast_nullable_to_non_nullable
 as String?,youtubeVideoId: freezed == youtubeVideoId ? _self.youtubeVideoId : youtubeVideoId // ignore: cast_nullable_to_non_nullable
+as String?,streamUrl: freezed == streamUrl ? _self.streamUrl : streamUrl // ignore: cast_nullable_to_non_nullable
 as String?,
   ));
 }

@@ -36,6 +36,9 @@ class _LiveStreamControlCardState extends ConsumerState<LiveStreamControlCard> {
   late final TextEditingController _youtubeVideoId = TextEditingController(
     text: widget.status.youtubeVideoId ?? '',
   );
+  late final TextEditingController _streamUrl = TextEditingController(
+    text: widget.status.streamUrl ?? '',
+  );
   late bool _isLive = widget.status.isLive;
 
   @override
@@ -43,6 +46,7 @@ class _LiveStreamControlCardState extends ConsumerState<LiveStreamControlCard> {
     _title.dispose();
     _thumbnailUrl.dispose();
     _youtubeVideoId.dispose();
+    _streamUrl.dispose();
     super.dispose();
   }
 
@@ -57,6 +61,7 @@ class _LiveStreamControlCardState extends ConsumerState<LiveStreamControlCard> {
       'youtube_video_id': _youtubeVideoId.text.trim().isEmpty
           ? null
           : _youtubeVideoId.text.trim(),
+      'stream_url': _streamUrl.text.trim().isEmpty ? null : _streamUrl.text.trim(),
     });
 
     if (!mounted) return;
@@ -106,6 +111,21 @@ class _LiveStreamControlCardState extends ConsumerState<LiveStreamControlCard> {
           PremiumYoutubeField(
             label: 'YouTube Video (optional)',
             controller: _youtubeVideoId,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          PremiumTextField(
+            label: 'Direct Stream URL (optional, HLS .m3u8)',
+            controller: _streamUrl,
+            hint: 'e.g. https://example.com/live/stream.m3u8',
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            'If set, this takes priority over the YouTube video above — '
+            'use this for a real TV channel/network stream instead of a '
+            'single YouTube video.',
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
           const SizedBox(height: AppSpacing.lg),
           PremiumButton(

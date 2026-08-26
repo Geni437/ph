@@ -6,8 +6,10 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
+import '../../../../core/widgets/hls_video_player.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
+import '../../../../core/widgets/youtube_fullscreen_orientation_mixin.dart';
 import '../../../church_hub/domain/entities/live_stream_status.dart';
 import '../../../church_hub/presentation/providers/live_stream_status_provider.dart';
 import '../../../church_hub/presentation/widgets/live_tv_program_guide_card.dart';
@@ -27,13 +29,15 @@ class WatchLiveScreen extends ConsumerStatefulWidget {
   ConsumerState<WatchLiveScreen> createState() => _WatchLiveScreenState();
 }
 
-class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> {
+class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen>
+    with YoutubeFullscreenOrientationMixin {
   YoutubePlayerController? _controller;
   String? _loadedVideoId;
 
   @override
   void dispose() {
     unawaited(_controller?.close());
+    restoreOrientation();
     super.dispose();
   }
 
@@ -45,6 +49,7 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> {
       autoPlay: true,
       params: const YoutubePlayerParams(showFullscreenButton: true),
     );
+    wireFullscreenOrientation(_controller!);
   }
 
   @override
@@ -73,10 +78,11 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> {
   Widget _buildBody(BuildContext context, LiveStreamStatus status) {
     final TextTheme textTheme = Theme.of(context).textTheme;
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String? streamUrl = status.streamUrl;
     final String? videoId = status.youtubeVideoId;
 
     final Widget liveSection;
-    if (!status.isLive || videoId == null) {
+    if (!status.isLive || (streamUrl == null && videoId == null)) {
       liveSection = Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl),
         child: Center(
@@ -104,14 +110,23 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> {
         ),
       );
     } else {
-      _ensureController(videoId);
+      final Widget player;
+      if (streamUrl != null) {
+        player = ClipRRect(
+          borderRadius: AppRadii.lgRadius,
+          child: HlsVideoPlayer(streamUrl: streamUrl),
+        );
+      } else {
+        _ensureController(videoId!);
+        player = ClipRRect(
+          borderRadius: AppRadii.lgRadius,
+          child: YoutubePlayer(controller: _controller!),
+        );
+      }
       liveSection = Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          ClipRRect(
-            borderRadius: AppRadii.lgRadius,
-            child: YoutubePlayer(controller: _controller!),
-          ),
+          player,
           if (status.title != null) ...[
             const SizedBox(height: AppSpacing.lg),
             Text(status.title!, style: textTheme.titleMedium),
