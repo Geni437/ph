@@ -14,8 +14,8 @@ void main() {
   group('GivingPaymentServiceImpl (unconfigured — null client)', () {
     final service = GivingPaymentServiceImpl(null);
 
-    test('giveOnce returns a network Failure', () async {
-      final result = await service.giveOnce(
+    test('createOneTimeCheckout returns a network Failure', () async {
+      final result = await service.createOneTimeCheckout(
         fundId: 'f1',
         amountCents: 1000,
         currency: 'usd',
@@ -23,13 +23,23 @@ void main() {
       expect(result.failureOrNull, isA<NetworkFailure>());
     });
 
-    test('giveRecurring returns a network Failure', () async {
-      final result = await service.giveRecurring(
+    test('captureOneTimeCheckout returns a network Failure', () async {
+      final result = await service.captureOneTimeCheckout('order-1');
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('createRecurringCheckout returns a network Failure', () async {
+      final result = await service.createRecurringCheckout(
         fundId: 'f1',
         amountCents: 1000,
         currency: 'usd',
         interval: GivingInterval.monthly,
       );
+      expect(result.failureOrNull, isA<NetworkFailure>());
+    });
+
+    test('confirmRecurringCheckout returns a network Failure', () async {
+      final result = await service.confirmRecurringCheckout('sub-1');
       expect(result.failureOrNull, isA<NetworkFailure>());
     });
 
@@ -52,12 +62,40 @@ void main() {
     });
 
     test(
-      'giveOnce surfaces a Failure when create-payment-intent fails — '
-      'never reaching the Stripe SDK',
+      'createOneTimeCheckout returns the order id and approval url on '
+      'success',
       () async {
         when(
           () => mockFunctions.invoke(
-            'create-payment-intent',
+            'create-paypal-order',
+            body: any(named: 'body'),
+          ),
+        ).thenAnswer(
+          (_) async => const FunctionResponse(
+            data: {'orderId': 'order-1', 'approveUrl': 'https://paypal.com/approve'},
+            status: 200,
+          ),
+        );
+
+        final result = await service.createOneTimeCheckout(
+          fundId: 'f1',
+          amountCents: 1000,
+          currency: 'usd',
+        );
+
+        expect(result.isSuccess, isTrue);
+        expect(result.dataOrNull?.id, 'order-1');
+        expect(result.dataOrNull?.approveUrl, 'https://paypal.com/approve');
+      },
+    );
+
+    test(
+      'createOneTimeCheckout surfaces a Failure when create-paypal-order '
+      'fails',
+      () async {
+        when(
+          () => mockFunctions.invoke(
+            'create-paypal-order',
             body: any(named: 'body'),
           ),
         ).thenThrow(
@@ -67,7 +105,7 @@ void main() {
           ),
         );
 
-        final result = await service.giveOnce(
+        final result = await service.createOneTimeCheckout(
           fundId: 'bad-fund',
           amountCents: 1000,
           currency: 'usd',
@@ -82,15 +120,34 @@ void main() {
       },
     );
 
+    test('captureOneTimeCheckout returns success on a 2xx response', () async {
+      when(
+        () => mockFunctions.invoke(
+          'capture-paypal-order',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async =>
+            const FunctionResponse(data: {'success': true}, status: 200),
+      );
+
+      final result = await service.captureOneTimeCheckout('order-1');
+
+      expect(result.isSuccess, isTrue);
+    });
+
     test(
-      'giveRecurring surfaces a Failure when create-setup-intent fails — '
-      'never reaching the Stripe SDK',
+      'createRecurringCheckout surfaces a Failure when '
+      'create-paypal-subscription fails',
       () async {
         when(
-          () => mockFunctions.invoke('create-setup-intent'),
+          () => mockFunctions.invoke(
+            'create-paypal-subscription',
+            body: any(named: 'body'),
+          ),
         ).thenThrow(const FunctionsHttpException(status: 401));
 
-        final result = await service.giveRecurring(
+        final result = await service.createRecurringCheckout(
           fundId: 'f1',
           amountCents: 1000,
           currency: 'usd',
@@ -102,10 +159,26 @@ void main() {
       },
     );
 
+    test('confirmRecurringCheckout returns success on a 2xx response', () async {
+      when(
+        () => mockFunctions.invoke(
+          'confirm-paypal-subscription',
+          body: any(named: 'body'),
+        ),
+      ).thenAnswer(
+        (_) async =>
+            const FunctionResponse(data: {'success': true}, status: 200),
+      );
+
+      final result = await service.confirmRecurringCheckout('sub-1');
+
+      expect(result.isSuccess, isTrue);
+    });
+
     test('cancelRecurringGift returns success on a 2xx response', () async {
       when(
         () => mockFunctions.invoke(
-          'cancel-subscription',
+          'cancel-paypal-subscription',
           body: any(named: 'body'),
         ),
       ).thenAnswer(
@@ -123,7 +196,7 @@ void main() {
       () async {
         when(
           () => mockFunctions.invoke(
-            'cancel-subscription',
+            'cancel-paypal-subscription',
             body: any(named: 'body'),
           ),
         ).thenThrow(

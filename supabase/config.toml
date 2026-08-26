@@ -23,7 +23,15 @@ site_url = "http://localhost:3000"
 enable_signup = true
 enable_confirmations = false
 
-[functions.stripe-webhook]
-# Stripe calls this directly and authenticates via its own signature
-# header, not a Supabase user JWT.
+[functions.paypal-webhook]
+# PayPal calls this directly and authenticates via its own webhook
+# signature verification, not a Supabase user JWT.
+verify_jwt = false
+
+[functions.paypal-return]
+# PayPal's browser redirect carries no Supabase user JWT.
+verify_jwt = false
+
+[functions.paypal-cancel]
+# PayPal's browser redirect carries no Supabase user JWT.
 verify_jwt = false
