@@ -17,11 +17,17 @@ class BibleStudyCourseAdminForm extends ConsumerStatefulWidget {
   const BibleStudyCourseAdminForm({
     required this.onSaved,
     this.existingCourse,
+    this.onCreated,
     super.key,
   });
 
   final BibleStudyCourse? existingCourse;
   final VoidCallback onSaved;
+
+  /// Called instead of [onSaved] right after a brand-new course is
+  /// created, with the created course — lets the screen jump straight
+  /// into adding its days rather than popping back to the course list.
+  final ValueChanged<BibleStudyCourse>? onCreated;
 
   @override
   ConsumerState<BibleStudyCourseAdminForm> createState() =>
@@ -39,6 +45,7 @@ class _BibleStudyCourseAdminFormState
   late final TextEditingController _sortOrder = TextEditingController(
     text: (widget.existingCourse?.sortOrder ?? 0).toString(),
   );
+  late bool _isPublished = widget.existingCourse?.isPublished ?? false;
   String? _errorText;
 
   @override
@@ -57,16 +64,24 @@ class _BibleStudyCourseAdminFormState
     }
     setState(() => _errorText = null);
 
+    final bool isEditing = widget.existingCourse != null;
     final data = <String, dynamic>{
       'title': title,
       'description': _description.text.trim().isEmpty
           ? null
           : _description.text.trim(),
       'sort_order': int.tryParse(_sortOrder.text.trim()) ?? 0,
+      // A brand-new course always starts as a draft — there's nothing
+      // to show members yet. Publishing happens explicitly, once the
+      // admin has added its days.
+      'is_published': isEditing && _isPublished,
     };
 
     final notifier = ref.read(bibleStudyCourseFormViewModelProvider.notifier);
-    await notifier.save(id: widget.existingCourse?.id, data: data);
+    final createdCourse = await notifier.save(
+      id: widget.existingCourse?.id,
+      data: data,
+    );
 
     if (!mounted) return;
     final state = ref.read(bibleStudyCourseFormViewModelProvider);
@@ -78,6 +93,10 @@ class _BibleStudyCourseAdminFormState
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(failureText)));
+      return;
+    }
+    if (createdCourse != null && widget.onCreated != null) {
+      widget.onCreated!(createdCourse);
       return;
     }
     widget.onSaved();
@@ -133,6 +152,16 @@ class _BibleStudyCourseAdminFormState
           controller: _sortOrder,
           keyboardType: TextInputType.number,
         ),
+        if (isEditing) ...[
+          const SizedBox(height: AppSpacing.lg),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Published'),
+            subtitle: const Text('Visible to members once turned on.'),
+            value: _isPublished,
+            onChanged: (value) => setState(() => _isPublished = value),
+          ),
+        ],
         if (_errorText != null) ...[
           const SizedBox(height: AppSpacing.lg),
           Text(
@@ -142,7 +171,7 @@ class _BibleStudyCourseAdminFormState
         ],
         const SizedBox(height: AppSpacing.xl),
         PremiumButton(
-          label: isEditing ? 'Save Changes' : 'Publish',
+          label: isEditing ? 'Save Changes' : 'Create Course',
           isLoading: isSaving,
           onPressed: isBusy ? null : _save,
         ),

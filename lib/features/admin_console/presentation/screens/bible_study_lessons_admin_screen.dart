@@ -31,7 +31,7 @@ class BibleStudyLessonsAdminScreen extends ConsumerWidget {
         title: course.title,
         actions: [
           IconButton(
-            tooltip: 'Add Lesson',
+            tooltip: 'Add Day',
             icon: const Icon(Icons.add),
             onPressed: () =>
                 context.push(AdminRoutes.bibleStudyLessonNew(course.id)),
@@ -45,7 +45,9 @@ class BibleStudyLessonsAdminScreen extends ConsumerWidget {
               .toList()
             ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
           if (lessons.isEmpty) {
-            return const _EmptyState(message: 'No lessons yet.');
+            return const _EmptyState(
+              message: 'No days yet. Add Day 1 to get started.',
+            );
           }
           return MaxWidthCenter(
             child: ListView.separated(
@@ -53,8 +55,11 @@ class BibleStudyLessonsAdminScreen extends ConsumerWidget {
               itemCount: lessons.length,
               separatorBuilder: (context, index) =>
                   const SizedBox(height: AppSpacing.sm),
-              itemBuilder: (context, index) =>
-                  _LessonTile(courseId: course.id, lesson: lessons[index]),
+              itemBuilder: (context, index) => _LessonTile(
+                courseId: course.id,
+                lesson: lessons[index],
+                dayNumber: index + 1,
+              ),
             ),
           );
         },
@@ -69,15 +74,20 @@ class BibleStudyLessonsAdminScreen extends ConsumerWidget {
 }
 
 class _LessonTile extends ConsumerWidget {
-  const _LessonTile({required this.courseId, required this.lesson});
+  const _LessonTile({
+    required this.courseId,
+    required this.lesson,
+    required this.dayNumber,
+  });
 
   final String courseId;
   final BibleStudyLesson lesson;
+  final int dayNumber;
 
   Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
     final bool confirmed = await showAdminConfirmDialog(
       context,
-      title: 'Delete this lesson?',
+      title: 'Delete this day?',
       message: 'This cannot be undone.',
       confirmLabel: 'Delete',
       isDestructive: true,
@@ -98,6 +108,7 @@ class _LessonTile extends ConsumerWidget {
         lesson.id,
       ).select((state) => state.isLoading),
     );
+    final bool hasScripture = lesson.scriptureReference?.isNotEmpty == true;
 
     return PremiumCard(
       onTap: () => context.push(
@@ -106,12 +117,39 @@ class _LessonTile extends ConsumerWidget {
       ),
       child: Row(
         children: [
+          Container(
+            width: 30,
+            height: 30,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: scheme.surfaceContainerHighest,
+            ),
+            alignment: Alignment.center,
+            child: Text('$dayNumber', style: textTheme.labelSmall),
+          ),
+          const SizedBox(width: AppSpacing.md),
           Expanded(
-            child: Text(
-              lesson.title,
-              style: textTheme.titleSmall,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Day $dayNumber',
+                  style: textTheme.titleSmall,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                Text(
+                  hasScripture
+                      ? 'Devotional + ${lesson.scriptureReference}'
+                      : 'Devotional',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
           ),
           const SizedBox(width: AppSpacing.sm),

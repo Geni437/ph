@@ -43,7 +43,8 @@ void main() {
     expect(find.text('Title'), findsOneWidget);
     expect(find.text('Description (optional)'), findsOneWidget);
     expect(find.text('Sort Order'), findsOneWidget);
-    expect(find.text('Publish'), findsOneWidget);
+    expect(find.text('Create Course'), findsOneWidget);
+    expect(find.text('Published'), findsNothing);
     expect(find.text('Delete'), findsNothing);
   });
 
@@ -56,6 +57,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Save Changes'), findsOneWidget);
+    expect(find.text('Published'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
     final titleField = tester.widget<TextFormField>(
       find
@@ -74,11 +76,55 @@ void main() {
       await tester.pumpWidget(wrap(repository: FakeBibleStudyRepository()));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Publish'));
-      await tester.tap(find.text('Publish'));
+      await tester.ensureVisible(find.text('Create Course'));
+      await tester.tap(find.text('Create Course'));
       await tester.pumpAndSettle();
 
       expect(find.text('Title is required.'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'creating a course calls onCreated with the created course, not onSaved',
+    (tester) async {
+      final repository = FakeBibleStudyRepository();
+      BibleStudyCourse? created;
+      var savedCalled = false;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            bibleStudyRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: BibleStudyCourseAdminForm(
+                  onSaved: () => savedCalled = true,
+                  onCreated: (course) => created = course,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find
+            .descendant(
+              of: find.widgetWithText(PremiumTextField, 'Title'),
+              matching: find.byType(TextFormField),
+            )
+            .first,
+        'New Study',
+      );
+      await tester.ensureVisible(find.text('Create Course'));
+      await tester.tap(find.text('Create Course'));
+      await tester.pumpAndSettle();
+
+      expect(created?.title, 'New Study');
+      expect(savedCalled, isFalse);
     },
   );
 

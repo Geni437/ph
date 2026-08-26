@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/routing/admin_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_app_bar.dart';
@@ -24,6 +25,10 @@ class BibleStudyCourseAdminFormScreen extends StatelessWidget {
             child: BibleStudyCourseAdminForm(
               existingCourse: existingCourse,
               onSaved: () => context.pop(),
+              onCreated: (course) => context.pushReplacement(
+                AdminRoutes.bibleStudyLessons(course.id),
+                extra: course,
+              ),
             ),
           ),
         ),

@@ -196,12 +196,13 @@ void main() {
 
     test('createCourse forwards data to the datasource', () async {
       when(() => mockDataSource.insertCourse(any())).thenAnswer(
-        (_) async {},
+        (_) async => {'id': 'c1', 'title': 'New', 'description': null},
       );
 
       final result = await repository.createCourse({'title': 'New'});
 
       expect(result.isSuccess, isTrue);
+      expect(result.dataOrNull?.id, 'c1');
       verify(() => mockDataSource.insertCourse({'title': 'New'})).called(1);
     });
 

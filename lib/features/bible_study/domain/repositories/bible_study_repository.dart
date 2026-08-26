@@ -26,8 +26,10 @@ abstract class BibleStudyRepository {
     required bool completed,
   });
 
-  /// Admin authoring.
-  Future<Result<void>> createCourse(Map<String, dynamic> data);
+  /// Admin authoring. Returns the created row (unlike every other
+  /// create here) so the caller can navigate straight into authoring
+  /// its days without a second fetch.
+  Future<Result<BibleStudyCourse>> createCourse(Map<String, dynamic> data);
 
   Future<Result<void>> updateCourse(String courseId, Map<String, dynamic> data);
 

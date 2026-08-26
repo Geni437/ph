@@ -43,7 +43,7 @@ final class BibleStudyCourseFormViewModelProvider
 }
 
 String _$bibleStudyCourseFormViewModelHash() =>
-    r'10b7d68dc37812746d695fb940d80d184a31c701';
+    r'2ba04956a804e21a0dc37de4bb78d0a1293189ba';
 
 abstract class _$BibleStudyCourseFormViewModel
     extends $Notifier<AsyncValue<void>> {

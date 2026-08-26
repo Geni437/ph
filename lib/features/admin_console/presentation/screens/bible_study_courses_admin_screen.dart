@@ -105,6 +105,24 @@ class _CourseTile extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: course.isPublished
+                  ? scheme.primaryContainer
+                  : scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              course.isPublished ? 'Published' : 'Draft',
+              style: textTheme.labelSmall?.copyWith(
+                color: course.isPublished
+                    ? scheme.onPrimaryContainer
+                    : scheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
           IconButton(
             tooltip: 'Edit',
             icon: const Icon(Icons.edit_outlined),

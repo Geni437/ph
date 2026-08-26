@@ -15,11 +15,17 @@ import '../providers/bible_study_lesson_form_view_model.dart';
 /// itself, the same screen/widget split every prior admin form used.
 /// [courseId] is fixed by the screen that opened this form (a lesson
 /// always belongs to exactly the course the admin drilled into), not an
-/// editable field here.
+/// editable field here. [dayNumber] is display-only (the screen derives
+/// it from position among the course's days) — there's no reordering UI,
+/// so a day keeps the `sortOrder` it was created with; a new day always
+/// gets appended, matching how the member-facing day picker numbers
+/// days by position, not by a number the admin has to manage by hand.
 class BibleStudyLessonAdminForm extends ConsumerStatefulWidget {
   const BibleStudyLessonAdminForm({
     required this.courseId,
     required this.onSaved,
+    required this.dayNumber,
+    required this.sortOrder,
     this.existingLesson,
     super.key,
   });
@@ -27,6 +33,8 @@ class BibleStudyLessonAdminForm extends ConsumerStatefulWidget {
   final String courseId;
   final BibleStudyLesson? existingLesson;
   final VoidCallback onSaved;
+  final int dayNumber;
+  final int sortOrder;
 
   @override
   ConsumerState<BibleStudyLessonAdminForm> createState() =>
@@ -44,9 +52,6 @@ class _BibleStudyLessonAdminFormState
   late final TextEditingController _body = TextEditingController(
     text: widget.existingLesson?.body ?? '',
   );
-  late final TextEditingController _sortOrder = TextEditingController(
-    text: (widget.existingLesson?.sortOrder ?? 0).toString(),
-  );
   String? _errorText;
 
   @override
@@ -54,7 +59,6 @@ class _BibleStudyLessonAdminFormState
     _title.dispose();
     _scriptureReference.dispose();
     _body.dispose();
-    _sortOrder.dispose();
     super.dispose();
   }
 
@@ -78,7 +82,7 @@ class _BibleStudyLessonAdminFormState
           ? null
           : _scriptureReference.text.trim(),
       'body': body,
-      'sort_order': int.tryParse(_sortOrder.text.trim()) ?? 0,
+      'sort_order': widget.sortOrder,
     };
 
     final notifier = ref.read(bibleStudyLessonFormViewModelProvider.notifier);
@@ -104,7 +108,7 @@ class _BibleStudyLessonAdminFormState
     if (id == null) return;
     final bool confirmed = await showAdminConfirmDialog(
       context,
-      title: 'Delete this lesson?',
+      title: 'Delete this day?',
       message: 'This cannot be undone.',
       confirmLabel: 'Delete',
       isDestructive: true,
@@ -135,20 +139,29 @@ class _BibleStudyLessonAdminFormState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        PremiumTextField(label: 'Title', controller: _title),
-        const SizedBox(height: AppSpacing.lg),
-        PremiumTextField(
-          label: 'Scripture Reference (optional)',
-          controller: _scriptureReference,
-          hint: 'e.g. John 3:16',
+        Text(
+          'Day ${widget.dayNumber}',
+          style: Theme.of(context).textTheme.labelLarge?.copyWith(
+            color: Theme.of(context).colorScheme.onSurfaceVariant,
+          ),
         ),
         const SizedBox(height: AppSpacing.lg),
-        PremiumTextField(label: 'Body', controller: _body, maxLines: 8),
+        PremiumTextField(
+          label: 'Day Title (internal label, not shown to members)',
+          controller: _title,
+        ),
         const SizedBox(height: AppSpacing.lg),
         PremiumTextField(
-          label: 'Sort Order',
-          controller: _sortOrder,
-          keyboardType: TextInputType.number,
+          label: 'Devotional',
+          controller: _body,
+          maxLines: 8,
+          hint: 'What the member reads first.',
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        PremiumTextField(
+          label: 'Supporting Scripture (optional)',
+          controller: _scriptureReference,
+          hint: 'e.g. John 3:16 — shown as step 2, after the devotional.',
         ),
         if (_errorText != null) ...[
           const SizedBox(height: AppSpacing.lg),
@@ -159,7 +172,7 @@ class _BibleStudyLessonAdminFormState
         ],
         const SizedBox(height: AppSpacing.xl),
         PremiumButton(
-          label: isEditing ? 'Save Changes' : 'Publish',
+          label: isEditing ? 'Save Changes' : 'Add Day',
           isLoading: isSaving,
           onPressed: isBusy ? null : _save,
         ),

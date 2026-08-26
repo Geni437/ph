@@ -79,12 +79,12 @@ class BibleStudyRepositoryImpl implements BibleStudyRepository {
   }
 
   @override
-  Future<Result<void>> createCourse(Map<String, dynamic> data) async {
+  Future<Result<BibleStudyCourse>> createCourse(Map<String, dynamic> data) async {
     final ds = _dataSource;
     if (ds == null) return const Result.failure(_notConfiguredFailure);
     try {
-      await ds.insertCourse(data);
-      return const Result.success(null);
+      final row = await ds.insertCourse(data);
+      return Result.success(_courseFromRow(row));
     } on Object catch (e) {
       return Result.failure(ExceptionMapper.toFailure(e));
     }
@@ -162,6 +162,7 @@ class BibleStudyRepositoryImpl implements BibleStudyRepository {
       title: row['title'] as String,
       description: row['description'] as String?,
       sortOrder: row['sort_order'] as int? ?? 0,
+      isPublished: row['is_published'] as bool? ?? false,
     );
   }
 

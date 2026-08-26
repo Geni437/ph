@@ -55,8 +55,8 @@ class BibleStudyRemoteDataSource {
         .eq('lesson_id', lessonId);
   }
 
-  Future<void> insertCourse(Map<String, dynamic> data) {
-    return _client.from('bible_study_courses').insert(data);
+  Future<Map<String, dynamic>> insertCourse(Map<String, dynamic> data) {
+    return _client.from('bible_study_courses').insert(data).select().single();
   }
 
   Future<void> updateCourseRow(String courseId, Map<String, dynamic> data) {

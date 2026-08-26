@@ -86,12 +86,23 @@ class FakeBibleStudyRepository implements BibleStudyRepository {
     return const Result.success(null);
   }
 
+  BibleStudyCourse? courseToReturnOnCreate;
+
   @override
-  Future<Result<void>> createCourse(Map<String, dynamic> data) async {
+  Future<Result<BibleStudyCourse>> createCourse(Map<String, dynamic> data) async {
     lastCourseSaveArgs = (id: null, data: data);
     final failure = failureToReturn;
     if (failure != null) return Result.failure(failure);
-    return const Result.success(null);
+    return Result.success(
+      courseToReturnOnCreate ??
+          BibleStudyCourse(
+            id: 'new-course-id',
+            title: data['title'] as String,
+            description: data['description'] as String?,
+            sortOrder: data['sort_order'] as int? ?? 0,
+            isPublished: data['is_published'] as bool? ?? false,
+          ),
+    );
   }
 
   @override

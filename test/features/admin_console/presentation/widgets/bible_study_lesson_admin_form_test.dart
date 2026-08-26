@@ -10,6 +10,8 @@ import 'package:kingdom_platform/features/bible_study/domain/entities/bible_stud
 
 import '../../../bible_study/fakes/fake_bible_study_repository.dart';
 
+const String _dayTitleLabel = 'Day Title (internal label, not shown to members)';
+
 void main() {
   setUpAll(() {
     GoogleFonts.config.allowRuntimeFetching = false;
@@ -18,6 +20,8 @@ void main() {
   Widget wrap({
     required FakeBibleStudyRepository repository,
     BibleStudyLesson? existingLesson,
+    int dayNumber = 1,
+    int sortOrder = 0,
     VoidCallback? onSaved,
   }) {
     return ProviderScope(
@@ -29,6 +33,8 @@ void main() {
             child: BibleStudyLessonAdminForm(
               courseId: 'c1',
               existingLesson: existingLesson,
+              dayNumber: dayNumber,
+              sortOrder: sortOrder,
               onSaved: onSaved ?? () {},
             ),
           ),
@@ -37,23 +43,27 @@ void main() {
     );
   }
 
-  testWidgets('renders every field for a new lesson', (tester) async {
+  testWidgets('renders every field for a new day', (tester) async {
     await tester.pumpWidget(wrap(repository: FakeBibleStudyRepository()));
     await tester.pumpAndSettle();
 
-    expect(find.text('Title'), findsOneWidget);
-    expect(find.text('Scripture Reference (optional)'), findsOneWidget);
-    expect(find.text('Body'), findsOneWidget);
-    expect(find.text('Sort Order'), findsOneWidget);
-    expect(find.text('Publish'), findsOneWidget);
+    expect(find.text('Day 1'), findsOneWidget);
+    expect(find.text(_dayTitleLabel), findsOneWidget);
+    expect(find.text('Devotional'), findsOneWidget);
+    expect(find.text('Supporting Scripture (optional)'), findsOneWidget);
+    expect(find.text('Add Day'), findsOneWidget);
     expect(find.text('Delete'), findsNothing);
   });
 
-  testWidgets('prefills fields when editing an existing lesson', (
+  testWidgets('prefills fields when editing an existing day', (
     tester,
   ) async {
     await tester.pumpWidget(
-      wrap(repository: FakeBibleStudyRepository(), existingLesson: testLesson1),
+      wrap(
+        repository: FakeBibleStudyRepository(),
+        existingLesson: testLesson1,
+        sortOrder: testLesson1.sortOrder,
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -62,7 +72,7 @@ void main() {
     final titleField = tester.widget<TextFormField>(
       find
           .descendant(
-            of: find.widgetWithText(PremiumTextField, 'Title'),
+            of: find.widgetWithText(PremiumTextField, _dayTitleLabel),
             matching: find.byType(TextFormField),
           )
           .first,
@@ -76,8 +86,8 @@ void main() {
       await tester.pumpWidget(wrap(repository: FakeBibleStudyRepository()));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Publish'));
-      await tester.tap(find.text('Publish'));
+      await tester.ensureVisible(find.text('Add Day'));
+      await tester.tap(find.text('Add Day'));
       await tester.pumpAndSettle();
 
       expect(find.text('Title is required.'), findsOneWidget);
@@ -85,19 +95,23 @@ void main() {
   );
 
   testWidgets(
-    'entering a title and body saves with the fixed courseId',
+    'entering a title and body saves with the fixed courseId and sortOrder',
     (tester) async {
       final repository = FakeBibleStudyRepository();
       var savedCalled = false;
       await tester.pumpWidget(
-        wrap(repository: repository, onSaved: () => savedCalled = true),
+        wrap(
+          repository: repository,
+          sortOrder: 2,
+          onSaved: () => savedCalled = true,
+        ),
       );
       await tester.pumpAndSettle();
 
       await tester.enterText(
         find
             .descendant(
-              of: find.widgetWithText(PremiumTextField, 'Title'),
+              of: find.widgetWithText(PremiumTextField, _dayTitleLabel),
               matching: find.byType(TextFormField),
             )
             .first,
@@ -106,24 +120,25 @@ void main() {
       await tester.enterText(
         find
             .descendant(
-              of: find.widgetWithText(PremiumTextField, 'Body'),
+              of: find.widgetWithText(PremiumTextField, 'Devotional'),
               matching: find.byType(TextFormField),
             )
             .first,
         'God is the eternal Creator.',
       );
-      await tester.ensureVisible(find.text('Publish'));
-      await tester.tap(find.text('Publish'));
+      await tester.ensureVisible(find.text('Add Day'));
+      await tester.tap(find.text('Add Day'));
       await tester.pumpAndSettle();
 
       expect(repository.lastLessonSaveArgs?.id, isNull);
       expect(repository.lastLessonSaveArgs?.data['course_id'], 'c1');
+      expect(repository.lastLessonSaveArgs?.data['sort_order'], 2);
       expect(savedCalled, isTrue);
     },
   );
 
   testWidgets(
-    'tapping Delete opens a confirm dialog; confirming deletes the lesson',
+    'tapping Delete opens a confirm dialog; confirming deletes the day',
     (tester) async {
       final repository = FakeBibleStudyRepository();
       var savedCalled = false;
@@ -140,7 +155,7 @@ void main() {
       await tester.tap(find.text('Delete'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Delete this lesson?'), findsOneWidget);
+      expect(find.text('Delete this day?'), findsOneWidget);
       expect(repository.lastDeletedLessonId, isNull);
 
       await tester.tap(
