@@ -217,6 +217,11 @@ class _RemoteVideoArea extends ConsumerWidget {
           rtcEngine: engine,
           canvas: VideoCanvas(uid: remoteUid),
           connection: RtcConnection(channelId: channel),
+          // Default TextureView rendering shows a persistent black frame
+          // for the camera feed on several real Android devices (a known
+          // Agora/Flutter issue, notably on Samsung One UI) — SurfaceView
+          // avoids it.
+          useAndroidSurfaceView: true,
         ),
       ),
     );
@@ -233,6 +238,7 @@ class _LocalVideoPreview extends ConsumerWidget {
       controller: VideoViewController(
         rtcEngine: engine,
         canvas: const VideoCanvas(uid: 0),
+        useAndroidSurfaceView: true,
       ),
     );
   }
