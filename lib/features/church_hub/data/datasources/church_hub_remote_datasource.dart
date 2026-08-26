@@ -220,11 +220,15 @@ class ChurchHubRemoteDataSource {
 
   /// `live_stream_status` is a true singleton — there is always exactly
   /// one row, seeded once and only ever updated, never inserted or
-  /// deleted again. An unconditional `.update()` with no `.eq()` filter
-  /// is therefore correct, not a missing-safety-check: it updates the
-  /// one row RLS makes visible, exactly as `.eq('id', ...)` would if the
-  /// domain entity carried an id at all.
+  /// deleted again. supabase-dart's `.update()` throws a client-side
+  /// "missing WHERE clause" error if no filter is chained at all
+  /// (confirmed live — an admin saving the live stream URL got exactly
+  /// this error), regardless of RLS already scoping which row is
+  /// visible, so `.not('id', 'is', null)` is required here purely to
+  /// satisfy that client-side check — every row (i.e. the one row) has
+  /// a non-null `id`, so this changes nothing about which row is
+  /// updated versus the unconditional call it replaces.
   Future<void> updateLiveStreamStatusRow(Map<String, dynamic> data) {
-    return _client.from('live_stream_status').update(data);
+    return _client.from('live_stream_status').update(data).not('id', 'is', null);
   }
 }

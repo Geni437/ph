@@ -12,9 +12,13 @@ class ChurchSettingsRemoteDataSource {
     return _client.from('church_settings').select().single();
   }
 
-  /// No `.eq()` filter — there is exactly one row, the same pattern
-  /// `updateLiveStreamStatusRow` uses for `live_stream_status`.
+  /// supabase-dart's `.update()` throws a client-side "missing WHERE
+  /// clause" error if no filter is chained at all — confirmed live via
+  /// the identical bug on `updateLiveStreamStatusRow`, which this
+  /// mirrors. `.not('id', 'is', null)` satisfies that check without
+  /// changing which row is updated (there is exactly one, and its `id`
+  /// is never null).
   Future<void> updateChurchSettingsRow(Map<String, dynamic> data) {
-    return _client.from('church_settings').update(data);
+    return _client.from('church_settings').update(data).not('id', 'is', null);
   }
 }
