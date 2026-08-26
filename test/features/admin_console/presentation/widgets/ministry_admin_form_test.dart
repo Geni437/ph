@@ -43,7 +43,8 @@ void main() {
     expect(find.text('Name'), findsOneWidget);
     expect(find.text('Meeting schedule (optional)'), findsOneWidget);
     expect(find.text('Location (optional)'), findsOneWidget);
-    expect(find.text('Leader user ID (optional)'), findsOneWidget);
+    expect(find.text('Leader (optional)'), findsOneWidget);
+    expect(find.text('Not assigned'), findsOneWidget);
     expect(find.text('Publish'), findsOneWidget);
     expect(find.text('Delete'), findsNothing);
   });

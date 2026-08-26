@@ -12,12 +12,10 @@ import '../../../ministries/domain/entities/ministry.dart';
 import '../providers/admin_ministries_provider.dart';
 import '../providers/ministry_delete_view_model.dart';
 import '../providers/ministry_form_view_model.dart';
+import 'member_picker_field.dart';
 
 /// Owns its own field state and calls [onSaved] rather than navigating
 /// itself, the same screen/widget split every prior admin form used.
-/// [Ministry.leaderId] is a plain paste-the-user-id field for now — a
-/// proper member picker needs the admin Users directory, built later in
-/// this same effort; see `docs/phase_admin_v2/KNOWN_ISSUES.md`.
 class MinistryAdminForm extends ConsumerStatefulWidget {
   const MinistryAdminForm({
     required this.onSaved,
@@ -48,10 +46,8 @@ class _MinistryAdminFormState extends ConsumerState<MinistryAdminForm> {
   late final TextEditingController _imageUrl = TextEditingController(
     text: widget.existingMinistry?.imageUrl ?? '',
   );
-  late final TextEditingController _leaderId = TextEditingController(
-    text: widget.existingMinistry?.leaderId ?? '',
-  );
-
+  late String? _leaderId = widget.existingMinistry?.leaderId;
+  late String? _leaderDisplayName = widget.existingMinistry?.leaderName;
   late String? _categoryId = widget.existingMinistry?.categoryId;
   String? _errorText;
 
@@ -62,7 +58,6 @@ class _MinistryAdminFormState extends ConsumerState<MinistryAdminForm> {
     _meetingSchedule.dispose();
     _location.dispose();
     _imageUrl.dispose();
-    _leaderId.dispose();
     super.dispose();
   }
 
@@ -85,7 +80,7 @@ class _MinistryAdminFormState extends ConsumerState<MinistryAdminForm> {
       'location': _location.text.trim().isEmpty ? null : _location.text.trim(),
       'image_url': _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim(),
       'category_id': _categoryId,
-      'leader_id': _leaderId.text.trim().isEmpty ? null : _leaderId.text.trim(),
+      'leader_id': _leaderId,
     };
 
     final notifier = ref.read(ministryFormViewModelProvider.notifier);
@@ -185,10 +180,14 @@ class _MinistryAdminFormState extends ConsumerState<MinistryAdminForm> {
           maxLines: 4,
         ),
         const SizedBox(height: AppSpacing.lg),
-        PremiumTextField(
-          label: 'Leader user ID (optional)',
-          controller: _leaderId,
-          hint: "Paste a member's user ID",
+        MemberPickerField(
+          label: 'Leader (optional)',
+          selectedUserId: _leaderId,
+          selectedDisplayName: _leaderDisplayName,
+          onChanged: (id, name) => setState(() {
+            _leaderId = id;
+            _leaderDisplayName = name;
+          }),
         ),
         if (_errorText != null) ...[
           const SizedBox(height: AppSpacing.lg),

@@ -18,7 +18,7 @@ Ten of these were surfaced by this build's own code-review pass and are duplicat
 
 ## Data-integrity tradeoffs (accepted, not fixed)
 
-9. **`church_settings`/`live_stream_status` UPDATEs have no `.eq()` filter**, relying entirely on each table never holding a second row. Neither has a database-level singleton constraint. If a second row is ever created by any means, every subsequent admin save would silently update all rows instead of erroring.
+9. ~~`church_settings`/`live_stream_status` UPDATEs have no `.eq()` filter~~ — **fixed**: both now chain `.not('id', 'is', null)`, which satisfies supabase-dart's client-side "no filter at all" rejection without changing which row updates. Still no database-level singleton constraint on either table, so a second row (however created) would still make every future save touch both rows — that residual risk is accepted, not fixed.
 10. **`staleWhileRevalidate`'s background-refresh `catchError` covers the entire `.then()` chain, not just the `fetchFresh()` call** — an exception thrown by `onFresh` itself (typically `ref.invalidateSelf()`, which can throw if the provider was disposed between the stale return and the background completion, e.g. the user navigated away) is silently swallowed identically to a genuine network failure. Matches the documented "best-effort caching" philosophy and is covered by existing tests for the intended case (a failed `fetchFresh`); the broader swallow of `onFresh` failures specifically wasn't an explicit design decision.
 
 ## Scope gaps

@@ -183,6 +183,7 @@ class _SermonDetailBody extends StatelessWidget {
             Text(
               [
                 if (sermon.speaker != null) sermon.speaker!,
+                if (sermon.series != null) sermon.series!,
                 formatSermonDate(sermon.publishedAt),
               ].join(' · '),
               style: textTheme.bodySmall?.copyWith(
