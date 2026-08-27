@@ -69,6 +69,10 @@ Deno.serve(async (req) => {
         brand_name: 'Kingdom Platform',
         shipping_preference: 'NO_SHIPPING',
         user_action: 'PAY_NOW',
+        // Without this, PayPal defaults to a login/create-account page
+        // first -- BILLING lands the payer straight on the "Pay with
+        // Debit or Credit Card" guest checkout page instead.
+        landing_page: 'BILLING',
         return_url: paypalReturnUrl(),
         cancel_url: paypalCancelUrl(),
       },

@@ -106,6 +106,12 @@ Deno.serve(async (req) => {
           brand_name: 'Kingdom Platform',
           shipping_preference: 'NO_SHIPPING',
           user_action: 'SUBSCRIBE_NOW',
+          // See create-paypal-order.ts -- same guest-checkout landing
+          // page preference. Recurring billing still generally needs a
+          // PayPal account behind the card (see README's Known
+          // Limitations note) but this keeps the two flows consistent
+          // and helps in the cases PayPal does allow it.
+          landing_page: 'BILLING',
           return_url: paypalReturnUrl(),
           cancel_url: paypalCancelUrl(),
         },

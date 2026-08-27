@@ -6,6 +6,10 @@ Deno functions. None of them run on-device — the Flutter app only ever calls t
 
 PayPal has no in-app native checkout SDK the way Stripe's `PaymentSheet` was — approval happens on a PayPal-hosted page, shown in-app via `PaypalCheckoutScreen`'s `WebView`. Every checkout is a create-then-confirm pair: create returns the approval URL; confirm is called once that page reports the member approved it, and is the actual point money moves or the recurring gift is recorded.
 
+Both `create-paypal-order` and `create-paypal-subscription` set `application_context.landing_page = 'BILLING'` so the payer lands on PayPal's card-entry (guest checkout) page instead of a login/create-account page — without it, PayPal defaults to nudging every payer toward a PayPal account first, even for a plain Visa/Mastercard payment.
+
+**Known limitation**: guest card checkout is reliable for one-time gifts, but PayPal's Subscriptions API generally still requires the payer to have (or create) a PayPal account for *recurring* billing — a card needs to be attached to something PayPal can charge on a schedule, and the simple hosted-approval-link flow used here doesn't support card-only recurring billing the way `create-paypal-order` can for a single charge. True guest-card recurring billing would need PayPal's separate Vault/Advanced Card Fields integration (hosted card fields embedded directly in the app, not a redirect) — a materially larger, separate piece of work if it's ever needed.
+
 - `create-paypal-order` — one-time gift: creates a PayPal order (`intent=CAPTURE`) and inserts the matching `gifts` row as `'pending'`. Auth required.
 - `capture-paypal-order` — captures a one-time order after approval — the actual charge. Auth required.
 - `create-paypal-subscription` — recurring gift, step one: creates a Product+Plan scoped to this exact (fund, amount, interval) combination (gift amounts are member-chosen, not a fixed catalog, so these aren't reused across gifts) and a Subscription against it. No `recurring_gifts` row yet — the subscription starts `APPROVAL_PENDING`. Auth required.
