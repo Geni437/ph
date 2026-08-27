@@ -1,10 +1,9 @@
-// Cancels a member's own recurring gift immediately (not at period end —
-// simplest, most predictable behavior for a "stop my recurring gift"
-// action). `customer.subscription.deleted` also updates `recurring_gifts`
-// independently, so this stays correct even if Stripe's dashboard is used
-// to cancel instead of this function.
+// Cancels a member's own recurring gift. Google Play's cancel endpoint
+// stops auto-renewal at the end of the current billing period -- it
+// does not revoke access or refund immediately, the same "cancel, don't
+// refund" semantics the old Stripe cancel-subscription function used.
 import { createAdminClient, getAuthenticatedUser } from '../_shared/supabase_admin.ts';
-import { createStripeClient } from '../_shared/stripe_client.ts';
+import { googlePlayJson } from '../_shared/google_play_client.ts';
 import { errorResponse, jsonResponse } from '../_shared/response.ts';
 
 interface RequestBody {
@@ -30,7 +29,7 @@ Deno.serve(async (req) => {
   const admin = createAdminClient();
   const { data: recurringGift, error: fetchError } = await admin
     .from('recurring_gifts')
-    .select('id, user_id, stripe_subscription_id, status')
+    .select('id, user_id, store_product_id, store_purchase_token, status')
     .eq('id', recurringGiftId)
     .single();
 
@@ -38,8 +37,10 @@ Deno.serve(async (req) => {
   if (recurringGift.user_id !== user.id) return errorResponse('Forbidden', 403);
   if (recurringGift.status === 'canceled') return jsonResponse({ success: true });
 
-  const stripe = createStripeClient();
-  await stripe.subscriptions.cancel(recurringGift.stripe_subscription_id);
+  await googlePlayJson(
+    `/purchases/subscriptions/${recurringGift.store_product_id}/tokens/${recurringGift.store_purchase_token}:cancel`,
+    { method: 'POST' },
+  );
 
   const { error: updateError } = await admin
     .from('recurring_gifts')

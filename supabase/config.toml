@@ -22,8 +22,3 @@ site_url = "http://localhost:3000"
 [auth.email]
 enable_signup = true
 enable_confirmations = false
-
-[functions.stripe-webhook]
-# Stripe calls this directly and authenticates via its own signature
-# header, not a Supabase user JWT.
-verify_jwt = false

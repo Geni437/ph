@@ -13,15 +13,6 @@ abstract final class Env {
   static bool get isSupabaseConfigured =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
-  /// Stripe's publishable key is not secret (unlike the secret key, which
-  /// only ever lives in the Supabase Edge Functions' environment) — safe
-  /// to embed in the app the same way the Supabase anon key is.
-  static const String stripePublishableKey = String.fromEnvironment(
-    'STRIPE_PUBLISHABLE_KEY',
-  );
-
-  static bool get isStripeConfigured => stripePublishableKey.isNotEmpty;
-
   /// Agora's App ID is not secret (unlike the App Certificate, which only
   /// ever lives in the Supabase Edge Function's environment and is used to
   /// mint short-lived join tokens) — safe to embed the same way the Stripe

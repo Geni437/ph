@@ -38,22 +38,19 @@ void main() {
     expect(amountCents, 5000);
   });
 
-  testWidgets('entering a custom amount updates the form amount', (
+  testWidgets('selecting a different preset chip updates the form amount', (
     tester,
   ) async {
     late BuildContext capturedContext;
     await tester.pumpWidget(wrap(onBuilt: (context) => capturedContext = context));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Custom'));
-    await tester.pumpAndSettle();
-
-    await tester.enterText(find.byType(TextFormField), '12.50');
+    await tester.tap(find.text(r'$250.00'));
     await tester.pumpAndSettle();
 
     final amountCents = ProviderScope.containerOf(
       capturedContext,
     ).read(givingFormProvider).amountCents;
-    expect(amountCents, 1250);
+    expect(amountCents, 25000);
   });
 }

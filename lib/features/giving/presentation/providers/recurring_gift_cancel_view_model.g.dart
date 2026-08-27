@@ -10,7 +10,12 @@ part of 'recurring_gift_cancel_view_model.dart';
 // ignore_for_file: type=lint, type=warning
 /// Family-keyed by `recurringGiftId` — a list can show several recurring
 /// gifts at once, and canceling one shouldn't put every tile's cancel
-/// button into a loading state, only that one's.
+/// button into a loading state, only that one's. Calls the Edge Function
+/// directly rather than through a repository — this is the only write
+/// Giving has left outside its own Supabase tables now that Google Play
+/// Billing handles the purchase itself, so a whole separate service
+/// abstraction (what `GivingPaymentService` was, for Stripe/PayPal)
+/// isn't worth keeping for one RPC call.
 
 @ProviderFor(RecurringGiftCancelViewModel)
 final recurringGiftCancelViewModelProvider =
@@ -18,12 +23,22 @@ final recurringGiftCancelViewModelProvider =
 
 /// Family-keyed by `recurringGiftId` — a list can show several recurring
 /// gifts at once, and canceling one shouldn't put every tile's cancel
-/// button into a loading state, only that one's.
+/// button into a loading state, only that one's. Calls the Edge Function
+/// directly rather than through a repository — this is the only write
+/// Giving has left outside its own Supabase tables now that Google Play
+/// Billing handles the purchase itself, so a whole separate service
+/// abstraction (what `GivingPaymentService` was, for Stripe/PayPal)
+/// isn't worth keeping for one RPC call.
 final class RecurringGiftCancelViewModelProvider
     extends $NotifierProvider<RecurringGiftCancelViewModel, AsyncValue<void>> {
   /// Family-keyed by `recurringGiftId` — a list can show several recurring
   /// gifts at once, and canceling one shouldn't put every tile's cancel
-  /// button into a loading state, only that one's.
+  /// button into a loading state, only that one's. Calls the Edge Function
+  /// directly rather than through a repository — this is the only write
+  /// Giving has left outside its own Supabase tables now that Google Play
+  /// Billing handles the purchase itself, so a whole separate service
+  /// abstraction (what `GivingPaymentService` was, for Stripe/PayPal)
+  /// isn't worth keeping for one RPC call.
   RecurringGiftCancelViewModelProvider._({
     required RecurringGiftCancelViewModelFamily super.from,
     required String super.argument,
@@ -70,11 +85,16 @@ final class RecurringGiftCancelViewModelProvider
 }
 
 String _$recurringGiftCancelViewModelHash() =>
-    r'824a896cde617071e5b98486e460ea33879e152a';
+    r'f5e22bb8d80379ceb44dc43bdfe265875baa572a';
 
 /// Family-keyed by `recurringGiftId` — a list can show several recurring
 /// gifts at once, and canceling one shouldn't put every tile's cancel
-/// button into a loading state, only that one's.
+/// button into a loading state, only that one's. Calls the Edge Function
+/// directly rather than through a repository — this is the only write
+/// Giving has left outside its own Supabase tables now that Google Play
+/// Billing handles the purchase itself, so a whole separate service
+/// abstraction (what `GivingPaymentService` was, for Stripe/PayPal)
+/// isn't worth keeping for one RPC call.
 
 final class RecurringGiftCancelViewModelFamily extends $Family
     with
@@ -96,7 +116,12 @@ final class RecurringGiftCancelViewModelFamily extends $Family
 
   /// Family-keyed by `recurringGiftId` — a list can show several recurring
   /// gifts at once, and canceling one shouldn't put every tile's cancel
-  /// button into a loading state, only that one's.
+  /// button into a loading state, only that one's. Calls the Edge Function
+  /// directly rather than through a repository — this is the only write
+  /// Giving has left outside its own Supabase tables now that Google Play
+  /// Billing handles the purchase itself, so a whole separate service
+  /// abstraction (what `GivingPaymentService` was, for Stripe/PayPal)
+  /// isn't worth keeping for one RPC call.
 
   RecurringGiftCancelViewModelProvider call(String recurringGiftId) =>
       RecurringGiftCancelViewModelProvider._(
@@ -110,7 +135,12 @@ final class RecurringGiftCancelViewModelFamily extends $Family
 
 /// Family-keyed by `recurringGiftId` — a list can show several recurring
 /// gifts at once, and canceling one shouldn't put every tile's cancel
-/// button into a loading state, only that one's.
+/// button into a loading state, only that one's. Calls the Edge Function
+/// directly rather than through a repository — this is the only write
+/// Giving has left outside its own Supabase tables now that Google Play
+/// Billing handles the purchase itself, so a whole separate service
+/// abstraction (what `GivingPaymentService` was, for Stripe/PayPal)
+/// isn't worth keeping for one RPC call.
 
 abstract class _$RecurringGiftCancelViewModel
     extends $Notifier<AsyncValue<void>> {

@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'core/config/app_config.dart';
-import 'core/network/stripe_initializer_provider.dart';
 import 'core/routing/app_router.dart';
 import 'core/routing/deep_link_handler.dart';
 import 'core/theming/app_theme.dart';
@@ -17,11 +16,9 @@ class KingdomPlatformApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final GoRouter router = ref.watch(appRouterProvider);
     final ThemeMode themeMode = ref.watch(appThemeModeProvider);
-    // Watched-but-unused: starts the deep-link listener and configures the
-    // Stripe SDK once at startup, keeping both alive for the app's lifetime.
-    ref
-      ..watch(deepLinkHandlerProvider)
-      ..watch(stripeInitializerProvider);
+    // Watched-but-unused: starts the deep-link listener once at startup,
+    // keeping it alive for the app's lifetime.
+    ref.watch(deepLinkHandlerProvider);
 
     return MaterialApp.router(
       title: AppConfig.appName,

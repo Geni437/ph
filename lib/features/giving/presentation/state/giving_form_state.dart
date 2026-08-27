@@ -1,8 +1,10 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 
-part 'giving_form_state.freezed.dart';
+import '../../domain/entities/giving_frequency.dart';
 
-enum GivingFrequency { oneTime, weekly, monthly }
+export '../../domain/entities/giving_frequency.dart';
+
+part 'giving_form_state.freezed.dart';
 
 @freezed
 sealed class GivingFormState with _$GivingFormState {
