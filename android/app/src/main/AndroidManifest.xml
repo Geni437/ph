@@ -1,4 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Giving (Google Play Billing) -->
+    <uses-permission android:name="com.android.vending.BILLING" />
     <!-- Live Calls (Agora video/audio) -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
