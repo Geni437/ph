@@ -8,30 +8,24 @@ part of 'giving_view_model.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Orchestrates a one-time or recurring gift through PayPal's two-step
-/// checkout: `startOneTime`/`startRecurring` create the order/subscription
-/// and return where to send the member for approval; `completeOneTime`/
-/// `completeRecurring` finalize it once `PaypalCheckoutScreen` reports
-/// approval. Same `AsyncValue<void>`-as-in-flight signal shape as
-/// `LoginViewModel`.
+/// Orchestrates a one-time or recurring gift: calls `GivingPaymentService`
+/// (which drives Stripe's `PaymentSheet`), then invalidates whichever
+/// history list the gift affects. Same `AsyncValue<void>`-as-in-flight
+/// signal shape as `LoginViewModel`.
 
 @ProviderFor(GivingViewModel)
 final givingViewModelProvider = GivingViewModelProvider._();
 
-/// Orchestrates a one-time or recurring gift through PayPal's two-step
-/// checkout: `startOneTime`/`startRecurring` create the order/subscription
-/// and return where to send the member for approval; `completeOneTime`/
-/// `completeRecurring` finalize it once `PaypalCheckoutScreen` reports
-/// approval. Same `AsyncValue<void>`-as-in-flight signal shape as
-/// `LoginViewModel`.
+/// Orchestrates a one-time or recurring gift: calls `GivingPaymentService`
+/// (which drives Stripe's `PaymentSheet`), then invalidates whichever
+/// history list the gift affects. Same `AsyncValue<void>`-as-in-flight
+/// signal shape as `LoginViewModel`.
 final class GivingViewModelProvider
     extends $NotifierProvider<GivingViewModel, AsyncValue<void>> {
-  /// Orchestrates a one-time or recurring gift through PayPal's two-step
-  /// checkout: `startOneTime`/`startRecurring` create the order/subscription
-  /// and return where to send the member for approval; `completeOneTime`/
-  /// `completeRecurring` finalize it once `PaypalCheckoutScreen` reports
-  /// approval. Same `AsyncValue<void>`-as-in-flight signal shape as
-  /// `LoginViewModel`.
+  /// Orchestrates a one-time or recurring gift: calls `GivingPaymentService`
+  /// (which drives Stripe's `PaymentSheet`), then invalidates whichever
+  /// history list the gift affects. Same `AsyncValue<void>`-as-in-flight
+  /// signal shape as `LoginViewModel`.
   GivingViewModelProvider._()
     : super(
         from: null,
@@ -59,14 +53,12 @@ final class GivingViewModelProvider
   }
 }
 
-String _$givingViewModelHash() => r'8a98d43a5be1278519c53d87135b5c52694f1091';
+String _$givingViewModelHash() => r'd988566d60bfcc94c8e02156cf495131cfa40f77';
 
-/// Orchestrates a one-time or recurring gift through PayPal's two-step
-/// checkout: `startOneTime`/`startRecurring` create the order/subscription
-/// and return where to send the member for approval; `completeOneTime`/
-/// `completeRecurring` finalize it once `PaypalCheckoutScreen` reports
-/// approval. Same `AsyncValue<void>`-as-in-flight signal shape as
-/// `LoginViewModel`.
+/// Orchestrates a one-time or recurring gift: calls `GivingPaymentService`
+/// (which drives Stripe's `PaymentSheet`), then invalidates whichever
+/// history list the gift affects. Same `AsyncValue<void>`-as-in-flight
+/// signal shape as `LoginViewModel`.
 
 abstract class _$GivingViewModel extends $Notifier<AsyncValue<void>> {
   AsyncValue<void> build();

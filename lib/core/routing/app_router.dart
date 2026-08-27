@@ -27,12 +27,10 @@ import '../../features/events/presentation/screens/event_detail_screen.dart';
 import '../../features/events/presentation/screens/events_screen.dart';
 import '../../features/events/presentation/screens/my_events_screen.dart';
 import '../../features/giving/domain/entities/fund.dart';
-import '../../features/giving/domain/entities/paypal_checkout.dart';
 import '../../features/giving/presentation/screens/fund_detail_screen.dart';
 import '../../features/giving/presentation/screens/giving_history_screen.dart';
 import '../../features/giving/presentation/screens/giving_review_screen.dart';
 import '../../features/giving/presentation/screens/giving_screen.dart';
-import '../../features/giving/presentation/screens/paypal_checkout_screen.dart';
 import '../../features/growth_tracker/presentation/screens/growth_tracker_screen.dart';
 import '../../features/live_calls/presentation/screens/call_request_detail_screen.dart';
 import '../../features/live_calls/presentation/screens/group_call_detail_screen.dart';
@@ -410,9 +408,9 @@ GoRouter appRouter(Ref ref) {
                 path: AppRoutes.giving,
                 builder: (context, state) => const GivingScreen(),
                 routes: [
-                  // Listed before ':fundId' so '/giving/history',
-                  // '/giving/review', and '/giving/checkout' match these
-                  // literal routes rather than being captured as a fund id.
+                  // Listed before ':fundId' so '/giving/history' and
+                  // '/giving/review' match these literal routes rather
+                  // than being captured as a fund id.
                   GoRoute(
                     path: 'history',
                     builder: (context, state) => const GivingHistoryScreen(),
@@ -420,12 +418,6 @@ GoRouter appRouter(Ref ref) {
                   GoRoute(
                     path: 'review',
                     builder: (context, state) => const GivingReviewScreen(),
-                  ),
-                  GoRoute(
-                    path: 'checkout',
-                    builder: (context, state) => PaypalCheckoutScreen(
-                      checkout: state.extra! as PaypalCheckout,
-                    ),
                   ),
                   GoRoute(
                     path: ':fundId',

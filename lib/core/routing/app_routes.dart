@@ -12,7 +12,6 @@ abstract final class AppRoutes {
   static const String giving = '/giving';
   static const String givingHistory = '/giving/history';
   static const String givingReview = '/giving/review';
-  static const String givingPaypalCheckout = '/giving/checkout';
   static const String events = '/events';
   static const String myEvents = '/events/my';
   static const String ministries = '/ministries';
