@@ -29,13 +29,13 @@ void main() {
     await tester.pumpWidget(wrap(onBuilt: (context) => capturedContext = context));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(r'$50.00'));
+    await tester.tap(find.text(r'$10.00'));
     await tester.pumpAndSettle();
 
     final amountCents = ProviderScope.containerOf(
       capturedContext,
     ).read(givingFormProvider).amountCents;
-    expect(amountCents, 5000);
+    expect(amountCents, 1000);
   });
 
   testWidgets('selecting a different preset chip updates the form amount', (
@@ -45,12 +45,12 @@ void main() {
     await tester.pumpWidget(wrap(onBuilt: (context) => capturedContext = context));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text(r'$250.00'));
+    await tester.tap(find.text(r'$100.00'));
     await tester.pumpAndSettle();
 
     final amountCents = ProviderScope.containerOf(
       capturedContext,
     ).read(givingFormProvider).amountCents;
-    expect(amountCents, 25000);
+    expect(amountCents, 10000);
   });
 }

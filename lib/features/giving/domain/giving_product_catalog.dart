@@ -8,7 +8,7 @@ import 'entities/giving_frequency.dart';
 /// (weekly/monthly) in Google Play Console — see
 /// `supabase/functions/README.md` for the full setup spec.
 abstract final class GivingProductCatalog {
-  static const List<int> tierAmountsCents = [2500, 5000, 10000, 25000];
+  static const List<int> tierAmountsCents = [500, 1000, 2000, 5000, 10000];
 
   static String productIdFor({
     required GivingFrequency frequency,

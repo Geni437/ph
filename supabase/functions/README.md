@@ -14,9 +14,9 @@ Giving runs on Google Play Billing (Apple's equivalent to follow once an Apple D
 ## Google Play Console + service account setup (do this first)
 
 1. **Create the products** in Google Play Console → your app → Monetize → Products. Every id below must exist with this exact id, and its price set to match the label:
-   - One-time (type: **Product**, consumable): `gift_one_time_2500` ($25.00), `gift_one_time_5000` ($50.00), `gift_one_time_10000` ($100.00), `gift_one_time_25000` ($250.00)
-   - Weekly (type: **Subscription**, 1-week billing period): `gift_weekly_2500`, `gift_weekly_5000`, `gift_weekly_10000`, `gift_weekly_25000` (same price tiers)
-   - Monthly (type: **Subscription**, 1-month billing period): `gift_monthly_2500`, `gift_monthly_5000`, `gift_monthly_10000`, `gift_monthly_25000` (same price tiers)
+   - One-time (type: **Product**, consumable): `gift_one_time_500` ($5.00), `gift_one_time_1000` ($10.00), `gift_one_time_2000` ($20.00), `gift_one_time_5000` ($50.00), `gift_one_time_10000` ($100.00)
+   - Weekly (type: **Subscription**, 1-week billing period): `gift_weekly_500`, `gift_weekly_1000`, `gift_weekly_2000`, `gift_weekly_5000`, `gift_weekly_10000` (same price tiers)
+   - Monthly (type: **Subscription**, 1-month billing period): `gift_monthly_500`, `gift_monthly_1000`, `gift_monthly_2000`, `gift_monthly_5000`, `gift_monthly_10000` (same price tiers)
 
    The amount is encoded in the id itself (`GivingProductCatalog`/`parseGivingProductId`) — the console price is what the member is actually charged, so it must match the label or the app will show one amount and Google will charge another.
 
