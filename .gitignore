@@ -50,3 +50,12 @@ app.*.map.json
 # Environment config — real Supabase keys must never be committed.
 /env/*.json
 !/env/*.json.example
+
+# Release signing — the keystore and its passwords must never be
+# committed. Losing this file means losing the ability to publish
+# updates under the same signing identity (Play App Signing can reset
+# the *upload* key if this is lost, but that's a recovery path, not a
+# reason to risk it).
+/android/key.properties
+/android/app/*.jks
+/android/app/*.keystore
