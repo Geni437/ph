@@ -143,6 +143,7 @@ class _DashboardBody extends StatelessWidget {
             children: [
               StaggeredFadeSlideIn(index: 0, child: GreetingHeader()),
               StaggeredFadeSlideIn(index: 1, child: LiveStreamBanner()),
+              SizedBox(height: AppSpacing.lg),
               StaggeredFadeSlideIn(index: 2, child: FeaturedSermonCard()),
               SizedBox(height: AppSpacing.lg),
               StaggeredFadeSlideIn(
@@ -189,6 +190,7 @@ class _TwoColumnLayout extends StatelessWidget {
       children: [
         StaggeredFadeSlideIn(index: 0, child: GreetingHeader()),
         StaggeredFadeSlideIn(index: 1, child: LiveStreamBanner()),
+        SizedBox(height: AppSpacing.lg),
         StaggeredFadeSlideIn(index: 2, child: FeaturedSermonCard()),
         SizedBox(height: AppSpacing.lg),
         StaggeredFadeSlideIn(

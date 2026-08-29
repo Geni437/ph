@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/error/failure.dart';
+import '../../../../core/error/failure_message.dart';
+import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
@@ -27,14 +30,27 @@ class ScriptureScreen extends ConsumerWidget {
         .read(lessonCompletionViewModelProvider(args.lesson.id).notifier)
         .setCompleted(completed: true);
     if (!context.mounted) return;
-    // Back through Scripture -> Devotional -> land on the plan detail
-    // screen, matching the prototype's "Continue" returning straight
-    // to the course, not stepping back one screen at a time.
-    var popped = 0;
-    while (popped < 2 && context.canPop()) {
-      context.pop();
-      popped++;
+
+    final state = ref.read(lessonCompletionViewModelProvider(args.lesson.id));
+    if (state.hasError) {
+      final Object error = state.error!;
+      final String message = error is Failure
+          ? failureMessage(error)
+          : 'Could not save your progress. Please try again.';
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(message)));
+      return;
     }
+
+    // Go straight to the plan detail screen rather than popping N times —
+    // this screen is reachable either via Devotional (two pushes deep) or
+    // directly from the plan's own "Scripture" row (one push deep), so a
+    // fixed pop count is wrong for one of those paths every time. `go`
+    // replaces the stack outright, so it lands correctly regardless of
+    // which way the member arrived here — including a course with only
+    // one lesson/scripture, where there's nothing else to pop through.
+    context.go(AppRoutes.bibleStudyCourse(args.course.id), extra: args.course);
   }
 
   @override
@@ -42,6 +58,11 @@ class ScriptureScreen extends ConsumerWidget {
     final String? reference = args.lesson.scriptureReference;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final bool isFinishing = ref.watch(
+      lessonCompletionViewModelProvider(
+        args.lesson.id,
+      ).select((state) => state.isLoading),
+    );
 
     return PremiumScaffold(
       title: 'Scripture',
@@ -122,7 +143,10 @@ class ScriptureScreen extends ConsumerWidget {
                     Expanded(
                       child: PremiumButton(
                         label: 'Continue',
-                        onPressed: () => _finish(context, ref),
+                        isLoading: isFinishing,
+                        onPressed: isFinishing
+                            ? null
+                            : () => _finish(context, ref),
                       ),
                     ),
                   ],

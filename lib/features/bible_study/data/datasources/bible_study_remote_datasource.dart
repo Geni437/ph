@@ -34,14 +34,20 @@ class BibleStudyRemoteDataSource {
     return List<Map<String, dynamic>>.from(rows);
   }
 
+  /// Upserts rather than inserts — revisiting an already-completed day
+  /// and tapping Continue again hits the same `(lesson_id, user_id)` row
+  /// the unique constraint protects, which a plain insert would reject
+  /// as a conflict instead of treating as the harmless no-op it is.
   Future<void> insertCompletion({
     required String userId,
     required String lessonId,
   }) {
-    return _client.from('bible_study_lesson_progress').insert({
-      'user_id': userId,
-      'lesson_id': lessonId,
-    });
+    return _client
+        .from('bible_study_lesson_progress')
+        .upsert({
+          'user_id': userId,
+          'lesson_id': lessonId,
+        }, onConflict: 'lesson_id,user_id');
   }
 
   Future<void> deleteCompletion({

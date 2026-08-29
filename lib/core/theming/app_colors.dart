@@ -4,13 +4,16 @@ import 'package:flutter/material.dart';
 /// the app. Nothing outside this file should reference a raw hex value; a
 /// future rebrand only ever touches this file plus `AppColorScheme`.
 ///
-/// Replaced 2026-08-17 per the design-token handoff (prototype +
-/// `README.md` pasted directly by the user): a light-neutral background
-/// with a single indigo/violet accent, in place of the prior green/gold
-/// "Sanctuary" palette. The handoff only specified light-mode values —
-/// the dark-mode neutrals below keep the app's prior near-black surfaces
-/// (unreviewed dark values weren't part of the handoff) with the new
-/// accent swapped in.
+/// Replaced 2026-08-28 per client feedback ("too much purple" — switch
+/// the primary color to the lighter green from the Awaken City Church
+/// logo, sampled from `assets/branding/awaken_logo.png`'s bright
+/// highlight tone rather than its darker olive edge). Structure
+/// otherwise unchanged from the 2026-08-17 design-token handoff: a
+/// light-neutral background with a single accent color, swapped from
+/// indigo/violet to green. The handoff only specified light-mode
+/// values — the dark-mode neutrals below keep the app's prior near-black
+/// surfaces (unreviewed dark values weren't part of the handoff) with
+/// the new accent swapped in.
 abstract final class AppColors {
   static const Color bg = Color(0xFFFBFBFE);
   static const Color surface = Color(0xFFFFFFFF);
@@ -23,11 +26,11 @@ abstract final class AppColors {
   static const Color neutral100 = Color(0xFFF3F5FE);
   static const Color neutral200 = Color(0xFFE4E7F5);
 
-  static const Color accent = Color(0xFF9184D9);
-  static const Color accent700 = Color(0xFF5D5294);
-  static const Color accent300 = Color(0xFFB7AEE8);
-  static const Color accent200 = Color(0xFFDAD5F5);
-  static const Color accent100 = Color(0xFFF5F4FF);
+  static const Color accent = Color(0xFF8BC34A);
+  static const Color accent700 = Color(0xFF558B2F);
+  static const Color accent300 = Color(0xFFAED581);
+  static const Color accent200 = Color(0xFFDCEDC8);
+  static const Color accent100 = Color(0xFFF1F8E9);
 
   static const Color error = Color(0xFFB3403A);
   static const Color errorDark = Color(0xFFD9756E);
