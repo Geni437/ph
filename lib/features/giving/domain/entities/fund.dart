@@ -8,6 +8,7 @@ sealed class Fund with _$Fund {
     required String id,
     required String name,
     String? description,
+    String? imageUrl,
     @Default(true) bool isActive,
     @Default(0) int sortOrder,
     /// Set only when this fund is running as a goal-tracked campaign —

@@ -1,13 +1,16 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/config/app_config.dart';
+import '../../../../core/error/failure.dart';
+import '../../../../core/error/failure_message.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/theming/theme_mode_provider.dart';
+import '../../../../core/widgets/avatar_picker.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_card.dart';
@@ -19,6 +22,7 @@ import '../../../events/presentation/providers/my_upcoming_events_provider.dart'
 import '../../../prayer_requests/presentation/providers/my_prayer_requests_provider.dart';
 import '../../../testimony_tracker/presentation/providers/my_testimonies_provider.dart';
 import '../../domain/entities/profile.dart';
+import '../providers/avatar_update_view_model.dart';
 import '../providers/current_profile_provider.dart';
 
 /// The Profile tab — a genuine account screen the app didn't have
@@ -104,34 +108,43 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
-class _ProfileHeader extends StatelessWidget {
+class _ProfileHeader extends ConsumerWidget {
   const _ProfileHeader({required this.profile});
 
   final Profile profile;
 
+  Future<void> _onAvatarPicked(BuildContext context, WidgetRef ref, XFile file) async {
+    await ref
+        .read(avatarUpdateViewModelProvider.notifier)
+        .updateAvatar(userId: profile.id, file: file);
+    if (!context.mounted) return;
+    final state = ref.read(avatarUpdateViewModelProvider);
+    if (state.hasError) {
+      final Object error = state.error!;
+      final String message = error is Failure
+          ? failureMessage(error)
+          : "Couldn't update your photo. Please try again.";
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final String? avatarUrl = profile.avatarUrl;
+    final bool isUploading = ref.watch(
+      avatarUpdateViewModelProvider.select((state) => state.isLoading),
+    );
 
     return Column(
       children: [
-        CircleAvatar(
-          radius: 44,
-          backgroundColor: scheme.secondaryContainer,
-          backgroundImage: avatarUrl == null
+        AvatarPicker(
+          currentUrl: profile.avatarUrl,
+          fallbackInitial: profile.displayName.isEmpty
               ? null
-              : CachedNetworkImageProvider(avatarUrl),
-          child: avatarUrl == null
-              ? Text(
-                  profile.displayName.isEmpty
-                      ? '?'
-                      : profile.displayName[0].toUpperCase(),
-                  style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                    color: scheme.onSecondaryContainer,
-                  ),
-                )
-              : null,
+              : profile.displayName[0],
+          isBusy: isUploading,
+          radius: 44,
+          onPicked: (file) => _onAvatarPicked(context, ref, file),
         ),
         const SizedBox(height: AppSpacing.md),
         Text(

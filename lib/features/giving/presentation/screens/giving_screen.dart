@@ -13,7 +13,7 @@ import '../../domain/entities/fund.dart';
 import '../providers/fund_raised_totals_provider.dart';
 import '../providers/funds_provider.dart';
 import '../utils/currency_formatting.dart';
-import '../utils/fund_icon.dart';
+import '../widgets/fund_avatar.dart';
 
 /// The causes list: search, a featured campaign, and every active
 /// fund with a "Donate" shortcut straight to its detail screen.
@@ -152,20 +152,7 @@ class _FeaturedCauseCard extends StatelessWidget {
       onTap: onTap,
       child: Row(
         children: [
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: scheme.secondaryContainer,
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              fundIcon(fund.name),
-              size: 20,
-              color: scheme.onSecondaryContainer,
-            ),
-          ),
+          FundAvatar(fund: fund),
           const SizedBox(width: AppSpacing.md),
           Expanded(
             child: Column(
@@ -235,20 +222,7 @@ class _CauseTile extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scheme.secondaryContainer,
-                ),
-                alignment: Alignment.center,
-                child: Icon(
-                  fundIcon(fund.name),
-                  size: 18,
-                  color: scheme.onSecondaryContainer,
-                ),
-              ),
+              FundAvatar(fund: fund, size: 38),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(

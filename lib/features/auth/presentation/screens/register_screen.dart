@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/theming/app_spacing.dart';
+import '../../../../core/widgets/avatar_picker.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_text_field.dart';
 import '../providers/register_view_model_provider.dart';
@@ -29,6 +32,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   String? _emailError;
   String? _passwordError;
   String? _confirmError;
+  XFile? _avatarFile;
+  Uint8List? _avatarPreviewBytes;
 
   @override
   void dispose() {
@@ -37,6 +42,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
+  }
+
+  Future<void> _onAvatarPicked(XFile file) async {
+    final Uint8List bytes = await file.readAsBytes();
+    if (!mounted) return;
+    setState(() {
+      _avatarFile = file;
+      _avatarPreviewBytes = bytes;
+    });
   }
 
   void _submit() {
@@ -58,6 +72,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             email: _emailController.text.trim(),
             password: _passwordController.text,
             displayName: _nameController.text.trim(),
+            avatarFile: _avatarFile,
           ),
     );
   }
@@ -78,7 +93,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               'Join the community',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
-            const SizedBox(height: AppSpacing.xxl),
+            const SizedBox(height: AppSpacing.xl),
+            Center(
+              child: AvatarPicker(
+                localImageBytes: _avatarPreviewBytes,
+                onPicked: _onAvatarPicked,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xl),
             PremiumTextField(
               label: 'Full name',
               controller: _nameController,

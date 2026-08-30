@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -86,7 +87,7 @@ class _CourseLessonsScreenState extends ConsumerState<CourseLessonsScreen> {
                       ),
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    const _CoverBanner(),
+                    _CoverBanner(imageUrl: widget.course.imageUrl),
                     const SizedBox(height: AppSpacing.lg),
                     LessonDayPicker(
                       lessons: lessons,
@@ -119,22 +120,42 @@ class _CourseLessonsScreenState extends ConsumerState<CourseLessonsScreen> {
 }
 
 class _CoverBanner extends StatelessWidget {
-  const _CoverBanner();
+  const _CoverBanner({this.imageUrl});
+
+  final String? imageUrl;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      height: 130,
-      decoration: BoxDecoration(
+    final String? url = imageUrl;
+
+    return ClipRRect(
+      borderRadius: AppRadii.lgRadius,
+      child: Container(
+        height: 130,
+        width: double.infinity,
         color: scheme.secondaryContainer,
-        borderRadius: AppRadii.lgRadius,
-      ),
-      alignment: Alignment.center,
-      child: Icon(
-        Icons.menu_book_outlined,
-        size: 40,
-        color: scheme.onSecondaryContainer,
+        alignment: Alignment.center,
+        child: url == null
+            ? Icon(
+                Icons.menu_book_outlined,
+                size: 40,
+                color: scheme.onSecondaryContainer,
+              )
+            : CachedNetworkImage(
+                imageUrl: url,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: 130,
+                placeholder: (context, url) => const Center(
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+                errorWidget: (context, url, error) => Icon(
+                  Icons.menu_book_outlined,
+                  size: 40,
+                  color: scheme.onSecondaryContainer,
+                ),
+              ),
       ),
     );
   }

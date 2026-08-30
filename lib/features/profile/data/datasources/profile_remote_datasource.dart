@@ -13,4 +13,9 @@ class ProfileRemoteDataSource {
       .select()
       .eq('id', userId)
       .single();
+
+  Future<void> updateAvatarUrl(String userId, String? avatarUrl) => _client
+      .from('profiles')
+      .update({'avatar_url': avatarUrl})
+      .eq('id', userId);
 }

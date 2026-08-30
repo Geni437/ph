@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../../../../core/theming/app_radii.dart';
@@ -32,17 +33,28 @@ class BibleStudyCourseTile extends StatelessWidget {
     return PremiumCard(
       child: Row(
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
+          ClipRRect(
+            borderRadius: AppRadii.smRadius,
+            child: Container(
+              width: 52,
+              height: 52,
               color: scheme.secondaryContainer,
-              borderRadius: AppRadii.smRadius,
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.menu_book_outlined,
-              color: scheme.onSecondaryContainer,
+              alignment: Alignment.center,
+              child: progress.course.imageUrl == null
+                  ? Icon(
+                      Icons.menu_book_outlined,
+                      color: scheme.onSecondaryContainer,
+                    )
+                  : CachedNetworkImage(
+                      imageUrl: progress.course.imageUrl!,
+                      fit: BoxFit.cover,
+                      width: 52,
+                      height: 52,
+                      errorWidget: (context, url, error) => Icon(
+                        Icons.menu_book_outlined,
+                        color: scheme.onSecondaryContainer,
+                      ),
+                    ),
             ),
           ),
           const SizedBox(width: AppSpacing.md),

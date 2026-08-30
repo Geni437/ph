@@ -33,6 +33,20 @@ class ProfileRepositoryImpl implements ProfileRepository {
     }
   }
 
+  @override
+  Future<Result<void>> updateAvatarUrl(String userId, String? avatarUrl) async {
+    final ProfileRemoteDataSource? ds = _dataSource;
+    if (ds == null) {
+      return const Result.failure(_notConfiguredFailure);
+    }
+    try {
+      await ds.updateAvatarUrl(userId, avatarUrl);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
   Profile _profileFromRow(Map<String, dynamic> row) {
     return Profile(
       id: row['id'] as String,

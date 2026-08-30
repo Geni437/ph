@@ -7,6 +7,7 @@ import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_date_time_field.dart';
+import '../../../../core/widgets/premium_image_picker_field.dart';
 import '../../../../core/widgets/premium_text_field.dart';
 import '../../../giving/domain/entities/fund.dart';
 import '../providers/fund_delete_view_model.dart';
@@ -37,6 +38,9 @@ class _FundAdminFormState extends ConsumerState<FundAdminForm> {
   late final TextEditingController _sortOrder = TextEditingController(
     text: (widget.existingFund?.sortOrder ?? 0).toString(),
   );
+  late final TextEditingController _imageUrl = TextEditingController(
+    text: widget.existingFund?.imageUrl ?? '',
+  );
   late final TextEditingController _goalAmount = TextEditingController(
     text: widget.existingFund?.goalAmountCents == null
         ? ''
@@ -52,6 +56,7 @@ class _FundAdminFormState extends ConsumerState<FundAdminForm> {
     _name.dispose();
     _description.dispose();
     _sortOrder.dispose();
+    _imageUrl.dispose();
     _goalAmount.dispose();
     super.dispose();
   }
@@ -77,6 +82,7 @@ class _FundAdminFormState extends ConsumerState<FundAdminForm> {
       'description': _description.text.trim().isEmpty
           ? null
           : _description.text.trim(),
+      'image_url': _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim(),
       'is_active': _isActive,
       'sort_order': int.tryParse(_sortOrder.text.trim()) ?? 0,
       'goal_amount_cents': goalDollars == null
@@ -151,6 +157,12 @@ class _FundAdminFormState extends ConsumerState<FundAdminForm> {
           label: 'Sort Order',
           controller: _sortOrder,
           keyboardType: TextInputType.number,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        PremiumImagePickerField(
+          label: 'Cover Image (optional)',
+          controller: _imageUrl,
+          storageFolder: 'funds',
         ),
         const SizedBox(height: AppSpacing.lg),
         SwitchListTile(

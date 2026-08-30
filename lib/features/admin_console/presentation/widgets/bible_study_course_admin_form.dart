@@ -6,6 +6,7 @@ import '../../../../core/error/failure_message.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../../core/widgets/premium_button.dart';
+import '../../../../core/widgets/premium_image_picker_field.dart';
 import '../../../../core/widgets/premium_text_field.dart';
 import '../../../bible_study/domain/entities/bible_study_course.dart';
 import '../providers/bible_study_course_delete_view_model.dart';
@@ -45,6 +46,9 @@ class _BibleStudyCourseAdminFormState
   late final TextEditingController _sortOrder = TextEditingController(
     text: (widget.existingCourse?.sortOrder ?? 0).toString(),
   );
+  late final TextEditingController _imageUrl = TextEditingController(
+    text: widget.existingCourse?.imageUrl ?? '',
+  );
   late bool _isPublished = widget.existingCourse?.isPublished ?? false;
   String? _errorText;
 
@@ -53,6 +57,7 @@ class _BibleStudyCourseAdminFormState
     _title.dispose();
     _description.dispose();
     _sortOrder.dispose();
+    _imageUrl.dispose();
     super.dispose();
   }
 
@@ -70,6 +75,7 @@ class _BibleStudyCourseAdminFormState
       'description': _description.text.trim().isEmpty
           ? null
           : _description.text.trim(),
+      'image_url': _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim(),
       'sort_order': int.tryParse(_sortOrder.text.trim()) ?? 0,
       // A brand-new course always starts as a draft — there's nothing
       // to show members yet. Publishing happens explicitly, once the
@@ -145,6 +151,12 @@ class _BibleStudyCourseAdminFormState
           label: 'Description (optional)',
           controller: _description,
           maxLines: 4,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        PremiumImagePickerField(
+          label: 'Cover Image (optional)',
+          controller: _imageUrl,
+          storageFolder: 'bible-study',
         ),
         const SizedBox(height: AppSpacing.lg),
         PremiumTextField(

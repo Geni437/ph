@@ -12,16 +12,16 @@ import '../providers/fund_raised_totals_provider.dart';
 import '../providers/giving_form_provider.dart';
 import '../state/giving_form_state.dart';
 import '../utils/currency_formatting.dart';
-import '../utils/fund_icon.dart';
 import '../widgets/amount_picker.dart';
+import '../widgets/fund_avatar.dart';
 import '../widgets/giving_frequency_toggle.dart';
 
-/// A fund's own donate screen: icon, description, campaign progress if
-/// it's goal-tracked, amount, and frequency — [fund] arrives via
-/// go_router `extra` from the causes list, which already has it in
-/// memory. "Continue" moves to the review step; the actual card entry
-/// happens in Stripe's own secure payment sheet from there, not a
-/// custom screen.
+/// A fund's own donate screen: cover image, description, campaign
+/// progress if it's goal-tracked, amount, and frequency — [fund]
+/// arrives via go_router `extra` from the causes list, which already
+/// has it in memory. "Continue" moves to the review step; the actual
+/// purchase happens through Google Play's own purchase sheet from
+/// there, not a custom screen.
 class FundDetailScreen extends ConsumerStatefulWidget {
   const FundDetailScreen({required this.fund, super.key});
 
@@ -63,20 +63,7 @@ class _FundDetailScreenState extends ConsumerState<FundDetailScreen> {
                   padding: const EdgeInsets.all(AppSpacing.lg),
                   child: Column(
                     children: [
-                      Container(
-                        width: 64,
-                        height: 64,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: scheme.secondaryContainer,
-                        ),
-                        alignment: Alignment.center,
-                        child: Icon(
-                          fundIcon(widget.fund.name),
-                          size: 28,
-                          color: scheme.onSecondaryContainer,
-                        ),
-                      ),
+                      FundAvatar(fund: widget.fund, size: 64),
                       const SizedBox(height: AppSpacing.md),
                       Text(widget.fund.name, style: textTheme.titleLarge),
                       if (widget.fund.description?.isNotEmpty == true) ...[

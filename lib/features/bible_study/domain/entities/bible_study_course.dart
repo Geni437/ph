@@ -10,6 +10,7 @@ sealed class BibleStudyCourse with _$BibleStudyCourse {
     required String id,
     required String title,
     String? description,
+    String? imageUrl,
     @Default(0) int sortOrder,
     @Default(false) bool isPublished,
   }) = _BibleStudyCourse;

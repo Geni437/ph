@@ -154,6 +154,7 @@ class GivingRepositoryImpl implements GivingRepository {
       id: row['id'] as String,
       name: row['name'] as String,
       description: row['description'] as String?,
+      imageUrl: row['image_url'] as String?,
       isActive: row['is_active'] as bool? ?? true,
       sortOrder: row['sort_order'] as int? ?? 0,
       goalAmountCents: row['goal_amount_cents'] as int?,

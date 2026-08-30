@@ -161,6 +161,7 @@ class BibleStudyRepositoryImpl implements BibleStudyRepository {
       id: row['id'] as String,
       title: row['title'] as String,
       description: row['description'] as String?,
+      imageUrl: row['image_url'] as String?,
       sortOrder: row['sort_order'] as int? ?? 0,
       isPublished: row['is_published'] as bool? ?? false,
     );
