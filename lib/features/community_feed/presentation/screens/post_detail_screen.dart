@@ -3,11 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/error/failure.dart';
 import '../../../../core/error/failure_message.dart';
+import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
-import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
-import '../../../../core/widgets/premium_text_field.dart';
 import '../../domain/entities/community_comment.dart';
 import '../../domain/entities/community_post.dart';
 import '../providers/comment_form_view_model.dart';
@@ -23,11 +22,26 @@ class PostDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final asyncPosts = ref.watch(feedPostsProvider);
     final asyncComments = ref.watch(postCommentsProvider(postId));
 
     return PremiumScaffold(
       title: 'Post',
+      backgroundColor: scheme.surfaceContainerLow,
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Container(
+          color: scheme.surface,
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.sm,
+            AppSpacing.md,
+            AppSpacing.sm,
+          ),
+          child: _CommentComposer(postId: postId),
+        ),
+      ),
       body: asyncPosts.when(
         data: (posts) {
           CommunityPost? post;
@@ -47,13 +61,21 @@ class PostDetailScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   CommunityPostTile(post: post),
-                  const SizedBox(height: AppSpacing.xxl),
-                  Text('Comments', style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.lg),
                   asyncComments.when(
                     data: (comments) {
                       if (comments.isEmpty) {
-                        return const Text('No comments yet.');
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                          child: Center(
+                            child: Text(
+                              'No comments yet — start the conversation.',
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        );
                       }
                       return Column(
                         children: [
@@ -62,11 +84,12 @@ class PostDetailScreen extends ConsumerWidget {
                         ],
                       );
                     },
-                    loading: () => const Center(child: CircularProgressIndicator()),
+                    loading: () => const Padding(
+                      padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
                     error: (error, stackTrace) => const Text("Couldn't load comments."),
                   ),
-                  const SizedBox(height: AppSpacing.lg),
-                  _CommentComposer(postId: postId),
                 ],
               ),
             ),
@@ -126,6 +149,7 @@ class _CommentComposerState extends ConsumerState<_CommentComposer> {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isSubmitting = ref.watch(
       commentFormViewModelProvider(widget.postId).select((s) => s.isLoading),
     );
@@ -134,17 +158,48 @@ class _CommentComposerState extends ConsumerState<_CommentComposer> {
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         Expanded(
-          child: PremiumTextField(
-            label: 'Add a comment',
-            controller: _body,
-            enabled: !isSubmitting,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44, maxHeight: 120),
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: AppRadii.pillRadius,
+            ),
+            child: TextField(
+              controller: _body,
+              enabled: !isSubmitting,
+              minLines: 1,
+              maxLines: 4,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: const InputDecoration(
+                hintText: 'Message…',
+                border: InputBorder.none,
+                isCollapsed: true,
+              ).copyWith(contentPadding: const EdgeInsets.symmetric(vertical: 12)),
+            ),
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
-        PremiumButton(
-          label: 'Send',
-          isLoading: isSubmitting,
-          onPressed: isSubmitting ? null : _submit,
+        Material(
+          color: scheme.primary,
+          shape: const CircleBorder(),
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: isSubmitting ? null : _submit,
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.sm + 2),
+              child: isSubmitting
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: scheme.onPrimary,
+                      ),
+                    )
+                  : Icon(Icons.send_rounded, color: scheme.onPrimary, size: 20),
+            ),
+          ),
         ),
       ],
     );
