@@ -16,22 +16,57 @@ import '../providers/scripture_provider.dart';
 import '../widgets/lesson_step_header.dart';
 import 'lesson_step_args.dart';
 
-/// Step 2 of a day's lesson: the real scripture passage the reference
-/// points to, fetched verse-by-verse rather than just showing the
-/// reference string. "Continue" marks the day complete and returns
-/// to the plan.
-class ScriptureScreen extends ConsumerWidget {
+/// Step 2 of a day's lesson: the real scripture passage(s) the
+/// reference points to, fetched verse-by-verse rather than just
+/// showing the reference string. An admin can enter more than one
+/// citation separated by `;` (e.g. "Hebrews 11:1; James 2:17") — each
+/// one gets its own page here, Continue advancing through them one at
+/// a time. Only Continue on the *last* citation marks the day complete
+/// and returns to the plan.
+class ScriptureScreen extends ConsumerStatefulWidget {
   const ScriptureScreen({required this.args, super.key});
 
   final LessonStepArgs args;
 
-  Future<void> _finish(BuildContext context, WidgetRef ref) async {
-    await ref
-        .read(lessonCompletionViewModelProvider(args.lesson.id).notifier)
-        .setCompleted(completed: true);
-    if (!context.mounted) return;
+  @override
+  ConsumerState<ScriptureScreen> createState() => _ScriptureScreenState();
+}
 
-    final state = ref.read(lessonCompletionViewModelProvider(args.lesson.id));
+class _ScriptureScreenState extends ConsumerState<ScriptureScreen> {
+  int _citationIndex = 0;
+
+  List<String> get _citations =>
+      (widget.args.lesson.scriptureReference ?? '')
+          .split(';')
+          .map((s) => s.trim())
+          .where((s) => s.isNotEmpty)
+          .toList();
+
+  void _back() {
+    if (_citationIndex > 0) {
+      setState(() => _citationIndex--);
+    } else {
+      context.pop();
+    }
+  }
+
+  Future<void> _continue(List<String> citations) async {
+    if (_citationIndex < citations.length - 1) {
+      setState(() => _citationIndex++);
+      return;
+    }
+    await _finish();
+  }
+
+  Future<void> _finish() async {
+    await ref
+        .read(lessonCompletionViewModelProvider(widget.args.lesson.id).notifier)
+        .setCompleted(completed: true);
+    if (!mounted) return;
+
+    final state = ref.read(
+      lessonCompletionViewModelProvider(widget.args.lesson.id),
+    );
     if (state.hasError) {
       final Object error = state.error!;
       final String message = error is Failure
@@ -50,19 +85,23 @@ class ScriptureScreen extends ConsumerWidget {
     // replaces the stack outright, so it lands correctly regardless of
     // which way the member arrived here — including a course with only
     // one lesson/scripture, where there's nothing else to pop through.
-    context.go(AppRoutes.bibleStudyCourse(args.course.id), extra: args.course);
+    context.go(
+      AppRoutes.bibleStudyCourse(widget.args.course.id),
+      extra: widget.args.course,
+    );
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final String? reference = args.lesson.scriptureReference;
+  Widget build(BuildContext context) {
+    final List<String> citations = _citations;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final bool isFinishing = ref.watch(
       lessonCompletionViewModelProvider(
-        args.lesson.id,
+        widget.args.lesson.id,
       ).select((state) => state.isLoading),
     );
+    final bool isLastCitation = _citationIndex >= citations.length - 1;
 
     return PremiumScaffold(
       title: 'Scripture',
@@ -71,7 +110,7 @@ class ScriptureScreen extends ConsumerWidget {
           child: Column(
             children: [
               Expanded(
-                child: reference == null || reference.isEmpty
+                child: citations.isEmpty
                     ? Center(
                         child: Padding(
                           padding: const EdgeInsets.all(AppSpacing.xxl),
@@ -84,48 +123,12 @@ class ScriptureScreen extends ConsumerWidget {
                           ),
                         ),
                       )
-                    : Consumer(
-                        builder: (context, ref, _) {
-                          final asyncPassage = ref.watch(
-                            scripturePassageProvider(reference),
-                          );
-                          return asyncPassage.when(
-                            data: (passage) => _ScriptureBody(
-                              args: args,
-                              reference: reference,
-                              passage: passage,
-                            ),
-                            loading: () => const Center(
-                              child: CircularProgressIndicator(),
-                            ),
-                            error: (error, stackTrace) => Center(
-                              child: Padding(
-                                padding: const EdgeInsets.all(
-                                  AppSpacing.xxl,
-                                ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Text(
-                                      "Couldn't load $reference.",
-                                      textAlign: TextAlign.center,
-                                      style: textTheme.bodyMedium?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    const SizedBox(height: AppSpacing.sm),
-                                    TextButton(
-                                      onPressed: () => ref.invalidate(
-                                        scripturePassageProvider(reference),
-                                      ),
-                                      child: const Text('Retry'),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
+                    : _CitationBody(
+                        key: ValueKey(_citationIndex),
+                        args: widget.args,
+                        reference: citations[_citationIndex],
+                        citationIndex: _citationIndex,
+                        citationCount: citations.length,
                       ),
               ),
               Padding(
@@ -136,21 +139,80 @@ class ScriptureScreen extends ConsumerWidget {
                       child: PremiumButton(
                         label: 'Back',
                         variant: PremiumButtonVariant.secondary,
-                        onPressed: () => context.pop(),
+                        onPressed: _back,
                       ),
                     ),
                     const SizedBox(width: AppSpacing.sm),
                     Expanded(
                       child: PremiumButton(
-                        label: 'Continue',
+                        label: isLastCitation ? 'Continue' : 'Next',
                         isLoading: isFinishing,
                         onPressed: isFinishing
                             ? null
-                            : () => _finish(context, ref),
+                            : () => _continue(citations),
                       ),
                     ),
                   ],
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One citation's fetch-and-display — keyed by [citationIndex] from the
+/// parent so switching citations starts a fresh loading state instead
+/// of showing the previous citation's passage while the next loads.
+class _CitationBody extends ConsumerWidget {
+  const _CitationBody({
+    required this.args,
+    required this.reference,
+    required this.citationIndex,
+    required this.citationCount,
+    super.key,
+  });
+
+  final LessonStepArgs args;
+  final String reference;
+  final int citationIndex;
+  final int citationCount;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme textTheme = Theme.of(context).textTheme;
+    final asyncPassage = ref.watch(scripturePassageProvider(reference));
+
+    return asyncPassage.when(
+      data: (passage) => _ScriptureBody(
+        args: args,
+        reference: reference,
+        passage: passage,
+        citationIndex: citationIndex,
+        citationCount: citationCount,
+      ),
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (error, stackTrace) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xxl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                "Couldn't load $reference.",
+                textAlign: TextAlign.center,
+                style: textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              TextButton(
+                onPressed: () =>
+                    ref.invalidate(scripturePassageProvider(reference)),
+                child: const Text('Retry'),
               ),
             ],
           ),
@@ -165,11 +227,15 @@ class _ScriptureBody extends StatelessWidget {
     required this.args,
     required this.reference,
     required this.passage,
+    required this.citationIndex,
+    required this.citationCount,
   });
 
   final LessonStepArgs args;
   final String reference;
   final ScripturePassage passage;
+  final int citationIndex;
+  final int citationCount;
 
   @override
   Widget build(BuildContext context) {
@@ -182,6 +248,15 @@ class _ScriptureBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           LessonStepHeader(args: args, step: 2),
+          if (citationCount > 1) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Text(
+              'Scripture ${citationIndex + 1} of $citationCount',
+              style: textTheme.labelSmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: AppSpacing.lg),
           Row(
             children: [
