@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,6 +9,7 @@ import 'core/routing/admin_router.dart';
 import 'core/theming/app_theme.dart';
 import 'core/theming/theme_mode_provider.dart';
 import 'core/widgets/connectivity_banner.dart';
+import 'desktop_admin/desktop_admin_app.dart';
 
 /// The admin app's root widget — a separate installable app from
 /// `KingdomPlatformApp` (same codebase, second build flavor; see
@@ -22,6 +24,10 @@ class AwakenAdminApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    if (defaultTargetPlatform == TargetPlatform.windows) {
+      return const DesktopAdminApp();
+    }
+
     final GoRouter router = ref.watch(adminRouterProvider);
     final ThemeMode themeMode = ref.watch(appThemeModeProvider);
     ref.watch(adminDeepLinkHandlerProvider);

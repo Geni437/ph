@@ -1,0 +1,186 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/theming/app_spacing.dart';
+import '../../../core/widgets/admin_confirm_dialog.dart';
+import '../../../features/admin_console/domain/catalog_table_spec.dart';
+import '../../../features/admin_console/presentation/providers/catalog_delete_view_model.dart';
+import '../../../features/admin_console/presentation/providers/catalog_rows_provider.dart';
+import '../../../features/admin_console/presentation/widgets/admin_catalog_form.dart';
+import '../../widgets/admin_bulk_action_bar.dart';
+import '../../widgets/admin_data_table.dart';
+import '../../widgets/admin_desktop_toast.dart';
+import '../../widgets/admin_form_dialog.dart';
+
+/// Every pure lookup table in [adminCatalogTables] in one place, reached
+/// from a real top-level sidebar entry — on mobile these same 5 tables
+/// are only reachable one at a time, buried inside the Church Settings
+/// screen. Switching tables (left rail) resets the table's row selection,
+/// since bulk actions are always scoped to one table.
+class TaxonomyDesktopScreen extends ConsumerStatefulWidget {
+  const TaxonomyDesktopScreen({super.key});
+
+  @override
+  ConsumerState<TaxonomyDesktopScreen> createState() =>
+      _TaxonomyDesktopScreenState();
+}
+
+class _TaxonomyDesktopScreenState
+    extends ConsumerState<TaxonomyDesktopScreen> {
+  CatalogTableSpec _activeSpec = adminCatalogTables.first;
+  Set<String> _selectedIds = {};
+
+  void _selectSpec(CatalogTableSpec spec) {
+    setState(() {
+      _activeSpec = spec;
+      _selectedIds = {};
+    });
+  }
+
+  Future<void> _openForm({Map<String, dynamic>? existingRow}) {
+    return showAdminFormDialog(
+      context: context,
+      title: existingRow == null
+          ? 'New ${_activeSpec.singularLabel}'
+          : 'Edit ${_activeSpec.singularLabel}',
+      child: AdminCatalogForm(
+        spec: _activeSpec,
+        existingRow: existingRow,
+        onSaved: () => Navigator.of(context).pop(),
+      ),
+    );
+  }
+
+  Future<void> _deleteOne(String id) async {
+    final bool confirmed = await showAdminConfirmDialog(
+      context,
+      title: 'Delete this ${_activeSpec.singularLabel.toLowerCase()}?',
+      message: 'This cannot be undone.',
+      isDestructive: true,
+    );
+    if (!confirmed) return;
+    await ref.read(catalogDeleteViewModelProvider(_activeSpec, id).notifier).delete();
+  }
+
+  Future<void> _bulkDelete() async {
+    final Set<String> ids = _selectedIds;
+    final bool confirmed = await showAdminConfirmDialog(
+      context,
+      title: 'Delete ${ids.length} ${_activeSpec.pluralLabel.toLowerCase()}?',
+      message: 'This cannot be undone.',
+      isDestructive: true,
+    );
+    if (!confirmed) return;
+    for (final id in ids) {
+      await ref.read(catalogDeleteViewModelProvider(_activeSpec, id).notifier).delete();
+    }
+    if (!mounted) return;
+    setState(() => _selectedIds = {});
+    showAdminDesktopToast(context, 'Deleted ${ids.length} rows.');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final asyncRows = ref.watch(catalogRowsProvider(_activeSpec));
+
+    return Padding(
+      padding: const EdgeInsets.all(AppSpacing.xl),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: AppSpacing.sm,
+            children: [
+              for (final spec in adminCatalogTables)
+                ChoiceChip(
+                  label: Text(spec.pluralLabel),
+                  selected: spec.tableKey == _activeSpec.tableKey,
+                  onSelected: (_) => _selectSpec(spec),
+                ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          Row(
+            children: [
+              Text(
+                _activeSpec.pluralLabel,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const Spacer(),
+              FilledButton.icon(
+                icon: const Icon(Icons.add),
+                label: Text('New ${_activeSpec.singularLabel}'),
+                onPressed: _openForm,
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          if (_selectedIds.isNotEmpty)
+            AdminBulkActionBar(
+              selectedCount: _selectedIds.length,
+              onClearSelection: () => setState(() => _selectedIds = {}),
+              actions: [
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.delete_outline),
+                  label: const Text('Delete'),
+                  onPressed: _bulkDelete,
+                ),
+              ],
+            ),
+          Expanded(
+            child: asyncRows.when(
+              data: (rows) => AdminDataTable<Map<String, dynamic>>(
+                rows: rows,
+                rowId: (row) => row['id'] as String,
+                searchableText: (row) =>
+                    row[_activeSpec.titleColumn]?.toString() ?? '',
+                selectable: true,
+                selectedIds: _selectedIds,
+                onSelectionChanged: (ids) => setState(() => _selectedIds = ids),
+                onRowTap: (row) => _openForm(existingRow: row),
+                emptyMessage:
+                    'No ${_activeSpec.pluralLabel.toLowerCase()} yet.',
+                columns: [
+                  for (final field in _activeSpec.fields)
+                    DataTableColumnSpec<Map<String, dynamic>>(
+                      label: field.label,
+                      comparator: (a, b) => Comparable.compare(
+                        (a[field.column] ?? '').toString(),
+                        (b[field.column] ?? '').toString(),
+                      ),
+                      cellBuilder: (row) => switch (field.type) {
+                        CatalogFieldType.boolean => Icon(
+                          (row[field.column] as bool? ?? false)
+                              ? Icons.check
+                              : Icons.close,
+                          size: 18,
+                        ),
+                        _ => Text(row[field.column]?.toString() ?? ''),
+                      },
+                    ),
+                  DataTableColumnSpec<Map<String, dynamic>>(
+                    label: '',
+                    cellBuilder: (row) => IconButton(
+                      tooltip: 'Delete',
+                      icon: Icon(
+                        Icons.delete_outline,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      onPressed: () => _deleteOne(row['id'] as String),
+                    ),
+                  ),
+                ],
+              ),
+              loading: () => const Center(child: CircularProgressIndicator()),
+              error: (error, stackTrace) => Center(
+                child: Text(
+                  "Couldn't load ${_activeSpec.pluralLabel.toLowerCase()}.",
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

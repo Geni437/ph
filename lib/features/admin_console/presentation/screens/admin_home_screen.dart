@@ -53,18 +53,22 @@ class AdminHomeScreen extends ConsumerWidget {
     return asyncProfile.when(
       data: (profile) {
         if (profile.role != UserRole.admin) {
-          return const _AccessDeniedView();
+          return const AdminAccessDeniedView();
         }
         return const _AdminOverviewScreen();
       },
       loading: () => const Scaffold(body: Center(child: CircularProgressIndicator())),
-      error: (error, stackTrace) => const _AccessDeniedView(),
+      error: (error, stackTrace) => const AdminAccessDeniedView(),
     );
   }
 }
 
-class _AccessDeniedView extends ConsumerWidget {
-  const _AccessDeniedView();
+/// Shown to a merely-authenticated, non-admin session — on mobile this is
+/// `AdminHomeScreen`'s whole body; the Windows desktop shell shows the
+/// same view in place of its dashboard for the same reason (see
+/// `adminRouteRedirect`'s doc comment).
+class AdminAccessDeniedView extends ConsumerWidget {
+  const AdminAccessDeniedView({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

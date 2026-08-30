@@ -27,6 +27,9 @@ class AuthRemoteDataSource {
   Future<UserResponse> updateUserPassword(String newPassword) =>
       _client.auth.updateUser(UserAttributes(password: newPassword));
 
+  Future<AuthSessionUrlResponse> getSessionFromUrl(Uri url) =>
+      _client.auth.getSessionFromUrl(url);
+
   Stream<AuthState> get onAuthStateChange => _client.auth.onAuthStateChange;
 
   User? get currentUser => _client.auth.currentUser;

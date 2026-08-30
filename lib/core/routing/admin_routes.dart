@@ -92,6 +92,10 @@ abstract final class AdminRoutes {
       '/video-calls/groups/$groupCallId';
 
   // Taxonomy — the generic table editor, kept for pure lookup lists only.
+  // `taxonomy` is the desktop app's top-level landing page listing all
+  // catalog tables at once; the mobile app still only reaches individual
+  // tables via `catalog(tableKey)`, buried under Settings.
+  static const String taxonomy = '/taxonomy';
   static String catalog(String tableKey) => '/catalog/$tableKey';
   static String catalogNew(String tableKey) => '/catalog/$tableKey/new';
   static String catalogEdit(String tableKey, String rowId) =>

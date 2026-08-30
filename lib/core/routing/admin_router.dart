@@ -82,6 +82,41 @@ CatalogTableSpec? _specForKey(String tableKey) {
   return null;
 }
 
+/// Shared by [adminRouter] and `desktopAdminRouter` — both apps enforce the
+/// exact same auth/role gate, just over different route trees, so this
+/// logic must live in one place rather than risk the two drifting apart.
+String? adminRouteRedirect({
+  required Ref ref,
+  required GoRouterRefreshStream<AuthStatus> refreshStream,
+  required GoRouterState state,
+}) {
+  final AuthStatus status = refreshStream.value;
+  final bool onAuthRoute = _authRoutes.contains(state.matchedLocation);
+  final bool onResetRoute = state.matchedLocation == AdminRoutes.resetPassword;
+  final bool onHomeRoute = state.matchedLocation == AdminRoutes.home;
+
+  switch (status) {
+    case AuthStatusUnknown():
+      return null;
+    case AuthStatusUnauthenticated():
+      if (!onAuthRoute && !onResetRoute) return AdminRoutes.login;
+      return null;
+    case AuthStatusAuthenticated():
+      if (onAuthRoute) return AdminRoutes.home;
+      // Defense in depth beyond RLS: a merely-authenticated, non-admin
+      // session can only ever reach `/`, where `AdminHomeScreen` (or the
+      // desktop shell's own equivalent) shows the access-denied view —
+      // every other admin route (including while the profile is still
+      // loading, so this fails closed rather than open) bounces back
+      // there first.
+      if (!onHomeRoute &&
+          ref.read(currentProfileProvider).value?.role != UserRole.admin) {
+        return AdminRoutes.home;
+      }
+      return null;
+  }
+}
+
 /// The admin app's own router — a separate `GoRouter` instance from the
 /// member app's `appRouterProvider`, with its own auth-redirect logic.
 /// An authenticated-but-non-admin session lands on [AdminRoutes.home]
@@ -110,33 +145,11 @@ GoRouter adminRouter(Ref ref) {
   return GoRouter(
     initialLocation: AdminRoutes.home,
     refreshListenable: refreshStream,
-    redirect: (context, state) {
-      final AuthStatus status = refreshStream.value;
-      final bool onAuthRoute = _authRoutes.contains(state.matchedLocation);
-      final bool onResetRoute = state.matchedLocation == AdminRoutes.resetPassword;
-      final bool onHomeRoute = state.matchedLocation == AdminRoutes.home;
-
-      switch (status) {
-        case AuthStatusUnknown():
-          return null;
-        case AuthStatusUnauthenticated():
-          if (!onAuthRoute && !onResetRoute) return AdminRoutes.login;
-          return null;
-        case AuthStatusAuthenticated():
-          if (onAuthRoute) return AdminRoutes.home;
-          // Defense in depth beyond RLS: a merely-authenticated,
-          // non-admin session can only ever reach `/`, where
-          // `AdminHomeScreen` shows the access-denied view — every
-          // other admin route (including while the profile is still
-          // loading, so this fails closed rather than open) bounces
-          // back there first.
-          if (!onHomeRoute &&
-              ref.read(currentProfileProvider).value?.role != UserRole.admin) {
-            return AdminRoutes.home;
-          }
-          return null;
-      }
-    },
+    redirect: (context, state) => adminRouteRedirect(
+      ref: ref,
+      refreshStream: refreshStream,
+      state: state,
+    ),
     routes: [
       GoRoute(
         path: AdminRoutes.home,

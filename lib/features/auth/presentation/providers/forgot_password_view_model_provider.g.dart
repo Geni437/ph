@@ -42,7 +42,7 @@ final class ForgotPasswordViewModelProvider
 }
 
 String _$forgotPasswordViewModelHash() =>
-    r'e1a2f3c10347b5f8a27d5ff2111e437bc1173c30';
+    r'59eaaaee38693b65d2552dfb2e4e3f8b7f749945';
 
 abstract class _$ForgotPasswordViewModel extends $Notifier<AsyncValue<void>> {
   AsyncValue<void> build();

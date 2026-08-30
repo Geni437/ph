@@ -80,6 +80,15 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
+  Future<Result<void>> completePasswordResetFromLink({
+    required String link,
+  }) async {
+    final Failure? failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
   Stream<AuthStatus> get authStateChanges => _authStatusController.stream;
 
   @override

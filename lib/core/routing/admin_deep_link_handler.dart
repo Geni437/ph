@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:app_links/app_links.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
@@ -16,6 +18,11 @@ part 'admin_deep_link_handler.g.dart';
 class AdminDeepLinkHandler extends _$AdminDeepLinkHandler {
   @override
   void build() {
+    // Windows has no OS-level registration for the `kingdomplatform://`
+    // scheme, so there's nothing for app_links to ever receive there —
+    // ForgotPasswordScreen's paste-your-link fallback covers this platform
+    // instead.
+    if (Platform.isWindows) return;
     final appLinks = AppLinks();
     final subscription = appLinks.uriLinkStream.listen(_handleUri);
     ref.onDispose(subscription.cancel);

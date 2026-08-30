@@ -24,6 +24,13 @@ abstract class AuthRepository {
   /// established a temporary session; sets the new password.
   Future<Result<void>> completePasswordReset({required String newPassword});
 
+  /// Windows fallback for the recovery deep link: there's no OS-level
+  /// registration for `kingdomplatform://reset-callback` on desktop, so the
+  /// admin pastes the full reset link from their email instead and this
+  /// parses it to establish the same temporary session the deep link would
+  /// have on mobile.
+  Future<Result<void>> completePasswordResetFromLink({required String link});
+
   /// Emits whenever Supabase's `onAuthStateChange` fires (signedIn,
   /// signedOut, tokenRefreshed, passwordRecovery, initialSession).
   Stream<AuthStatus> get authStateChanges;

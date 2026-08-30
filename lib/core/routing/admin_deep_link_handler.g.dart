@@ -60,7 +60,7 @@ final class AdminDeepLinkHandlerProvider
 }
 
 String _$adminDeepLinkHandlerHash() =>
-    r'9354d23c13ae0ac2e7f755ca8e805dda88b93bd1';
+    r'44bb2e6fc73faa8ee195931dacb2dce438a640df';
 
 /// The admin app's own copy of `DeepLinkHandler` — admins reset passwords
 /// through the same `kingdomplatform://reset-callback` link, but the

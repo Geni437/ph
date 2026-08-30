@@ -129,6 +129,28 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   @override
+  Future<Result<void>> completePasswordResetFromLink({
+    required String link,
+  }) async {
+    final AuthRemoteDataSource? ds = _dataSource;
+    if (ds == null) {
+      return const Result.failure(_notConfiguredFailure);
+    }
+    final Uri? uri = Uri.tryParse(link.trim());
+    if (uri == null || (!uri.hasQuery && !uri.hasFragment)) {
+      return const Result.failure(
+        Failure.validation(message: "That doesn't look like a reset link."),
+      );
+    }
+    try {
+      await ds.getSessionFromUrl(uri);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
   Stream<AuthStatus> get authStateChanges {
     final AuthRemoteDataSource? ds = _dataSource;
     if (ds == null) {
