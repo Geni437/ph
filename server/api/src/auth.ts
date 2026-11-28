@@ -3,9 +3,11 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { config } from './config.js';
 
 function tokenMatches(header: string | undefined, token: string): boolean {
-  if (!header) return false;
-  const given = Buffer.from(header);
-  const expected = Buffer.from(`Bearer ${token}`);
+  // The auth scheme is case-insensitive (RFC 7235); the token itself is not.
+  const match = header ? /^bearer (.+)$/i.exec(header) : null;
+  if (!match) return false;
+  const given = Buffer.from(match[1]);
+  const expected = Buffer.from(token);
   return given.length === expected.length && timingSafeEqual(given, expected);
 }
 
