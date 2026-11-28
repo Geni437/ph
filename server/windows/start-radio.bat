@@ -10,7 +10,10 @@ set FFMPEG_PATH=C:\KingdomMedia\ffmpeg\bin\ffmpeg.exe
 set RADIO_RTMP_PORT=1937
 set RADIO_HTTP_PORT=8002
 set RADIO_STATUS_PORT=8003
-REM set ICECAST_URL=icecast://source:CHANGE_ME@localhost:8000/radio.mp3
+REM Icecast's own listen port must NOT be 8000 -- media-relay already uses
+REM that port on this box. Configure Icecast to listen on something else
+REM (e.g. 8010) and match it here.
+REM set ICECAST_URL=icecast://source:CHANGE_ME@localhost:8010/radio.mp3
 
 cd /d "%~dp0..\radio"
 "%NODE_EXE%" dist\index.js

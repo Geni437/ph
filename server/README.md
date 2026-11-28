@@ -227,6 +227,10 @@ Windows build does not install as a Windows service; wrap it with NSSM the
 same way as the other services here, pointing at its installed `icecast.exe`
 with its config file as an argument.
 
+**Port**: Icecast's config (`icecast.xml`, the `<listen-socket><port>` value)
+must NOT be set to 8000 — media-relay already listens there on this box. Use
+something else (e.g. 8010) and match it in `ICECAST_URL`.
+
 ## Local development without Docker
 
 `server/api` is a normal Node project (`npm install`, `npm run dev`). It still

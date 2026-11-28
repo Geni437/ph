@@ -142,6 +142,17 @@ Context.eventEmitter.on('donePublish', (session: PublishSession) => {
   liveSessionId = null;
   mode = 'playlist';
   stopCurrentProcess();
+  if (playlist.length === 0) {
+    // Don't wait for the 10-minute refresh — a track uploaded while live
+    // was running should start right away, not stall until the next tick.
+    loadPlaylist()
+      .then((refreshed) => {
+        playlist = refreshed;
+        playNextTrack();
+      })
+      .catch((error) => console.error('[radio] playlist reload failed', error));
+    return;
+  }
   playNextTrack();
 });
 
@@ -184,12 +195,19 @@ async function main(): Promise<void> {
   startIcecastPusher();
 
   // Picks up newly-uploaded tracks without a restart; current playback is
-  // left alone, only the underlying list/index bookkeeping updates.
+  // left alone, only the underlying list/index bookkeeping updates. Also
+  // recovers a stalled playlist: a fresh deploy with 0 radio_track rows (or
+  // the live source ending while the playlist was empty) leaves
+  // playNextTrack() with nothing to play and nothing left to call it again
+  // — found on real deployment. If we're idle and tracks now exist, start.
   setInterval(async () => {
     const refreshed = await loadPlaylist();
     if (refreshed.length > 0) {
       playlist = refreshed;
       playlistIndex = playlistIndex % playlist.length;
+    }
+    if (mode === 'playlist' && !currentProcess && playlist.length > 0) {
+      playNextTrack();
     }
   }, 10 * 60 * 1000);
 
