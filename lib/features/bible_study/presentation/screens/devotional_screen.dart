@@ -4,9 +4,12 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
+import '../../../../core/widgets/overline_text.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
 import '../widgets/lesson_step_header.dart';
+import '../widgets/study_note_editor_sheet.dart';
+import '../widgets/tts_control_bar.dart';
 import 'lesson_step_args.dart';
 
 /// Step 1 of a day's lesson: the devotional reading. Step 2
@@ -55,19 +58,20 @@ class _DevotionalScreenState extends State<DevotionalScreen> {
                       const SizedBox(height: AppSpacing.lg),
                       Row(
                         children: [
-                          Text(
-                            'DEVOTIONAL',
-                            style: textTheme.labelSmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              letterSpacing: 1,
-                            ),
-                          ),
+                          const OverlineText('Devotional'),
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Divider(color: scheme.outlineVariant),
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           _TextScaleButton(onTap: _toggleTextScale),
+                          const SizedBox(width: AppSpacing.sm),
+                          _NoteButton(
+                            onTap: () => StudyNoteEditorSheet.show(
+                              context,
+                              lessonId: widget.args.lesson.id,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: AppSpacing.lg),
@@ -91,6 +95,15 @@ class _DevotionalScreenState extends State<DevotionalScreen> {
                 ),
               ),
               Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.lg,
+                  0,
+                  AppSpacing.lg,
+                  AppSpacing.sm,
+                ),
+                child: TtsControlBar(segments: paragraphs),
+              ),
+              Padding(
                 padding: const EdgeInsets.all(AppSpacing.lg),
                 child: PremiumButton(
                   label: 'Continue',
@@ -106,6 +119,31 @@ class _DevotionalScreenState extends State<DevotionalScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _NoteButton extends StatelessWidget {
+  const _NoteButton({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      customBorder: const CircleBorder(),
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        alignment: Alignment.center,
+        child: Icon(Icons.edit_note, size: 18, color: scheme.onSurfaceVariant),
       ),
     );
   }

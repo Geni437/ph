@@ -8,6 +8,7 @@ import '../../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_date_time_field.dart';
 import '../../../../core/widgets/premium_image_picker_field.dart';
+import '../../../../core/widgets/premium_media_upload_field.dart';
 import '../../../../core/widgets/premium_text_field.dart';
 import '../../../../core/widgets/premium_youtube_field.dart';
 import '../../../live_church/domain/entities/sermon.dart';
@@ -54,6 +55,9 @@ class _SermonAdminFormState extends ConsumerState<SermonAdminForm> {
   late final TextEditingController _videoUrl = TextEditingController(
     text: widget.existingSermon?.videoUrl ?? '',
   );
+  late final TextEditingController _hostedVideoUrl = TextEditingController(
+    text: widget.existingSermon?.hostedVideoUrl ?? '',
+  );
   late final TextEditingController _audioUrl = TextEditingController(
     text: widget.existingSermon?.audioUrl ?? '',
   );
@@ -77,6 +81,7 @@ class _SermonAdminFormState extends ConsumerState<SermonAdminForm> {
     _thumbnailUrl.dispose();
     _description.dispose();
     _videoUrl.dispose();
+    _hostedVideoUrl.dispose();
     _audioUrl.dispose();
     _durationMinutes.dispose();
     super.dispose();
@@ -89,8 +94,9 @@ class _SermonAdminFormState extends ConsumerState<SermonAdminForm> {
       return;
     }
     final String videoUrl = _videoUrl.text.trim();
+    final String hostedVideoUrl = _hostedVideoUrl.text.trim();
     final String audioUrl = _audioUrl.text.trim();
-    if (videoUrl.isEmpty && audioUrl.isEmpty) {
+    if (videoUrl.isEmpty && hostedVideoUrl.isEmpty && audioUrl.isEmpty) {
       setState(
         () => _errorText = 'Add a video URL, an audio URL, or both.',
       );
@@ -112,6 +118,7 @@ class _SermonAdminFormState extends ConsumerState<SermonAdminForm> {
           ? null
           : _description.text.trim(),
       'video_url': videoUrl.isEmpty ? null : videoUrl,
+      'hosted_video_url': hostedVideoUrl.isEmpty ? null : hostedVideoUrl,
       'audio_url': audioUrl.isEmpty ? null : audioUrl,
       'duration_seconds': durationMinutes == null
           ? null
@@ -216,6 +223,23 @@ class _SermonAdminFormState extends ConsumerState<SermonAdminForm> {
         ),
         const SizedBox(height: AppSpacing.lg),
         PremiumYoutubeField(label: 'Video URL (optional)', controller: _videoUrl),
+        const SizedBox(height: AppSpacing.lg),
+        PremiumTextField(
+          label:
+              'Self-hosted video URL (optional) — takes priority over the YouTube URL above',
+          controller: _hostedVideoUrl,
+          hint: 'https://...',
+          keyboardType: TextInputType.url,
+          prefixIcon: Icons.cloud_outlined,
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        PremiumMediaUploadField(
+          label: 'Or upload the video/audio file directly',
+          controller: _hostedVideoUrl,
+          titleForUpload: () => _title.text,
+          category: _categoryId,
+          contentType: 'sermon',
+        ),
         const SizedBox(height: AppSpacing.lg),
         PremiumTextField(
           label: 'Audio URL (optional) — makes this a podcast episode',

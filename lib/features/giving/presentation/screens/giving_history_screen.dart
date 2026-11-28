@@ -39,6 +39,7 @@ class _GivingHistoryScreenState extends State<GivingHistoryScreen>
         children: [
           TabBar(
             controller: _tabController,
+            isScrollable: true,
             tabs: const [
               Tab(text: 'Past Gifts'),
               Tab(text: 'Recurring'),

@@ -18,6 +18,8 @@ class SermonsFilter extends _$SermonsFilter {
       state = state.copyWith(categoryId: categoryId);
 
   void setTab(SermonsTab tab) => state = state.copyWith(tab: tab);
+
+  void setSortBy(SermonsSortBy sortBy) => state = state.copyWith(sortBy: sortBy);
 }
 
 /// Search and category filtering happen client-side over the already
@@ -30,7 +32,7 @@ List<Sermon> filteredSermons(Ref ref) {
 
   final query = filter.searchQuery.trim().toLowerCase();
 
-  return sermons.where((sermon) {
+  final List<Sermon> filtered = sermons.where((sermon) {
     if (filter.tab == SermonsTab.podcasts && !sermon.hasAudio) return false;
     if (filter.categoryId != null && sermon.categoryId != filter.categoryId) {
       return false;
@@ -40,4 +42,11 @@ List<Sermon> filteredSermons(Ref ref) {
         (sermon.speaker?.toLowerCase().contains(query) ?? false) ||
         (sermon.series?.toLowerCase().contains(query) ?? false);
   }).toList();
+
+  if (filter.sortBy == SermonsSortBy.mostPopular) {
+    filtered.sort((a, b) => b.viewCount.compareTo(a.viewCount));
+  } else {
+    filtered.sort((a, b) => b.publishedAt.compareTo(a.publishedAt));
+  }
+  return filtered;
 }

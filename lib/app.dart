@@ -8,6 +8,7 @@ import 'core/routing/deep_link_handler.dart';
 import 'core/theming/app_theme.dart';
 import 'core/theming/theme_mode_provider.dart';
 import 'core/widgets/connectivity_banner.dart';
+import 'features/bible_study/presentation/providers/verse_highlight_sync_provider.dart';
 
 class KingdomPlatformApp extends ConsumerWidget {
   const KingdomPlatformApp({super.key});
@@ -17,8 +18,12 @@ class KingdomPlatformApp extends ConsumerWidget {
     final GoRouter router = ref.watch(appRouterProvider);
     final ThemeMode themeMode = ref.watch(appThemeModeProvider);
     // Watched-but-unused: starts the deep-link listener once at startup,
-    // keeping it alive for the app's lifetime.
-    ref.watch(deepLinkHandlerProvider);
+    // keeping it alive for the app's lifetime — same reasoning for the
+    // sync listener, which replays any offline highlight writes once
+    // the connection returns.
+    ref
+      ..watch(deepLinkHandlerProvider)
+      ..watch(verseHighlightSyncProvider);
 
     return MaterialApp.router(
       title: AppConfig.appName,

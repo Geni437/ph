@@ -40,15 +40,19 @@ class FakeLiveChurchRepository implements LiveChurchRepository {
   FakeLiveChurchRepository({this.failureToReturn});
 
   Failure? failureToReturn;
+  List<Sermon>? sermonsToReturn;
   final List<String> bookmarkedSermonIds = [];
   ({String? id, Map<String, dynamic> data})? lastSaveArgs;
   String? lastDeletedSermonId;
+  final List<String> incrementedViewCountSermonIds = [];
 
   @override
   Future<Result<List<Sermon>>> getSermons() async {
     final failure = failureToReturn;
     if (failure != null) return Result.failure(failure);
-    return Result.success([testSermon, testPodcastSermon, testVideoOnlySermon]);
+    return Result.success(
+      sermonsToReturn ?? [testSermon, testPodcastSermon, testVideoOnlySermon],
+    );
   }
 
   @override
@@ -156,6 +160,14 @@ class FakeLiveChurchRepository implements LiveChurchRepository {
     lastDeletedSermonId = sermonId;
     final failure = failureToReturn;
     if (failure != null) return Result.failure(failure);
+    return const Result.success(null);
+  }
+
+  @override
+  Future<Result<void>> incrementViewCount(String sermonId) async {
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    incrementedViewCountSermonIds.add(sermonId);
     return const Result.success(null);
   }
 }

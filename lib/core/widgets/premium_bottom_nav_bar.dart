@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../theming/app_elevation.dart';
-
 /// One destination in a [PremiumBottomNavBar].
 class PremiumNavItem {
   const PremiumNavItem({
@@ -15,10 +13,11 @@ class PremiumNavItem {
   final String label;
 }
 
-/// The app's persistent bottom tab bar — five destinations max, per
-/// platform convention. This is the single biggest structural change
-/// in the mobile redesign: previously there was no way back to another
-/// section once a user left Home except the OS back gesture.
+/// The app's persistent bottom tab bar — 5 destinations (Home/Messages/
+/// Bible/Plans/Give), matching the reference prototype's nav exactly:
+/// 84px tall, theme surface background, 1px outline top edge, 24px
+/// icons, 11px labels (800 weight primary when active, 600 weight
+/// muted otherwise).
 class PremiumBottomNavBar extends StatelessWidget {
   const PremiumBottomNavBar({
     required this.items,
@@ -34,28 +33,30 @@ class PremiumBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final bool dark = scheme.brightness == Brightness.dark;
 
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: scheme.surface,
-        boxShadow: AppElevation.shadowMd(dark: dark),
+        color: scheme.surfaceContainer,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
       ),
       child: SafeArea(
         top: false,
         child: SizedBox(
-          height: 64,
-          child: Row(
-            children: [
-              for (int i = 0; i < items.length; i++)
-                Expanded(
-                  child: _NavTapTarget(
-                    item: items[i],
-                    selected: i == currentIndex,
-                    onTap: () => onTap(i),
+          height: 84,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: Row(
+              children: [
+                for (int i = 0; i < items.length; i++)
+                  Expanded(
+                    child: _NavTapTarget(
+                      item: items[i],
+                      selected: i == currentIndex,
+                      onTap: () => onTap(i),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -81,18 +82,30 @@ class _NavTapTarget extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(selected ? item.activeIcon : item.icon, color: color),
-          const SizedBox(height: 2),
-          Text(
-            item.label,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: color),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.only(top: 4),
+        child: Column(
+          children: [
+            Icon(
+              selected ? item.activeIcon : item.icon,
+              color: color,
+              size: 24,
+            ),
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                item.label,
+                maxLines: 1,
+                softWrap: false,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: color,
+                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

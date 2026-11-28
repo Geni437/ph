@@ -57,7 +57,7 @@ final class AudioPlayerViewModelProvider
 }
 
 String _$audioPlayerViewModelHash() =>
-    r'f0605a4d88f81b97cd47c257733ff69bbc13bdf5';
+    r'0cc9bd58a0bd29e30f3f8822ebf996e2ac1f7ea0';
 
 /// The single source of truth for "what's currently playing," so a
 /// persistent mini-player can survive navigation. `keepAlive` for exactly

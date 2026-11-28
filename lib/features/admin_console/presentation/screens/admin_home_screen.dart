@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/routing/admin_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
@@ -12,8 +13,7 @@ import '../../../../core/widgets/premium_card.dart';
 import '../../../auth/data/repositories/auth_repository_impl.dart';
 import '../../../auth/domain/entities/auth_status.dart';
 import '../../../auth/presentation/providers/auth_state_provider.dart';
-import '../../../church_hub/domain/entities/announcement.dart';
-import '../../../events/domain/entities/event.dart';
+import '../../../church_hub/presentation/providers/live_tv_segments_provider.dart';
 import '../../../giving/domain/entities/admin_gift.dart';
 import '../../../giving/domain/entities/gift.dart';
 import '../../../giving/presentation/providers/all_gifts_provider.dart';
@@ -21,12 +21,8 @@ import '../../../giving/presentation/utils/currency_formatting.dart';
 import '../../../live_church/domain/entities/sermon.dart';
 import '../../../profile/domain/entities/profile.dart';
 import '../../../profile/presentation/providers/current_profile_provider.dart';
-import '../providers/admin_announcements_provider.dart';
-import '../providers/admin_events_provider.dart';
-import '../providers/admin_live_stream_provider.dart';
 import '../providers/admin_overview_provider.dart';
 import '../providers/admin_sermons_provider.dart';
-import '../widgets/approval_queue_tiles.dart';
 
 /// The admin app's home route (`/`) — the only route a non-admin who
 /// successfully authenticates can ever land on (`adminRouter`'s
@@ -106,9 +102,9 @@ class AdminAccessDeniedView extends ConsumerWidget {
   }
 }
 
-/// The dashboard the admin lands on — stat cards + pending-approval
-/// counts + at-a-glance content status, with a `Drawer` for reaching
-/// every other section instead of this screen itself listing them all.
+/// The dashboard the admin lands on — stat cards + at-a-glance content
+/// status, with a `Drawer` for reaching every other section instead of
+/// this screen itself listing them all.
 class _AdminOverviewScreen extends StatelessWidget {
   const _AdminOverviewScreen();
 
@@ -116,7 +112,7 @@ class _AdminOverviewScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: PremiumAppBar(
-        title: 'Awaken Admin',
+        title: AppConfig.adminAppName,
         // `PremiumAppBar` is a bespoke widget, not built on `AppBar` —
         // unlike the stock widget it doesn't auto-insert a drawer
         // toggle just because a `drawer:` is present, so this screen
@@ -147,10 +143,6 @@ class _AdminOverviewScreen extends StatelessWidget {
             _SectionLabel('Overview'),
             SizedBox(height: AppSpacing.sm),
             _StatGrid(),
-            SizedBox(height: AppSpacing.xl),
-            _SectionLabel('Pending Approvals'),
-            SizedBox(height: AppSpacing.sm),
-            _ApprovalQueueList(),
             SizedBox(height: AppSpacing.xl),
             _SectionLabel('At a Glance'),
             SizedBox(height: AppSpacing.sm),
@@ -185,9 +177,7 @@ class _StatGrid extends StatelessWidget {
         _TotalUsersCard(),
         _NewUsersCard(),
         _GivingThisMonthCard(),
-        _UpcomingEventsCard(),
         _SermonsThisMonthCard(),
-        _ActiveAnnouncementsCard(),
       ],
     );
   }
@@ -308,26 +298,6 @@ class _GivingThisMonthCard extends ConsumerWidget {
   }
 }
 
-class _UpcomingEventsCard extends ConsumerWidget {
-  const _UpcomingEventsCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return _StatCard(
-      icon: Icons.event_outlined,
-      label: 'Upcoming Events',
-      value: _StatValueText<List<Event>>(
-        asyncValue: ref.watch(adminEventsProvider),
-        builder: (events) {
-          final now = DateTime.now();
-          final count = events.where((e) => e.startsAt.isAfter(now)).length;
-          return '$count';
-        },
-      ),
-    );
-  }
-}
-
 class _SermonsThisMonthCard extends ConsumerWidget {
   const _SermonsThisMonthCard();
 
@@ -354,51 +324,6 @@ class _SermonsThisMonthCard extends ConsumerWidget {
   }
 }
 
-class _ActiveAnnouncementsCard extends ConsumerWidget {
-  const _ActiveAnnouncementsCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return _StatCard(
-      icon: Icons.campaign_outlined,
-      label: 'Active Announcements',
-      value: _StatValueText<List<Announcement>>(
-        asyncValue: ref.watch(adminAnnouncementsProvider),
-        builder: (announcements) {
-          final now = DateTime.now();
-          final count = announcements
-              .where((a) => a.expiresAt == null || a.expiresAt!.isAfter(now))
-              .length;
-          return '$count';
-        },
-      ),
-    );
-  }
-}
-
-class _ApprovalQueueList extends StatelessWidget {
-  const _ApprovalQueueList();
-
-  @override
-  Widget build(BuildContext context) {
-    return const Column(
-      children: [
-        PrayerRequestsQueueRow(),
-        SizedBox(height: AppSpacing.xs),
-        PrayerWallQueueRow(),
-        SizedBox(height: AppSpacing.xs),
-        DreamJournalQueueRow(),
-        SizedBox(height: AppSpacing.xs),
-        TestimoniesQueueRow(),
-        SizedBox(height: AppSpacing.xs),
-        MinistryMembershipQueueRow(),
-        SizedBox(height: AppSpacing.xs),
-        VideoCallsQueueRow(),
-      ],
-    );
-  }
-}
-
 class _AtAGlanceList extends StatelessWidget {
   const _AtAGlanceList();
 
@@ -409,8 +334,6 @@ class _AtAGlanceList extends StatelessWidget {
         _LiveStatusCard(),
         SizedBox(height: AppSpacing.xs),
         _FeaturedSermonCard(),
-        SizedBox(height: AppSpacing.xs),
-        _PinnedAnnouncementsCard(),
       ],
     );
   }
@@ -422,7 +345,7 @@ class _LiveStatusCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final async = ref.watch(adminLiveStreamStatusProvider);
+    final async = ref.watch(liveTvSegmentsProvider);
     return PremiumCard(
       onTap: () => context.push(AdminRoutes.liveStream),
       child: Row(
@@ -431,13 +354,16 @@ class _LiveStatusCard extends ConsumerWidget {
           const SizedBox(width: AppSpacing.md),
           const Expanded(child: Text('Live Stream')),
           async.when(
-            data: (status) => Text(
-              status.isLive ? 'LIVE NOW' : 'Offline',
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                color: status.isLive ? scheme.error : scheme.onSurfaceVariant,
-                fontWeight: status.isLive ? FontWeight.bold : null,
-              ),
-            ),
+            data: (segments) {
+              final bool isLive = segments.any((s) => s.isLive);
+              return Text(
+                isLive ? 'LIVE NOW' : 'Offline',
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: isLive ? scheme.error : scheme.onSurfaceVariant,
+                  fontWeight: isLive ? FontWeight.bold : null,
+                ),
+              );
+            },
             loading: () => const Text('…'),
             error: (error, stackTrace) => const Text('—'),
           ),
@@ -488,36 +414,6 @@ class _FeaturedSermonCard extends ConsumerWidget {
   }
 }
 
-class _PinnedAnnouncementsCard extends ConsumerWidget {
-  const _PinnedAnnouncementsCard();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final async = ref.watch(adminAnnouncementsProvider);
-    return PremiumCard(
-      onTap: () => context.push(AdminRoutes.announcements),
-      child: Row(
-        children: [
-          Icon(Icons.push_pin_outlined, color: scheme.primary),
-          const SizedBox(width: AppSpacing.md),
-          const Expanded(child: Text('Pinned Announcements')),
-          async.when(
-            data: (announcements) {
-              final count = announcements.where((a) => a.isPinned).length;
-              return CountBadge(count: count);
-            },
-            loading: () => const Text('…'),
-            error: (error, stackTrace) => const Text('—'),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          const Icon(Icons.chevron_right),
-        ],
-      ),
-    );
-  }
-}
-
 class _AdminDrawer extends StatelessWidget {
   const _AdminDrawer();
 
@@ -531,7 +427,7 @@ class _AdminDrawer extends StatelessWidget {
           const DrawerHeader(
             child: Align(
               alignment: Alignment.bottomLeft,
-              child: Text('Awaken Admin'),
+              child: Text(AppConfig.adminAppName),
             ),
           ),
           _DrawerItem(
@@ -542,23 +438,8 @@ class _AdminDrawer extends StatelessWidget {
           const _DrawerSectionLabel('Content'),
           const _DrawerItem(
             icon: Icons.play_circle_outline,
-            label: 'Sermons & Podcasts',
+            label: 'Sermons & Messages',
             route: AdminRoutes.sermons,
-          ),
-          const _DrawerItem(
-            icon: Icons.event_outlined,
-            label: 'Events',
-            route: AdminRoutes.events,
-          ),
-          const _DrawerItem(
-            icon: Icons.campaign_outlined,
-            label: 'Announcements',
-            route: AdminRoutes.announcements,
-          ),
-          const _DrawerItem(
-            icon: Icons.auto_awesome_outlined,
-            label: 'Prophetic Word & Daily Content',
-            route: AdminRoutes.prophetic,
           ),
           const _DrawerItem(
             icon: Icons.live_tv_outlined,
@@ -566,19 +447,14 @@ class _AdminDrawer extends StatelessWidget {
             route: AdminRoutes.liveStream,
           ),
           const _DrawerItem(
-            icon: Icons.diversity_3_outlined,
-            label: 'Ministries',
-            route: AdminRoutes.ministries,
-          ),
-          const _DrawerItem(
             icon: Icons.menu_book_outlined,
             label: 'Bible Study',
             route: AdminRoutes.bibleStudy,
           ),
           const _DrawerItem(
-            icon: Icons.video_call_outlined,
-            label: 'Video Calls',
-            route: AdminRoutes.videoCalls,
+            icon: Icons.spa_outlined,
+            label: 'Prophetic Seed',
+            route: AdminRoutes.propheticSeed,
           ),
           const _DrawerSectionLabel('Giving'),
           const _DrawerItem(
@@ -587,19 +463,9 @@ class _AdminDrawer extends StatelessWidget {
             route: AdminRoutes.giving,
           ),
           const _DrawerItem(
-            icon: Icons.fact_check_outlined,
-            label: 'Approvals',
-            route: AdminRoutes.approvals,
-          ),
-          const _DrawerItem(
             icon: Icons.people_outline,
             label: 'Users',
             route: AdminRoutes.users,
-          ),
-          const _DrawerItem(
-            icon: Icons.notifications_outlined,
-            label: 'Notifications',
-            route: AdminRoutes.notifications,
           ),
           const _DrawerItem(
             icon: Icons.bar_chart_outlined,

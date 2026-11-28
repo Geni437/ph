@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
+import '../../../../core/widgets/checklist_item.dart';
 import '../../../../core/widgets/max_width_center.dart';
+import '../../../../core/widgets/overline_text.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/bible_study_course.dart';
 import '../../domain/entities/bible_study_lesson.dart';
@@ -80,12 +82,7 @@ class _CourseLessonsScreenState extends ConsumerState<CourseLessonsScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Day ${selected + 1} of ${lessons.length}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                    ),
+                    OverlineText('Day ${selected + 1} of ${lessons.length}'),
                     const SizedBox(height: AppSpacing.lg),
                     _CoverBanner(imageUrl: widget.course.imageUrl),
                     const SizedBox(height: AppSpacing.lg),
@@ -99,6 +96,7 @@ class _CourseLessonsScreenState extends ConsumerState<CourseLessonsScreen> {
                     const SizedBox(height: AppSpacing.lg),
                     _StepList(
                       args: args,
+                      done: completedIds.contains(selectedLesson.id),
                       hasScripture:
                           selectedLesson.scriptureReference?.isNotEmpty ==
                           true,
@@ -161,10 +159,19 @@ class _CoverBanner extends StatelessWidget {
   }
 }
 
+/// The lesson's checklist — per design-handoff/DESIGN_SPEC.md §4's
+/// `ChecklistItem`, re-using the lesson's own completion flag for both
+/// steps (there's no separate per-step completion tracked at the data
+/// layer yet).
 class _StepList extends StatelessWidget {
-  const _StepList({required this.args, required this.hasScripture});
+  const _StepList({
+    required this.args,
+    required this.done,
+    required this.hasScripture,
+  });
 
   final LessonStepArgs args;
+  final bool done;
   final bool hasScripture;
 
   @override
@@ -177,25 +184,25 @@ class _StepList extends StatelessWidget {
         borderRadius: AppRadii.lgRadius,
         border: Border.all(color: scheme.outlineVariant),
       ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          _StepRow(
-            number: 1,
-            label: 'Devotional',
-            trailing: const Text('Start Reading'),
-            showDivider: hasScripture,
+          ChecklistItem(
+            kind: 'Step 1',
+            title: 'Devotional',
+            done: done,
             onTap: () => context.push(
               AppRoutes.bibleStudyLesson(args.course.id, args.lesson.id),
               extra: args,
             ),
           ),
           if (hasScripture)
-            _StepRow(
-              number: 2,
-              label: args.lesson.scriptureReference!.toUpperCase(),
-              trailing: null,
-              showDivider: false,
+            ChecklistItem(
+              kind: 'Step 2',
+              title: 'Scripture',
+              meta: args.lesson.scriptureReference!.toUpperCase(),
+              done: done,
               onTap: () => context.push(
                 AppRoutes.bibleStudyScripture(
                   args.course.id,
@@ -205,69 +212,6 @@ class _StepList extends StatelessWidget {
               ),
             ),
         ],
-      ),
-    );
-  }
-}
-
-class _StepRow extends StatelessWidget {
-  const _StepRow({
-    required this.number,
-    required this.label,
-    required this.trailing,
-    required this.showDivider,
-    required this.onTap,
-  });
-
-  final int number;
-  final String label;
-  final Widget? trailing;
-  final bool showDivider;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TextTheme textTheme = Theme.of(context).textTheme;
-
-    return InkWell(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          border: showDivider
-              ? Border(bottom: BorderSide(color: scheme.outlineVariant))
-              : null,
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 26,
-              height: 26,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: scheme.surfaceContainerHighest,
-              ),
-              alignment: Alignment.center,
-              child: Text('$number', style: textTheme.labelSmall),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(child: Text(label, style: textTheme.bodyLarge)),
-            if (trailing != null) ...[
-              OutlinedButton(
-                onPressed: onTap,
-                style: OutlinedButton.styleFrom(
-                  side: BorderSide(color: scheme.outline),
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: AppRadii.mdRadius,
-                  ),
-                ),
-                child: trailing,
-              ),
-            ] else
-              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
-          ],
-        ),
       ),
     );
   }

@@ -42,6 +42,7 @@ class _MySermonsScreenState extends State<MySermonsScreen>
         children: [
           TabBar(
             controller: _tabController,
+            isScrollable: true,
             tabs: const [
               Tab(text: 'History'),
               Tab(text: 'Bookmarks'),

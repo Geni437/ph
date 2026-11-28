@@ -42,8 +42,18 @@ class AuthScaffold extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Image.asset(
-                    'assets/branding/awaken_lockup_white.png',
-                    width: 180,
+                    'assets/branding/awaken_logo_icon.png',
+                    width: 110,
+                    height: 110,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'AWAKEN CITY CHURCH',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Colors.white,
+                      letterSpacing: 1.5,
+                    ),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   PremiumCard(

@@ -3,14 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theming/app_spacing.dart';
 import '../../../core/widgets/premium_card.dart';
-import '../../../features/admin_console/presentation/providers/admin_announcements_provider.dart';
-import '../../../features/admin_console/presentation/providers/admin_events_provider.dart';
 import '../../../features/admin_console/presentation/providers/admin_overview_provider.dart';
 import '../../../features/admin_console/presentation/providers/admin_sermons_provider.dart';
 import '../../../features/admin_console/presentation/screens/admin_home_screen.dart';
-import '../../../features/admin_console/presentation/widgets/approval_queue_tiles.dart';
-import '../../../features/church_hub/domain/entities/announcement.dart';
-import '../../../features/events/domain/entities/event.dart';
 import '../../../features/giving/domain/entities/admin_gift.dart';
 import '../../../features/giving/domain/entities/gift.dart';
 import '../../../features/giving/presentation/providers/all_gifts_provider.dart';
@@ -21,9 +16,7 @@ import '../../../features/profile/presentation/providers/current_profile_provide
 
 /// The real desktop dashboard — the same underlying overview/content
 /// providers `AdminHomeScreen` uses on mobile (so the two never drift),
-/// laid out for width instead of a single scrolling `ListView`: a wide
-/// stat grid plus a side-by-side pending-approvals panel, both visible
-/// without scrolling on a typical desktop window.
+/// laid out for width instead of a single scrolling `ListView`.
 class DashboardDesktopScreen extends ConsumerWidget {
   const DashboardDesktopScreen({super.key});
 
@@ -63,34 +56,8 @@ class _DashboardBody extends StatelessWidget {
               _TotalUsersTile(),
               _NewUsersTile(),
               _GivingThisMonthTile(),
-              _UpcomingEventsTile(),
               _SermonsThisMonthTile(),
-              _ActiveAnnouncementsTile(),
             ],
-          ),
-          const SizedBox(height: AppSpacing.xxl),
-          Text(
-            'Pending Approvals',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          const SizedBox(
-            width: 480,
-            child: Column(
-              children: [
-                PrayerRequestsQueueRow(),
-                SizedBox(height: AppSpacing.xs),
-                PrayerWallQueueRow(),
-                SizedBox(height: AppSpacing.xs),
-                DreamJournalQueueRow(),
-                SizedBox(height: AppSpacing.xs),
-                TestimoniesQueueRow(),
-                SizedBox(height: AppSpacing.xs),
-                MinistryMembershipQueueRow(),
-                SizedBox(height: AppSpacing.xs),
-                VideoCallsQueueRow(),
-              ],
-            ),
           ),
         ],
       ),
@@ -211,26 +178,6 @@ class _GivingThisMonthTile extends ConsumerWidget {
   }
 }
 
-class _UpcomingEventsTile extends ConsumerWidget {
-  const _UpcomingEventsTile();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return _StatTile(
-      icon: Icons.event_outlined,
-      label: 'Upcoming Events',
-      value: _StatValueText<List<Event>>(
-        asyncValue: ref.watch(adminEventsProvider),
-        builder: (events) {
-          final now = DateTime.now();
-          final count = events.where((e) => e.startsAt.isAfter(now)).length;
-          return '$count';
-        },
-      ),
-    );
-  }
-}
-
 class _SermonsThisMonthTile extends ConsumerWidget {
   const _SermonsThisMonthTile();
 
@@ -249,28 +196,6 @@ class _SermonsThisMonthTile extends ConsumerWidget {
                     s.publishedAt.year == now.year &&
                     s.publishedAt.month == now.month,
               )
-              .length;
-          return '$count';
-        },
-      ),
-    );
-  }
-}
-
-class _ActiveAnnouncementsTile extends ConsumerWidget {
-  const _ActiveAnnouncementsTile();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return _StatTile(
-      icon: Icons.campaign_outlined,
-      label: 'Active Announcements',
-      value: _StatValueText<List<Announcement>>(
-        asyncValue: ref.watch(adminAnnouncementsProvider),
-        builder: (announcements) {
-          final now = DateTime.now();
-          final count = announcements
-              .where((a) => a.expiresAt == null || a.expiresAt!.isAfter(now))
               .length;
           return '$count';
         },

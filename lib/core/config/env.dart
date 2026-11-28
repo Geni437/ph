@@ -13,11 +13,12 @@ abstract final class Env {
   static bool get isSupabaseConfigured =>
       supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty;
 
-  /// Agora's App ID is not secret (unlike the App Certificate, which only
-  /// ever lives in the Supabase Edge Function's environment and is used to
-  /// mint short-lived join tokens) — safe to embed the same way the Stripe
-  /// publishable key is.
-  static const String agoraAppId = String.fromEnvironment('AGORA_APP_ID');
+  /// Base URL of the self-hosted media server (see `server/`) — the
+  /// church's own box today, a data centre later, so this is
+  /// environment config, never hardcoded.
+  static const String mediaServerBaseUrl = String.fromEnvironment(
+    'MEDIA_SERVER_BASE_URL',
+  );
 
-  static bool get isAgoraConfigured => agoraAppId.isNotEmpty;
+  static bool get isMediaServerConfigured => mediaServerBaseUrl.isNotEmpty;
 }

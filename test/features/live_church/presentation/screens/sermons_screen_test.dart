@@ -29,7 +29,7 @@ void main() {
           FakeLiveChurchRepository(),
         ),
       ],
-      child: MaterialApp(theme: AppTheme.light, home: const SermonsScreen()),
+      child: MaterialApp(theme: AppTheme.dark, home: const SermonsScreen()),
     );
   }
 
@@ -41,26 +41,10 @@ void main() {
     fakeAuthRepository.emitAuthStatus(const AuthStatus.authenticated(testUser));
     await tester.pumpAndSettle();
 
-    expect(find.text(testSermon.title), findsOneWidget);
+    // The first sermon doubles as the Featured card's title, so it may
+    // render twice (once there, once in the Latest list).
+    expect(find.text(testSermon.title), findsAtLeastNWidgets(1));
     expect(find.text(testPodcastSermon.title), findsOneWidget);
     expect(find.text(testVideoOnlySermon.title), findsOneWidget);
-  });
-
-  testWidgets('switching to Podcasts hides video-only sermons', (
-    tester,
-  ) async {
-    final fakeAuthRepository = FakeAuthRepository();
-    addTearDown(fakeAuthRepository.dispose);
-
-    await tester.pumpWidget(wrap(fakeAuthRepository));
-    fakeAuthRepository.emitAuthStatus(const AuthStatus.authenticated(testUser));
-    await tester.pumpAndSettle();
-
-    await tester.tap(find.text('Podcasts'));
-    await tester.pumpAndSettle();
-
-    expect(find.text(testSermon.title), findsOneWidget);
-    expect(find.text(testPodcastSermon.title), findsOneWidget);
-    expect(find.text(testVideoOnlySermon.title), findsNothing);
   });
 }

@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$SermonsFilterState {
 
- String get searchQuery; String? get categoryId; SermonsTab get tab;
+ String get searchQuery; String? get categoryId; SermonsTab get tab; SermonsSortBy get sortBy;
 /// Create a copy of SermonsFilterState
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $SermonsFilterStateCopyWith<SermonsFilterState> get copyWith => _$SermonsFilterS
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SermonsFilterState&&(identical(other.searchQuery, searchQuery) || other.searchQuery == searchQuery)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.tab, tab) || other.tab == tab));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SermonsFilterState&&(identical(other.searchQuery, searchQuery) || other.searchQuery == searchQuery)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.tab, tab) || other.tab == tab)&&(identical(other.sortBy, sortBy) || other.sortBy == sortBy));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,searchQuery,categoryId,tab);
+int get hashCode => Object.hash(runtimeType,searchQuery,categoryId,tab,sortBy);
 
 @override
 String toString() {
-  return 'SermonsFilterState(searchQuery: $searchQuery, categoryId: $categoryId, tab: $tab)';
+  return 'SermonsFilterState(searchQuery: $searchQuery, categoryId: $categoryId, tab: $tab, sortBy: $sortBy)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $SermonsFilterStateCopyWith<$Res>  {
   factory $SermonsFilterStateCopyWith(SermonsFilterState value, $Res Function(SermonsFilterState) _then) = _$SermonsFilterStateCopyWithImpl;
 @useResult
 $Res call({
- String searchQuery, String? categoryId, SermonsTab tab
+ String searchQuery, String? categoryId, SermonsTab tab, SermonsSortBy sortBy
 });
 
 
@@ -62,12 +62,13 @@ class _$SermonsFilterStateCopyWithImpl<$Res>
 
 /// Create a copy of SermonsFilterState
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? searchQuery = null,Object? categoryId = freezed,Object? tab = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? searchQuery = null,Object? categoryId = freezed,Object? tab = null,Object? sortBy = null,}) {
   return _then(_self.copyWith(
 searchQuery: null == searchQuery ? _self.searchQuery : searchQuery // ignore: cast_nullable_to_non_nullable
 as String,categoryId: freezed == categoryId ? _self.categoryId : categoryId // ignore: cast_nullable_to_non_nullable
 as String?,tab: null == tab ? _self.tab : tab // ignore: cast_nullable_to_non_nullable
-as SermonsTab,
+as SermonsTab,sortBy: null == sortBy ? _self.sortBy : sortBy // ignore: cast_nullable_to_non_nullable
+as SermonsSortBy,
   ));
 }
 
@@ -149,10 +150,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String searchQuery,  String? categoryId,  SermonsTab tab)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String searchQuery,  String? categoryId,  SermonsTab tab,  SermonsSortBy sortBy)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _SermonsFilterState() when $default != null:
-return $default(_that.searchQuery,_that.categoryId,_that.tab);case _:
+return $default(_that.searchQuery,_that.categoryId,_that.tab,_that.sortBy);case _:
   return orElse();
 
 }
@@ -170,10 +171,10 @@ return $default(_that.searchQuery,_that.categoryId,_that.tab);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String searchQuery,  String? categoryId,  SermonsTab tab)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String searchQuery,  String? categoryId,  SermonsTab tab,  SermonsSortBy sortBy)  $default,) {final _that = this;
 switch (_that) {
 case _SermonsFilterState():
-return $default(_that.searchQuery,_that.categoryId,_that.tab);}
+return $default(_that.searchQuery,_that.categoryId,_that.tab,_that.sortBy);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -187,10 +188,10 @@ return $default(_that.searchQuery,_that.categoryId,_that.tab);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String searchQuery,  String? categoryId,  SermonsTab tab)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String searchQuery,  String? categoryId,  SermonsTab tab,  SermonsSortBy sortBy)?  $default,) {final _that = this;
 switch (_that) {
 case _SermonsFilterState() when $default != null:
-return $default(_that.searchQuery,_that.categoryId,_that.tab);case _:
+return $default(_that.searchQuery,_that.categoryId,_that.tab,_that.sortBy);case _:
   return null;
 
 }
@@ -202,12 +203,13 @@ return $default(_that.searchQuery,_that.categoryId,_that.tab);case _:
 
 
 class _SermonsFilterState implements SermonsFilterState {
-  const _SermonsFilterState({this.searchQuery = '', this.categoryId, this.tab = SermonsTab.sermons});
+  const _SermonsFilterState({this.searchQuery = '', this.categoryId, this.tab = SermonsTab.sermons, this.sortBy = SermonsSortBy.newest});
   
 
 @override@JsonKey() final  String searchQuery;
 @override final  String? categoryId;
 @override@JsonKey() final  SermonsTab tab;
+@override@JsonKey() final  SermonsSortBy sortBy;
 
 /// Create a copy of SermonsFilterState
 /// with the given fields replaced by the non-null parameter values.
@@ -219,16 +221,16 @@ _$SermonsFilterStateCopyWith<_SermonsFilterState> get copyWith => __$SermonsFilt
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SermonsFilterState&&(identical(other.searchQuery, searchQuery) || other.searchQuery == searchQuery)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.tab, tab) || other.tab == tab));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SermonsFilterState&&(identical(other.searchQuery, searchQuery) || other.searchQuery == searchQuery)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.tab, tab) || other.tab == tab)&&(identical(other.sortBy, sortBy) || other.sortBy == sortBy));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,searchQuery,categoryId,tab);
+int get hashCode => Object.hash(runtimeType,searchQuery,categoryId,tab,sortBy);
 
 @override
 String toString() {
-  return 'SermonsFilterState(searchQuery: $searchQuery, categoryId: $categoryId, tab: $tab)';
+  return 'SermonsFilterState(searchQuery: $searchQuery, categoryId: $categoryId, tab: $tab, sortBy: $sortBy)';
 }
 
 
@@ -239,7 +241,7 @@ abstract mixin class _$SermonsFilterStateCopyWith<$Res> implements $SermonsFilte
   factory _$SermonsFilterStateCopyWith(_SermonsFilterState value, $Res Function(_SermonsFilterState) _then) = __$SermonsFilterStateCopyWithImpl;
 @override @useResult
 $Res call({
- String searchQuery, String? categoryId, SermonsTab tab
+ String searchQuery, String? categoryId, SermonsTab tab, SermonsSortBy sortBy
 });
 
 
@@ -256,12 +258,13 @@ class __$SermonsFilterStateCopyWithImpl<$Res>
 
 /// Create a copy of SermonsFilterState
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? searchQuery = null,Object? categoryId = freezed,Object? tab = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? searchQuery = null,Object? categoryId = freezed,Object? tab = null,Object? sortBy = null,}) {
   return _then(_SermonsFilterState(
 searchQuery: null == searchQuery ? _self.searchQuery : searchQuery // ignore: cast_nullable_to_non_nullable
 as String,categoryId: freezed == categoryId ? _self.categoryId : categoryId // ignore: cast_nullable_to_non_nullable
 as String?,tab: null == tab ? _self.tab : tab // ignore: cast_nullable_to_non_nullable
-as SermonsTab,
+as SermonsTab,sortBy: null == sortBy ? _self.sortBy : sortBy // ignore: cast_nullable_to_non_nullable
+as SermonsSortBy,
   ));
 }
 

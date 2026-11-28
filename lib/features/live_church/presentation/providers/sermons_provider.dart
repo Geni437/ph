@@ -42,6 +42,8 @@ Map<String, dynamic> _sermonToJson(Sermon sermon) => {
   'audioUrl': sermon.audioUrl,
   'durationSeconds': sermon.durationSeconds,
   'isFeatured': sermon.isFeatured,
+  'viewCount': sermon.viewCount,
+  'isLiveRecording': sermon.isLiveRecording,
 };
 
 Sermon _sermonFromJson(Map<String, dynamic> json) => Sermon(
@@ -58,4 +60,6 @@ Sermon _sermonFromJson(Map<String, dynamic> json) => Sermon(
   audioUrl: json['audioUrl'] as String?,
   durationSeconds: json['durationSeconds'] as int?,
   isFeatured: json['isFeatured'] as bool? ?? false,
+  viewCount: json['viewCount'] as int? ?? 0,
+  isLiveRecording: json['isLiveRecording'] as bool? ?? false,
 );

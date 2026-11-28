@@ -8,9 +8,6 @@ import '../../../../core/widgets/premium_app_bar.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../giving/domain/entities/gift.dart';
 import '../../../giving/presentation/providers/all_gifts_provider.dart';
-import '../providers/admin_announcements_provider.dart';
-import '../providers/admin_events_provider.dart';
-import '../providers/admin_sermons_provider.dart';
 import '../providers/admin_users_provider.dart';
 
 const List<String> _monthAbbrevs = [
@@ -45,8 +42,6 @@ class ReportsAdminScreen extends StatelessWidget {
               title: 'New Members — Last 6 Months',
               child: _NewUsersChart(),
             ),
-            SizedBox(height: AppSpacing.lg),
-            _ChartSection(title: 'Content Published', child: _ContentMixChart()),
           ],
         ),
       ),
@@ -138,36 +133,6 @@ class _NewUsersChart extends ConsumerWidget {
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stackTrace) => const _ChartError(),
-    );
-  }
-}
-
-class _ContentMixChart extends ConsumerWidget {
-  const _ContentMixChart();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final asyncSermons = ref.watch(adminSermonsProvider);
-    final asyncEvents = ref.watch(adminEventsProvider);
-    final asyncAnnouncements = ref.watch(adminAnnouncementsProvider);
-
-    if (asyncSermons.isLoading || asyncEvents.isLoading || asyncAnnouncements.isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (asyncSermons.hasError || asyncEvents.hasError || asyncAnnouncements.hasError) {
-      return const _ChartError();
-    }
-
-    final values = [
-      (asyncSermons.value?.length ?? 0).toDouble(),
-      (asyncEvents.value?.length ?? 0).toDouble(),
-      (asyncAnnouncements.value?.length ?? 0).toDouble(),
-    ];
-
-    return _SimpleBarChart(
-      labels: const ['Sermons', 'Events', 'Announcements'],
-      values: values,
-      valueLabel: (v) => v.toStringAsFixed(0),
     );
   }
 }

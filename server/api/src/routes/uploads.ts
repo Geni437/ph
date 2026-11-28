@@ -1,0 +1,67 @@
+import { rename, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { FastifyInstance } from 'fastify';
+import { Server as TusServer, EVENTS } from '@tus/server';
+import { FileStore } from '@tus/file-store';
+import { uploadsDir, filesDir } from '../config.js';
+import { markMediaItemReady } from '../db/media_items.js';
+
+// Resumable upload endpoint for multi-GB sermon/message files over a
+// church-office-grade upload connection — hand-rolling chunked upload
+// correctly (retries, out-of-order chunks, resume-after-disconnect) is a
+// solved problem; tus is the standard protocol for it, so we lean on
+// `@tus/server` rather than reinventing it.
+//
+// A tus upload is created with metadata.mediaItemId pointing at a row
+// already created via `POST /api/media` (status: 'processing'). On finish,
+// the file is moved out of tus's own upload directory into permanent
+// storage and the row flips to 'ready'.
+const tusServer = new TusServer({
+  path: '/uploads',
+  datastore: new FileStore({ directory: uploadsDir }),
+  respectForwardedHeaders: true,
+});
+
+tusServer.on(EVENTS.POST_FINISH, async (_req, _res, upload) => {
+  const mediaItemId = upload.metadata?.mediaItemId;
+  if (!mediaItemId) {
+    // Not every tus upload need be tied to a media_items row (future
+    // upload flows may reuse this endpoint) — nothing to reconcile here.
+    return;
+  }
+
+  const uploadedPath = join(uploadsDir, upload.id);
+  const originalName = upload.metadata?.filename ?? upload.id;
+  const extMatch = /\.[a-zA-Z0-9]+$/.exec(originalName);
+  const ext = extMatch ? extMatch[0] : '';
+  const finalPath = join(filesDir, `${mediaItemId}${ext}`);
+
+  await rename(uploadedPath, finalPath);
+  // tus also writes a `${id}.json` metadata sidecar next to the upload —
+  // left behind in uploadsDir intentionally, harmless, useful for debugging.
+  const { size } = await stat(finalPath);
+
+  await markMediaItemReady(mediaItemId, {
+    filePath: `files/${mediaItemId}${ext}`,
+    fileSizeBytes: size,
+    mimeType: upload.metadata?.filetype ?? 'application/octet-stream',
+  });
+});
+
+export async function uploadRoutes(app: FastifyInstance) {
+  // tus uses `application/offset+octet-stream` for chunk PATCHes, which
+  // Fastify doesn't know how to parse by default — tell it to pass the
+  // raw stream through untouched so @tus/server can read it itself.
+  app.addContentTypeParser('application/offset+octet-stream', (_req, payload, done) => {
+    done(null, payload);
+  });
+
+  app.all('/uploads', (request, reply) => {
+    reply.hijack();
+    tusServer.handle(request.raw, reply.raw);
+  });
+  app.all('/uploads/*', (request, reply) => {
+    reply.hijack();
+    tusServer.handle(request.raw, reply.raw);
+  });
+}

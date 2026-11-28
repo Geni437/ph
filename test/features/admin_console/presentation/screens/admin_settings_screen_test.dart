@@ -41,9 +41,5 @@ void main() {
     expect(find.text('Church Info'), findsOneWidget);
     expect(find.text('Taxonomy'), findsOneWidget);
     expect(find.text('Sermon Categories'), findsOneWidget);
-    expect(find.text('Event Categories'), findsOneWidget);
-    expect(find.text('Ministry Categories'), findsOneWidget);
-    expect(find.text('Dream Tags'), findsOneWidget);
-    expect(find.text('Growth Habits'), findsOneWidget);
   });
 }

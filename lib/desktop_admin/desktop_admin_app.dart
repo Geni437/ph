@@ -9,7 +9,7 @@ import 'routing/desktop_admin_router.dart';
 import 'theme/desktop_theme.dart';
 
 /// The Windows desktop admin app's root widget. Mounted instead of
-/// `AwakenAdminApp` (see `admin_app.dart`) when running on
+/// `AdminApp` (see `admin_app.dart`) when running on
 /// `TargetPlatform.windows` — same auth/business logic underneath via the
 /// shared providers, but its own router and a desktop-shaped shell instead
 /// of stretching the mobile screens.

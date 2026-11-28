@@ -11,6 +11,7 @@ import '../../../../core/widgets/premium_card.dart';
 import '../../../auth/presentation/providers/current_user_id_provider.dart';
 import '../../../profile/domain/entities/profile.dart';
 import '../../domain/entities/admin_user.dart';
+import '../providers/admin_password_reset_view_model.dart';
 import '../providers/admin_users_provider.dart';
 import '../providers/user_role_view_model.dart';
 
@@ -77,6 +78,28 @@ class _UserTile extends ConsumerWidget {
     }
   }
 
+  Future<void> _confirmResetPassword(BuildContext context, WidgetRef ref) async {
+    final String? email = user.email;
+    if (email == null) return;
+    final String name = user.displayName ?? email;
+    final bool confirmed = await showAdminConfirmDialog(
+      context,
+      title: 'Send password reset email?',
+      message: '$name will get an email with a link to set a new password.',
+    );
+    if (!confirmed) return;
+    await ref
+        .read(adminPasswordResetViewModelProvider(user.id).notifier)
+        .sendResetEmail(email);
+    if (!context.mounted) return;
+    final state = ref.read(adminPasswordResetViewModelProvider(user.id));
+    if (!state.hasError) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Reset email sent to $email.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
@@ -89,6 +112,17 @@ class _UserTile extends ConsumerWidget {
     // to its old role with no explanation, which reads as "nothing
     // happened" rather than a real, surfaced error.
     ref.listen(userRoleViewModelProvider(user.id), (previous, next) {
+      final Object? error = next.error;
+      if (error is Failure) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(failureMessage(error))),
+        );
+      }
+    });
+    final bool isResettingPassword = ref.watch(
+      adminPasswordResetViewModelProvider(user.id).select((state) => state.isLoading),
+    );
+    ref.listen(adminPasswordResetViewModelProvider(user.id), (previous, next) {
       final Object? error = next.error;
       if (error is Failure) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -183,6 +217,21 @@ class _UserTile extends ConsumerWidget {
                 ],
               ),
             ),
+          if (user.email != null) ...[
+            const SizedBox(width: AppSpacing.xs),
+            if (isResettingPassword)
+              const SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              IconButton(
+                tooltip: 'Send password reset email',
+                icon: const Icon(Icons.lock_reset_outlined),
+                onPressed: () => _confirmResetPassword(context, ref),
+              ),
+          ],
         ],
       ),
     );

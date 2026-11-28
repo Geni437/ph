@@ -1,85 +1,61 @@
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/routing/app_routes.dart';
-import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
-import '../../../../core/widgets/premium_card.dart';
-import '../../domain/entities/live_stream_status.dart';
-import '../providers/live_stream_status_provider.dart';
+import '../../../../core/widgets/hero_card.dart';
+import '../../../../core/widgets/overline_text.dart';
+import '../../../../core/widgets/premium_button.dart';
+import '../../domain/entities/live_tv_segment.dart';
+import '../providers/live_tv_segments_provider.dart';
 import 'dashboard_async_section.dart';
 
-/// Renders nothing when not live, so it never occupies dashboard space
-/// with an inert banner. Tappable when live, navigating to `/live`.
+/// Always occupies dashboard space, live or not — a hero card, service
+/// title/meta, and a CTA, per design-handoff/DESIGN_SPEC.md §5.1. Shows a
+/// "nothing live right now" placeholder instead of disappearing when there
+/// is no live segment, so Home always has a Live Service section to show.
+///
+/// Reads [liveTvSegmentsProvider] (live segment first, if any) rather than
+/// the old singleton `live_stream_status` row — see `LiveTvSegment`'s doc
+/// comment for why that was replaced.
 class LiveStreamBanner extends ConsumerWidget {
   const LiveStreamBanner({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final asyncValue = ref.watch(liveStreamStatusProvider);
-    return DashboardAsyncSection<LiveStreamStatus>(
+    final asyncValue = ref.watch(liveTvSegmentsProvider);
+    return DashboardAsyncSection<List<LiveTvSegment>>(
       value: asyncValue,
-      onRetry: () => ref.invalidate(liveStreamStatusProvider),
+      onRetry: () => ref.invalidate(liveTvSegmentsProvider),
       loadingHeight: 0,
-      builder: (context, status) {
-        if (!status.isLive) return const SizedBox.shrink();
-        final ColorScheme scheme = Theme.of(context).colorScheme;
-        final TextTheme textTheme = Theme.of(context).textTheme;
+      builder: (context, segments) {
+        final LiveTvSegment? live = segments.where((s) => s.isLive).firstOrNull;
+        final bool isLive = live != null;
 
-        return PremiumCard(
-          variant: PremiumCardVariant.gradient,
-          onTap: () => context.push(AppRoutes.live),
-          child: Row(
-            children: [
-              Container(
-                width: 10,
-                height: 10,
-                decoration: BoxDecoration(
-                  color: scheme.error,
-                  shape: BoxShape.circle,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'LIVE NOW',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onPrimary,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (status.title != null)
-                      Text(
-                        status.title!,
-                        style: textTheme.titleSmall?.copyWith(
-                          color: scheme.onPrimary,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              if (status.thumbnailUrl != null)
-                ClipRRect(
-                  borderRadius: AppRadii.smRadius,
-                  child: CachedNetworkImage(
-                    imageUrl: status.thumbnailUrl!,
-                    width: 40,
-                    height: 40,
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) =>
-                        const SizedBox(width: 40, height: 40),
-                    errorWidget: (context, url, error) =>
-                        const SizedBox(width: 40, height: 40),
-                  ),
-                ),
-            ],
-          ),
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            HeroCard(
+              logoAsset: 'assets/branding/awaken_logo_icon.png',
+              isLive: isLive,
+              onTapPlay: () => context.push(AppRoutes.live),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            const OverlineText('Live service'),
+            const SizedBox(height: 2),
+            Text(
+              isLive
+                  ? (live.title ?? 'Sunday Service')
+                  : 'No service streaming right now',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            PremiumButton(
+              label: isLive ? 'Join the live service' : 'View service times',
+              onPressed: () => context.push(AppRoutes.live),
+            ),
+          ],
         );
       },
     );

@@ -102,4 +102,11 @@ class LiveChurchRemoteDataSource {
   Future<void> deleteSermonRow(String sermonId) {
     return _client.from('sermons').delete().eq('id', sermonId);
   }
+
+  Future<void> incrementViewCount(String sermonId) {
+    return _client.rpc<void>(
+      'increment_sermon_view_count',
+      params: {'p_sermon_id': sermonId},
+    );
+  }
 }

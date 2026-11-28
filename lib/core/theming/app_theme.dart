@@ -42,13 +42,14 @@ abstract final class AppTheme {
       cardTheme: CardThemeData(
         color: scheme.surfaceContainer,
         elevation: 0,
-        shape: const RoundedRectangleBorder(borderRadius: AppRadii.lgRadius),
+        shape: const RoundedRectangleBorder(borderRadius: AppRadii.cardRadius),
         clipBehavior: Clip.antiAlias,
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
+          minimumSize: const Size.fromHeight(54),
           shape: const RoundedRectangleBorder(
-            borderRadius: AppRadii.pillRadius,
+            borderRadius: AppRadii.buttonRadius,
           ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
           textStyle: textTheme.labelLarge,
@@ -56,8 +57,9 @@ abstract final class AppTheme {
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
           shape: const RoundedRectangleBorder(
-            borderRadius: AppRadii.pillRadius,
+            borderRadius: AppRadii.cardSmRadius,
           ),
           side: BorderSide(color: scheme.outline),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),

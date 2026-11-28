@@ -4,9 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theming/app_spacing.dart';
 import '../../../core/widgets/premium_card.dart';
-import '../../../features/admin_console/presentation/providers/admin_announcements_provider.dart';
-import '../../../features/admin_console/presentation/providers/admin_events_provider.dart';
-import '../../../features/admin_console/presentation/providers/admin_sermons_provider.dart';
 import '../../../features/admin_console/presentation/providers/admin_users_provider.dart';
 import '../../../features/giving/domain/entities/gift.dart';
 import '../../../features/giving/presentation/providers/all_gifts_provider.dart';
@@ -79,13 +76,6 @@ class _ReportsDesktopScreenState extends State<ReportsDesktopScreen> {
                   child: _ChartSection(
                     title: 'New Members — Last $_monthsRange Months',
                     child: _NewUsersChart(monthsRange: _monthsRange),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.lg),
-                const Expanded(
-                  child: _ChartSection(
-                    title: 'Content Published',
-                    child: _ContentMixChart(),
                   ),
                 ),
               ],
@@ -185,36 +175,6 @@ class _NewUsersChart extends ConsumerWidget {
       },
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, stackTrace) => const _ChartError(),
-    );
-  }
-}
-
-class _ContentMixChart extends ConsumerWidget {
-  const _ContentMixChart();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final asyncSermons = ref.watch(adminSermonsProvider);
-    final asyncEvents = ref.watch(adminEventsProvider);
-    final asyncAnnouncements = ref.watch(adminAnnouncementsProvider);
-
-    if (asyncSermons.isLoading || asyncEvents.isLoading || asyncAnnouncements.isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (asyncSermons.hasError || asyncEvents.hasError || asyncAnnouncements.hasError) {
-      return const _ChartError();
-    }
-
-    final values = [
-      (asyncSermons.value?.length ?? 0).toDouble(),
-      (asyncEvents.value?.length ?? 0).toDouble(),
-      (asyncAnnouncements.value?.length ?? 0).toDouble(),
-    ];
-
-    return _SimpleBarChart(
-      labels: const ['Sermons', 'Events', 'Announcements'],
-      values: values,
-      valueLabel: (v) => v.toStringAsFixed(0),
     );
   }
 }

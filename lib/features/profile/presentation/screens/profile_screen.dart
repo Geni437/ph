@@ -16,25 +16,30 @@ import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_card.dart';
 import '../../../../core/widgets/premium_confirm_sheet.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
+import '../../../../core/widgets/premium_toggle.dart';
 import '../../../auth/data/repositories/auth_repository_impl.dart';
-import '../../../dream_journal/presentation/providers/my_dream_entries_provider.dart';
-import '../../../events/presentation/providers/my_upcoming_events_provider.dart';
-import '../../../prayer_requests/presentation/providers/my_prayer_requests_provider.dart';
-import '../../../testimony_tracker/presentation/providers/my_testimonies_provider.dart';
+import '../../../auth/domain/entities/auth_status.dart';
+import '../../../auth/presentation/providers/auth_state_provider.dart';
 import '../../domain/entities/profile.dart';
 import '../providers/avatar_update_view_model.dart';
 import '../providers/current_profile_provider.dart';
 
-/// The Profile tab — a genuine account screen the app didn't have
-/// before this redesign. Hosts the identity summary, a stat grid over
-/// the signed-in user's own activity, a directory of "My X" screens,
-/// and the two controls (theme toggle, sign out) that used to live in
-/// Home's app bar.
+/// Account access — reached from the header icon on Home, not its own
+/// tab, per design-handoff/DESIGN_SPEC.md (no Profile tab in the 5-tab
+/// spec). Hosts the identity summary, a small "My X" directory, and the
+/// theme toggle + sign out.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final AuthStatus authStatus =
+        ref.watch(authStateChangesProvider).value ?? const AuthStatus.unknown();
+
+    if (authStatus is! AuthStatusAuthenticated) {
+      return const _SignedOutProfileScreen();
+    }
+
     final asyncProfile = ref.watch(currentProfileProvider);
 
     return PremiumScaffold(
@@ -66,8 +71,6 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              const _ProfileStatsGrid(),
               const SizedBox(height: AppSpacing.lg),
               const _ProfileRowList(),
               const SizedBox(height: AppSpacing.lg),
@@ -105,6 +108,64 @@ class ProfileScreen extends ConsumerWidget {
     if (confirmed) {
       await ref.read(authRepositoryProvider).signOut();
     }
+  }
+}
+
+/// Shown instead of the full Profile screen whenever no one is signed
+/// in — reachable now that the login wall is gone, so this is the first
+/// time a guest can land here, not an edge case.
+class _SignedOutProfileScreen extends StatelessWidget {
+  const _SignedOutProfileScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return PremiumScaffold(
+      title: 'Profile',
+      large: true,
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: MaxWidthCenter(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.person_outline,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'Sign in to your account',
+                  style: Theme.of(context).textTheme.titleLarge,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  'Save sermons, track your giving, and pick up your Bible '
+                  'Study plans where you left off.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xl),
+                PremiumButton(
+                  label: 'Sign In',
+                  onPressed: () => context.push(AppRoutes.login),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                PremiumButton(
+                  label: 'Create Account',
+                  variant: PremiumButtonVariant.secondary,
+                  onPressed: () => context.push(AppRoutes.register),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -173,96 +234,13 @@ class _ProfileHeader extends ConsumerWidget {
   }
 }
 
-/// A 4-stat summary over the signed-in user's own activity — reuses each
-/// "My X" screen's existing provider rather than a dedicated count
-/// endpoint, since each list is already small enough to fetch in full.
-class _ProfileStatsGrid extends ConsumerWidget {
-  const _ProfileStatsGrid();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final int? prayers = ref.watch(myPrayerRequestsProvider).value?.length;
-    final int? testimonies = ref.watch(myTestimoniesProvider).value?.length;
-    final int? dreams = ref.watch(myDreamEntriesProvider).value?.length;
-    final int? events = ref.watch(myUpcomingEventsProvider).value?.length;
-
-    final List<(String, int?)> stats = [
-      ('Prayers', prayers),
-      ('Testimonies', testimonies),
-      ('Dreams', dreams),
-      ('Events', events),
-    ];
-
-    return Row(
-      children: [
-        for (int i = 0; i < stats.length; i++) ...[
-          if (i != 0) const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: _StatTile(label: stats[i].$1, value: stats[i].$2),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-class _StatTile extends StatelessWidget {
-  const _StatTile({required this.label, required this.value});
-
-  final String label;
-  final int? value;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainer,
-        borderRadius: AppRadii.mdRadius,
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(value?.toString() ?? '–', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The directory of "My X" screens and other sections that don't have
-/// their own bottom-nav tab (Ministries and Growth Tracker aren't part
-/// of the 2026-08-17 redesign's screen set, but stay reachable here
-/// rather than being dropped from the app).
+/// The small directory of "My X" screens that don't have their own
+/// bottom-nav tab.
 class _ProfileRowList extends StatelessWidget {
   const _ProfileRowList();
 
   static const List<(IconData, String, String)> _rows = [
-    (
-      Icons.volunteer_activism_outlined,
-      'My Prayer Requests',
-      AppRoutes.myPrayerRequests,
-    ),
-    (Icons.auto_stories_outlined, 'My Testimonies', AppRoutes.myTestimonies),
-    (Icons.nightlight_outlined, 'Dream Journal', AppRoutes.dreamJournal),
-    (Icons.event_available_outlined, 'My Events', AppRoutes.myEvents),
     (Icons.bookmark_outline, 'Saved Sermons', AppRoutes.mySermons),
-    (Icons.groups_outlined, 'Ministries', AppRoutes.ministries),
-    (
-      Icons.self_improvement_outlined,
-      'Growth Tracker',
-      AppRoutes.growthTracker,
-    ),
     (Icons.receipt_long_outlined, 'Giving History', AppRoutes.givingHistory),
   ];
 
@@ -353,7 +331,7 @@ class _ThemeToggleCard extends ConsumerWidget {
           Expanded(
             child: Text('Dark Mode', style: Theme.of(context).textTheme.bodyLarge),
           ),
-          Switch(
+          PremiumToggle(
             value: isDark,
             onChanged: (_) =>
                 ref.read(appThemeModeProvider.notifier).toggleLightDark(),

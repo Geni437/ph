@@ -24,4 +24,22 @@ class FakeScriptureRepository implements ScriptureRepository {
       ),
     );
   }
+
+  @override
+  Future<Result<ScripturePassage>> getChapter(String book, int chapter) async {
+    final String reference = '$book $chapter';
+    requestedReferences.add(reference);
+    final failure = failureToReturn;
+    if (failure != null) return Result.failure(failure);
+    return Result.success(
+      ScripturePassage(
+        reference: reference,
+        translationName: 'WEB',
+        verses: [
+          ScriptureVerse(number: 1, text: 'Text for $reference verse 1.'),
+          ScriptureVerse(number: 2, text: 'Text for $reference verse 2.'),
+        ],
+      ),
+    );
+  }
 }

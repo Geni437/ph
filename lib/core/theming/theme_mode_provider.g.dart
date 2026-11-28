@@ -9,17 +9,23 @@ part of 'theme_mode_provider.dart';
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
 /// Persists the user's [ThemeMode] choice (system/light/dark) across app
-/// launches. Defaults to [ThemeMode.system] until a preference is saved.
+/// launches. Defaults to [ThemeMode.light] until a preference is saved —
+/// the Awaken City Church rebrand is light-by-default; dark is an opt-in
+/// toggle, not the primary look.
 
 @ProviderFor(AppThemeMode)
 final appThemeModeProvider = AppThemeModeProvider._();
 
 /// Persists the user's [ThemeMode] choice (system/light/dark) across app
-/// launches. Defaults to [ThemeMode.system] until a preference is saved.
+/// launches. Defaults to [ThemeMode.light] until a preference is saved —
+/// the Awaken City Church rebrand is light-by-default; dark is an opt-in
+/// toggle, not the primary look.
 final class AppThemeModeProvider
     extends $NotifierProvider<AppThemeMode, ThemeMode> {
   /// Persists the user's [ThemeMode] choice (system/light/dark) across app
-  /// launches. Defaults to [ThemeMode.system] until a preference is saved.
+  /// launches. Defaults to [ThemeMode.light] until a preference is saved —
+  /// the Awaken City Church rebrand is light-by-default; dark is an opt-in
+  /// toggle, not the primary look.
   AppThemeModeProvider._()
     : super(
         from: null,
@@ -47,10 +53,12 @@ final class AppThemeModeProvider
   }
 }
 
-String _$appThemeModeHash() => r'66a7d023469b06bb4815ae3b16ceee73fb1d10e8';
+String _$appThemeModeHash() => r'99835409ef0dd0edecbdb15009917fbdfdb740ea';
 
 /// Persists the user's [ThemeMode] choice (system/light/dark) across app
-/// launches. Defaults to [ThemeMode.system] until a preference is saved.
+/// launches. Defaults to [ThemeMode.light] until a preference is saved —
+/// the Awaken City Church rebrand is light-by-default; dark is an opt-in
+/// toggle, not the primary look.
 
 abstract class _$AppThemeMode extends $Notifier<ThemeMode> {
   ThemeMode build();

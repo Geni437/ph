@@ -41,7 +41,7 @@ final class SermonsFilterProvider
   }
 }
 
-String _$sermonsFilterHash() => r'd900316a5c5657762e74dd787718159ebb795b9d';
+String _$sermonsFilterHash() => r'414d7817c0e35abe55a1f2cfb37c181c9bc307c9';
 
 abstract class _$SermonsFilter extends $Notifier<SermonsFilterState> {
   SermonsFilterState build();
@@ -111,4 +111,4 @@ final class FilteredSermonsProvider
   }
 }
 
-String _$filteredSermonsHash() => r'ebda7b6fa16a52d57d41a71dbeafc8da53401e9c';
+String _$filteredSermonsHash() => r'b66e32a10c2130e0fef0be4b27a0908aef8c94dd';

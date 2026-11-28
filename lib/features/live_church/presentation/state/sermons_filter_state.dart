@@ -6,11 +6,14 @@ part 'sermons_filter_state.freezed.dart';
 /// filtered to audio-first content (see [SermonsTab.podcasts]).
 enum SermonsTab { sermons, podcasts }
 
+enum SermonsSortBy { newest, mostPopular }
+
 @freezed
 sealed class SermonsFilterState with _$SermonsFilterState {
   const factory SermonsFilterState({
     @Default('') String searchQuery,
     String? categoryId,
     @Default(SermonsTab.sermons) SermonsTab tab,
+    @Default(SermonsSortBy.newest) SermonsSortBy sortBy,
   }) = _SermonsFilterState;
 }

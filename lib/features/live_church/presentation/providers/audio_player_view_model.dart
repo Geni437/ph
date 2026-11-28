@@ -81,6 +81,7 @@ class AudioPlayerViewModel extends _$AudioPlayerViewModel {
         _progressSaveInterval,
         (_) => _saveProgress(),
       );
+      unawaited(ref.read(liveChurchRepositoryProvider).incrementViewCount(sermon.id));
     } on Object {
       state = state.copyWith(
         errorMessage: "Couldn't play this sermon. Check your connection.",

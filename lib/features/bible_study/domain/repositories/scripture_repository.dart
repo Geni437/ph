@@ -8,4 +8,10 @@ abstract class ScriptureRepository {
   /// fetched — the public API this hits resolves one reference per
   /// call.
   Future<Result<ScripturePassage>> getPassage(String reference);
+
+  /// The standalone Bible reader's own fetch — a full chapter by book
+  /// name and chapter number, kept separate from [getPassage] so the
+  /// admin-citation lookup flow's caching/error semantics never couple
+  /// to the reader's.
+  Future<Result<ScripturePassage>> getChapter(String book, int chapter);
 }

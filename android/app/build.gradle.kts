@@ -82,6 +82,18 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+            // R8 code shrinking + obfuscation. `proguard-android-optimize.txt`
+            // (not the plain `proguard-android.txt`) so R8 actually runs its
+            // optimization passes, not just shrinking. Resource shrinking
+            // requires minification to be on (AGP hard constraint) -- see
+            // proguard-rules.pro for the keep rules this needs against our
+            // native/reflection-sensitive plugins (Agora, Play Billing, etc).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 }

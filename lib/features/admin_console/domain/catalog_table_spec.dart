@@ -101,66 +101,13 @@ const CatalogTableSpec sermonCategoriesSpec = CatalogTableSpec(
   ],
 );
 
-const CatalogTableSpec eventCategoriesSpec = CatalogTableSpec(
-  tableKey: 'event-categories',
-  table: 'event_categories',
-  singularLabel: 'Event Category',
-  pluralLabel: 'Event Categories',
-  titleColumn: 'name',
-  fields: [
-    CatalogFieldSpec(column: 'name', label: 'Name', type: CatalogFieldType.text),
-    CatalogFieldSpec(column: 'sort_order', label: 'Sort Order', type: CatalogFieldType.sortOrder),
-  ],
-);
-
-const CatalogTableSpec ministryCategoriesSpec = CatalogTableSpec(
-  tableKey: 'ministry-categories',
-  table: 'ministry_categories',
-  singularLabel: 'Ministry Category',
-  pluralLabel: 'Ministry Categories',
-  titleColumn: 'name',
-  fields: [
-    CatalogFieldSpec(column: 'name', label: 'Name', type: CatalogFieldType.text),
-    CatalogFieldSpec(column: 'sort_order', label: 'Sort Order', type: CatalogFieldType.sortOrder),
-  ],
-);
-
-const CatalogTableSpec dreamTagsSpec = CatalogTableSpec(
-  tableKey: 'dream-tags',
-  table: 'dream_tags',
-  singularLabel: 'Dream Tag',
-  pluralLabel: 'Dream Tags',
-  titleColumn: 'name',
-  fields: [
-    CatalogFieldSpec(column: 'name', label: 'Name', type: CatalogFieldType.text),
-    CatalogFieldSpec(column: 'sort_order', label: 'Sort Order', type: CatalogFieldType.sortOrder),
-  ],
-);
-
-const CatalogTableSpec growthHabitsSpec = CatalogTableSpec(
-  tableKey: 'growth-habits',
-  table: 'growth_habits',
-  singularLabel: 'Growth Habit',
-  pluralLabel: 'Growth Habits',
-  titleColumn: 'name',
-  fields: [
-    CatalogFieldSpec(column: 'name', label: 'Name', type: CatalogFieldType.text),
-    CatalogFieldSpec(column: 'description', label: 'Description (optional)', type: CatalogFieldType.optionalText),
-    CatalogFieldSpec(column: 'sort_order', label: 'Sort Order', type: CatalogFieldType.sortOrder),
-  ],
-);
-
 /// Pure lookup/taxonomy tables only — every table with its own dedicated
 /// content-authoring screen (Bible Study courses/lessons, Funds & the
 /// Giving screen's Funds tab) has been removed from this list as that
 /// screen was built, since leaving it here too would just be a
-/// confusing second, worse entry point to the same data. What remains
-/// here are short admin-managed lists that don't warrant bespoke
-/// screens of their own.
+/// confusing second, worse entry point to the same data. Event/ministry/
+/// dream-journal/growth-tracker catalog tables were removed along with
+/// those features in the Prophet Lincoln Ministries redesign.
 const List<CatalogTableSpec> adminCatalogTables = [
   sermonCategoriesSpec,
-  eventCategoriesSpec,
-  ministryCategoriesSpec,
-  dreamTagsSpec,
-  growthHabitsSpec,
 ];

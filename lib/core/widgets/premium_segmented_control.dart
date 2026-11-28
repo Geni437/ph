@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../constants/app_constants.dart';
-import '../theming/app_elevation.dart';
 import '../theming/app_radii.dart';
 import '../theming/app_spacing.dart';
 
@@ -14,10 +13,9 @@ class PremiumSegment<T> {
   final IconData? icon;
 }
 
-/// An iOS-style segmented control — a pill-shaped track with a floating
-/// selected-segment highlight — replacing Material's `SegmentedButton`
-/// (a desktop/tablet control) for the app's handful of two/three-way
-/// tab switches (e.g. Sermons vs Podcasts).
+/// A segmented control — per design-handoff/DESIGN_SPEC.md §4: container
+/// `surface`/`border`, radius 14, 4px padding; selected segment
+/// `segmentActive` fill, radius 10, 800 weight white text.
 class PremiumSegmentedControl<T> extends StatelessWidget {
   const PremiumSegmentedControl({
     required this.segments,
@@ -33,44 +31,38 @@ class PremiumSegmentedControl<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final bool dark = scheme.brightness == Brightness.dark;
 
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: scheme.surfaceContainerHighest,
-        borderRadius: AppRadii.pillRadius,
+        color: scheme.surfaceContainer,
+        borderRadius: AppRadii.inputRadius,
+        border: Border.all(color: scheme.outlineVariant),
       ),
       child: Row(
         children: [
           for (final PremiumSegment<T> segment in segments)
-            Expanded(child: _buildSegment(context, scheme, dark, segment)),
+            Expanded(child: _buildSegment(context, segment)),
         ],
       ),
     );
   }
 
-  Widget _buildSegment(
-    BuildContext context,
-    ColorScheme scheme,
-    bool dark,
-    PremiumSegment<T> segment,
-  ) {
+  Widget _buildSegment(BuildContext context, PremiumSegment<T> segment) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool isSelected = segment.value == selected;
-    final Color foreground = isSelected
-        ? scheme.primary
-        : scheme.onSurfaceVariant;
+    final Color foreground =
+        isSelected ? Colors.white : scheme.onSurfaceVariant;
 
     return GestureDetector(
       onTap: () => onChanged(segment.value),
       child: AnimatedContainer(
         duration: AppDurations.fast,
         curve: AppCurves.standard,
-        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        height: 40,
         decoration: BoxDecoration(
-          color: isSelected ? scheme.surface : Colors.transparent,
-          borderRadius: AppRadii.pillRadius,
-          boxShadow: isSelected ? AppElevation.shadowSm(dark: dark) : null,
+          color: isSelected ? scheme.primary : Colors.transparent,
+          borderRadius: AppRadii.thumbRadius,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -81,9 +73,10 @@ class PremiumSegmentedControl<T> extends StatelessWidget {
             ],
             Text(
               segment.label,
-              style: Theme.of(
-                context,
-              ).textTheme.labelLarge?.copyWith(color: foreground),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: foreground,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+              ),
             ),
           ],
         ),

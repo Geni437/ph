@@ -19,8 +19,8 @@ import 'desktop_admin/desktop_admin_app.dart';
 /// the member app's router) and no Stripe initializer or
 /// `MiniAudioPlayerBar` — neither payments nor sermon playback are part
 /// of admin work.
-class AwakenAdminApp extends ConsumerWidget {
-  const AwakenAdminApp({super.key});
+class AdminApp extends ConsumerWidget {
+  const AdminApp({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

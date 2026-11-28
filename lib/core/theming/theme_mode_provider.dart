@@ -9,13 +9,15 @@ part 'theme_mode_provider.g.dart';
 const String _themeModePrefsKey = 'kingdom_platform.theme_mode';
 
 /// Persists the user's [ThemeMode] choice (system/light/dark) across app
-/// launches. Defaults to [ThemeMode.system] until a preference is saved.
+/// launches. Defaults to [ThemeMode.light] until a preference is saved —
+/// the Awaken City Church rebrand is light-by-default; dark is an opt-in
+/// toggle, not the primary look.
 @riverpod
 class AppThemeMode extends _$AppThemeMode {
   @override
   ThemeMode build() {
     unawaited(_restore());
-    return ThemeMode.system;
+    return ThemeMode.light;
   }
 
   Future<void> _restore() async {

@@ -9,6 +9,7 @@ import 'package:kingdom_platform/features/auth/domain/entities/auth_status.dart'
 import 'package:kingdom_platform/features/auth/presentation/screens/login_screen.dart';
 import 'package:kingdom_platform/features/bible_study/presentation/screens/bible_study_courses_screen.dart';
 import 'package:kingdom_platform/features/church_hub/presentation/screens/home_dashboard_screen.dart';
+import 'package:kingdom_platform/features/live_church/presentation/screens/sermons_screen.dart';
 import 'package:kingdom_platform/features/profile/presentation/screens/profile_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -113,17 +114,17 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(HomeDashboardScreen), findsOneWidget);
-      expect(find.text('Study'), findsWidgets); // bottom-nav label
-      expect(find.text('Profile'), findsWidgets);
+      expect(find.text('Plans'), findsWidgets); // bottom-nav label
+      expect(find.text('Messages'), findsWidgets);
 
-      await tester.tap(find.text('Study').last);
+      await tester.tap(find.text('Plans').last);
       await tester.pumpAndSettle();
       expect(find.byType(BibleStudyCoursesScreen), findsOneWidget);
       expect(find.byType(HomeDashboardScreen), findsNothing);
 
-      await tester.tap(find.text('Profile').last);
+      await tester.tap(find.text('Messages').last);
       await tester.pumpAndSettle();
-      expect(find.byType(ProfileScreen), findsOneWidget);
+      expect(find.byType(SermonsScreen), findsOneWidget);
       expect(find.byType(BibleStudyCoursesScreen), findsNothing);
 
       // Switching back to Home returns to its own root, not a stale
@@ -131,6 +132,12 @@ void main() {
       await tester.tap(find.text('Home').last);
       await tester.pumpAndSettle();
       expect(find.byType(HomeDashboardScreen), findsOneWidget);
+
+      // Profile is reached via the Home header's account icon (pushed on
+      // Home's own branch stack), not its own tab.
+      await tester.tap(find.byTooltip('Account'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ProfileScreen), findsOneWidget);
 
       container.dispose();
       await tester.pump();

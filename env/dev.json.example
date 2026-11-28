@@ -1,5 +1,6 @@
 {
   "SUPABASE_URL": "https://your-project-ref.supabase.co",
   "SUPABASE_ANON_KEY": "your-anon-key",
-  "AGORA_APP_ID": "your-agora-app-id"
+  "AGORA_APP_ID": "your-agora-app-id",
+  "MEDIA_SERVER_BASE_URL": "https://media.your-church-domain.org"
 }

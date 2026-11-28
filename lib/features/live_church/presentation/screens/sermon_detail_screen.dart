@@ -3,10 +3,13 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
+import '../../../../core/widgets/hls_video_player.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
@@ -50,9 +53,15 @@ class _SermonDetailScreenState extends ConsumerState<SermonDetailScreen>
     super.dispose();
   }
 
+  // Self-hosted video (hostedVideoUrl) plays through HlsVideoPlayer/Chewie,
+  // which owns its own controller — there's nothing for this screen to
+  // build or track playback progress on, unlike the YouTube path below.
   void _ensureVideoController(Sermon sermon) {
     if (!sermon.hasVideo || _loadedVideoForSermonId == sermon.id) return;
     _loadedVideoForSermonId = sermon.id;
+    unawaited(ref.read(liveChurchRepositoryProvider).incrementViewCount(sermon.id));
+    if (sermon.hasHostedVideo) return;
+
     _videoController = YoutubePlayerController.fromVideoId(
       videoId: sermon.videoUrl!,
       params: const YoutubePlayerParams(showFullscreenButton: true),
@@ -170,13 +179,24 @@ class _SermonDetailBody extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
             ],
-            if (sermon.hasVideo && videoController != null)
+            if (sermon.hasHostedVideo)
+              ClipRRect(
+                borderRadius: AppRadii.lgRadius,
+                child: HlsVideoPlayer(streamUrl: sermon.hostedVideoUrl!),
+              )
+            else if (sermon.hasYoutubeVideo && videoController != null)
               ClipRRect(
                 borderRadius: AppRadii.lgRadius,
                 child: YoutubePlayer(controller: videoController!),
               )
             else if (sermon.hasAudio)
-              _ListenCallToAction(sermon: sermon),
+              _ListenCallToAction(sermon: sermon)
+            else
+              // Sermons sourced straight from the ministry's Facebook page
+              // (per DESIGN_SPEC.md §6) have no per-video deep link — only
+              // a channel-level URL — so this links out to the videos tab
+              // rather than leaving the screen with nothing to watch.
+              const _WatchOnFacebookCta(),
             const SizedBox(height: AppSpacing.lg),
             Text(sermon.title, style: textTheme.headlineSmall),
             const SizedBox(height: AppSpacing.xs),
@@ -198,6 +218,44 @@ class _SermonDetailBody extends StatelessWidget {
               const SizedBox(height: AppSpacing.lg),
               Text(sermon.description!, style: textTheme.bodyMedium),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _WatchOnFacebookCta extends StatelessWidget {
+  const _WatchOnFacebookCta();
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: () => launchUrl(
+        Uri.parse('https://www.facebook.com/ProphetLincolnMinistries/videos/'),
+        mode: LaunchMode.externalApplication,
+      ),
+      borderRadius: AppRadii.lgRadius,
+      child: Container(
+        height: 56,
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainer,
+          borderRadius: AppRadii.lgRadius,
+          border: Border.all(color: scheme.outlineVariant),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(LucideIcons.thumbsUp, size: 18, color: scheme.onSurface),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              'Watch on Facebook',
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: scheme.onSurface,
+              ),
+            ),
           ],
         ),
       ),

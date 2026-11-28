@@ -1,0 +1,53 @@
+name: kingdom-platform-media-server
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-media_api}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-media_server}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-media_api}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build: ./api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-media_api}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-media_server}
+      PORT: 3000
+      MEDIA_STORAGE_DIR: /data/media
+    volumes:
+      - media-data:/data/media
+    ports:
+      - "3000:3000"
+
+  media-relay:
+    build: ./media-relay
+    restart: unless-stopped
+    environment:
+      RTMP_PORT: 1935
+      HTTP_PORT: 8000
+      HLS_DIR: /data/hls
+    volumes:
+      - hls-data:/data/hls
+    ports:
+      # RTMP ingest, for the Broadcast Studio laptop to push to.
+      - "1935:1935"
+      # HTTP-FLV (internal, used by the HLS transmux step) + HLS playback.
+      - "8000:8000"
+
+volumes:
+  pg-data:
+  media-data:
+  hls-data:

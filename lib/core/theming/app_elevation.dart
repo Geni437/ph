@@ -34,5 +34,5 @@ abstract final class AppElevation {
   ];
 
   static Color _shadowColor(bool dark) =>
-      dark ? Colors.black : AppColors.text;
+      dark ? Colors.black : AppColors.lightText;
 }

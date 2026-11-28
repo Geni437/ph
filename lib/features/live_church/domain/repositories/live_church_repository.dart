@@ -40,6 +40,11 @@ abstract class LiveChurchRepository {
     required String sermonId,
   });
 
+  /// Bumps `sermons.view_count` by one via a `SECURITY DEFINER` RPC — a
+  /// member can't otherwise UPDATE a sermon row, so a raw `.update()`
+  /// call would be rejected by RLS.
+  Future<Result<void>> incrementViewCount(String sermonId);
+
   /// Admin authoring — a sermon and a "podcast" are the same row (see
   /// `Sermon.hasAudio`/`hasVideo`); there is no separate podcasts table.
   Future<Result<void>> createSermon(Map<String, dynamic> data);

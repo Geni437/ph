@@ -1,0 +1,150 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:cross_file/cross_file.dart';
+import 'package:dio/dio.dart';
+
+import '../../../../core/config/env.dart';
+
+/// Talks to the self-hosted media server (`server/api`) — Phase 1 of the
+/// broadcasting plan. A thin, hand-rolled tus-protocol client rather than a
+/// pub.dev package: the one available Dart tus client pins an old `http`
+/// constraint that risks a dependency conflict, and the protocol itself
+/// (create, then PATCH chunks by offset) is small enough to own directly —
+/// same "no well-maintained SDK, so write the thin client ourselves"
+/// reasoning already used for `google_play_client.ts`/`paypal_client.ts`.
+class MediaServerRemoteDataSource {
+  MediaServerRemoteDataSource(this._dio);
+
+  final Dio _dio;
+
+  static const int _chunkSizeBytes = 5 * 1024 * 1024;
+  static const String _tusResumableVersion = '1.0.0';
+
+  String get _baseUrl => Env.mediaServerBaseUrl;
+
+  /// Creates the `media_items` row (`status: processing`) and returns its id.
+  Future<String> createMediaItem({
+    required String title,
+    String? description,
+    String? category,
+    String? contentType,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '$_baseUrl/api/media',
+      data: {
+        'title': title,
+        if (description != null && description.isNotEmpty) 'description': description,
+        if (category != null && category.isNotEmpty) 'category': category,
+        if (contentType != null && contentType.isNotEmpty) 'contentType': contentType,
+      },
+    );
+    return response.data!['id'] as String;
+  }
+
+  /// Uploads [file] via the tus protocol, tied to [mediaItemId] (the server's
+  /// `onUploadFinish` hook moves it into permanent storage and flips the row
+  /// to `ready`). Returns the public URL once upload + server-side move
+  /// complete. [onProgress] reports 0.0-1.0.
+  Future<String> uploadFile({
+    required String mediaItemId,
+    required XFile file,
+    void Function(double progress)? onProgress,
+  }) async {
+    final int length = await file.length();
+    final String uploadUrl = await _createUpload(
+      mediaItemId: mediaItemId,
+      fileName: file.name,
+      mimeType: file.mimeType ?? 'application/octet-stream',
+      length: length,
+    );
+
+    int offset = 0;
+    while (offset < length) {
+      final int end = (offset + _chunkSizeBytes).clamp(0, length);
+      final Uint8List chunk = await _readRange(file, offset, end);
+      offset = await _patchChunk(uploadUrl: uploadUrl, offset: offset, chunk: chunk);
+      onProgress?.call(offset / length);
+    }
+
+    final response = await _dio.get<Map<String, dynamic>>('$_baseUrl/api/media/$mediaItemId');
+    final String filePath = response.data!['file_path'] as String;
+    return '$_baseUrl/$filePath';
+  }
+
+  Future<Uint8List> _readRange(XFile file, int start, int end) async {
+    final BytesBuilder builder = BytesBuilder(copy: false);
+    await for (final chunk in file.openRead(start, end)) {
+      builder.add(chunk);
+    }
+    return builder.takeBytes();
+  }
+
+  Future<String> _createUpload({
+    required String mediaItemId,
+    required String fileName,
+    required String mimeType,
+    required int length,
+  }) async {
+    final String metadata = _encodeTusMetadata({
+      'mediaItemId': mediaItemId,
+      'filename': fileName,
+      'filetype': mimeType,
+    });
+
+    final response = await _dio.post<void>(
+      '$_baseUrl/uploads',
+      options: Options(
+        headers: {
+          'Tus-Resumable': _tusResumableVersion,
+          'Upload-Length': length.toString(),
+          'Upload-Metadata': metadata,
+        },
+        validateStatus: (status) => status == 201,
+        sendTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 30),
+      ),
+    );
+
+    final String? location = response.headers.value('location');
+    if (location == null) {
+      throw StateError('Media server did not return an upload location.');
+    }
+    return location.startsWith('http') ? location : '$_baseUrl$location';
+  }
+
+  Future<int> _patchChunk({
+    required String uploadUrl,
+    required int offset,
+    required Uint8List chunk,
+  }) async {
+    final response = await _dio.patch<void>(
+      uploadUrl,
+      data: Stream.fromIterable([chunk]),
+      options: Options(
+        headers: {
+          'Tus-Resumable': _tusResumableVersion,
+          'Upload-Offset': offset.toString(),
+          'Content-Type': 'application/offset+octet-stream',
+          Headers.contentLengthHeader: chunk.length.toString(),
+        },
+        validateStatus: (status) => status == 204,
+        // Each chunk is 5 MB — generous enough for a slow church-office
+        // uplink without letting one stalled chunk hang forever.
+        sendTimeout: const Duration(minutes: 2),
+        receiveTimeout: const Duration(seconds: 30),
+      ),
+    );
+    final String? newOffset = response.headers.value('upload-offset');
+    if (newOffset == null) {
+      throw StateError('Media server did not confirm the new upload offset.');
+    }
+    return int.parse(newOffset);
+  }
+
+  String _encodeTusMetadata(Map<String, String> metadata) {
+    return metadata.entries
+        .map((entry) => '${entry.key} ${base64.encode(utf8.encode(entry.value))}')
+        .join(',');
+  }
+}

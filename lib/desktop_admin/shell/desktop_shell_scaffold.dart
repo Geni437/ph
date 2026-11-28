@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/theming/app_spacing.dart';
 import '../../features/auth/data/repositories/auth_repository_impl.dart';
 import 'desktop_nav_items.dart';
@@ -32,7 +33,7 @@ class DesktopShellScaffold extends ConsumerWidget {
           Expanded(
             child: Column(
               children: [
-                _TopBar(title: active?.label ?? 'Awaken Admin'),
+                _TopBar(title: active?.label ?? AppConfig.adminAppName),
                 const Divider(height: 1),
                 Expanded(child: body),
               ],
@@ -95,7 +96,7 @@ class _Sidebar extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Text(
-              'Awaken Admin',
+              AppConfig.adminAppName,
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),

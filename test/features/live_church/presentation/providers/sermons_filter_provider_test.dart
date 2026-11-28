@@ -90,4 +90,44 @@ void main() {
     container.dispose();
     await tester.pump();
   });
+
+  testWidgets('sortBy defaults to newest-first by publishedAt', (
+    tester,
+  ) async {
+    final container = await buildSettledContainer(tester);
+
+    final ids = container.read(filteredSermonsProvider).map((s) => s.id);
+    // testVideoOnlySermon (Jan 11) > testPodcastSermon (Jan 7) > testSermon (Jan 4).
+    expect(
+      ids,
+      [testVideoOnlySermon.id, testPodcastSermon.id, testSermon.id],
+    );
+
+    container.dispose();
+    await tester.pump();
+  });
+
+  testWidgets('mostPopular sorts by viewCount descending', (tester) async {
+    final repository = FakeLiveChurchRepository()
+      ..sermonsToReturn = [
+        testSermon.copyWith(viewCount: 5),
+        testPodcastSermon.copyWith(viewCount: 40),
+        testVideoOnlySermon.copyWith(viewCount: 12),
+      ];
+    final container = ProviderContainer(
+      overrides: [liveChurchRepositoryProvider.overrideWithValue(repository)],
+    )..listen(sermonsProvider, (_, _) {});
+    await tester.pumpWidget(
+      UncontrolledProviderScope(container: container, child: const SizedBox()),
+    );
+    await tester.pumpAndSettle();
+
+    container.read(sermonsFilterProvider.notifier).setSortBy(SermonsSortBy.mostPopular);
+
+    final ids = container.read(filteredSermonsProvider).map((s) => s.id);
+    expect(ids, [testPodcastSermon.id, testVideoOnlySermon.id, testSermon.id]);
+
+    container.dispose();
+    await tester.pump();
+  });
 }

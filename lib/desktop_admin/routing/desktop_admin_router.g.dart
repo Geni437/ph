@@ -13,10 +13,6 @@ part of 'desktop_admin_router.dart';
 /// [DesktopShellScaffold] instead of each owning its own `Scaffold`), but
 /// the exact same [adminRouteRedirect] auth/role gate, since both apps
 /// must enforce that identically.
-///
-/// Module routes are added incrementally as each is migrated to a real
-/// desktop screen — until then, `desktopNavItems` entries with no route
-/// registered here simply hit `errorBuilder` below.
 
 @ProviderFor(desktopAdminRouter)
 final desktopAdminRouterProvider = DesktopAdminRouterProvider._();
@@ -26,10 +22,6 @@ final desktopAdminRouterProvider = DesktopAdminRouterProvider._();
 /// [DesktopShellScaffold] instead of each owning its own `Scaffold`), but
 /// the exact same [adminRouteRedirect] auth/role gate, since both apps
 /// must enforce that identically.
-///
-/// Module routes are added incrementally as each is migrated to a real
-/// desktop screen — until then, `desktopNavItems` entries with no route
-/// registered here simply hit `errorBuilder` below.
 
 final class DesktopAdminRouterProvider
     extends $FunctionalProvider<GoRouter, GoRouter, GoRouter>
@@ -39,10 +31,6 @@ final class DesktopAdminRouterProvider
   /// [DesktopShellScaffold] instead of each owning its own `Scaffold`), but
   /// the exact same [adminRouteRedirect] auth/role gate, since both apps
   /// must enforce that identically.
-  ///
-  /// Module routes are added incrementally as each is migrated to a real
-  /// desktop screen — until then, `desktopNavItems` entries with no route
-  /// registered here simply hit `errorBuilder` below.
   DesktopAdminRouterProvider._()
     : super(
         from: null,
@@ -77,4 +65,4 @@ final class DesktopAdminRouterProvider
 }
 
 String _$desktopAdminRouterHash() =>
-    r'dc7a82cc868f8a6de62a9c2dfd086f015262f8d8';
+    r'b7b8509c74860ffbd9f728c0920e62a7a6c4d53c';

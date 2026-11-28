@@ -144,6 +144,18 @@ class LiveChurchRepositoryImpl implements LiveChurchRepository {
   }
 
   @override
+  Future<Result<void>> incrementViewCount(String sermonId) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    try {
+      await ds.incrementViewCount(sermonId);
+      return const Result.success(null);
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
+  @override
   Future<Result<void>> createSermon(Map<String, dynamic> data) async {
     final ds = _dataSource;
     if (ds == null) return const Result.failure(_notConfiguredFailure);
@@ -195,9 +207,12 @@ class LiveChurchRepositoryImpl implements LiveChurchRepository {
       categoryName: category?['name'] as String?,
       thumbnailUrl: row['thumbnail_url'] as String?,
       videoUrl: row['video_url'] as String?,
+      hostedVideoUrl: row['hosted_video_url'] as String?,
       audioUrl: row['audio_url'] as String?,
       durationSeconds: row['duration_seconds'] as int?,
       isFeatured: row['is_featured'] as bool? ?? false,
+      viewCount: row['view_count'] as int? ?? 0,
+      isLiveRecording: row['is_live_recording'] as bool? ?? false,
     );
   }
 

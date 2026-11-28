@@ -9,7 +9,7 @@ import 'package:kingdom_platform/features/live_church/presentation/widgets/categ
 import '../../fakes/fake_live_church_repository.dart';
 
 void main() {
-  Widget wrap() {
+  Widget wrap({required void Function(BuildContext) onBuilt}) {
     return ProviderScope(
       overrides: [
         liveChurchRepositoryProvider.overrideWithValue(
@@ -18,62 +18,47 @@ void main() {
       ],
       child: MaterialApp(
         theme: AppTheme.light,
-        home: const Scaffold(body: CategoryChips()),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              onBuilt(context);
+              return const CategoryChips();
+            },
+          ),
+        ),
       ),
     );
   }
 
   testWidgets('shows "All" plus one chip per category, "All" selected by '
       'default', (tester) async {
-    await tester.pumpWidget(wrap());
+    late BuildContext capturedContext;
+    await tester.pumpWidget(wrap(onBuilt: (c) => capturedContext = c));
     await tester.pumpAndSettle();
 
     expect(find.text('All'), findsOneWidget);
     expect(find.text(testCategory.name), findsOneWidget);
-
-    final ChoiceChip allChip = tester.widget(
-      find.widgetWithText(ChoiceChip, 'All'),
+    expect(
+      ProviderScope.containerOf(capturedContext)
+          .read(sermonsFilterProvider)
+          .categoryId,
+      isNull,
     );
-    expect(allChip.selected, isTrue);
   });
 
   testWidgets('selecting a category chip updates the filter state', (
     tester,
   ) async {
     late BuildContext capturedContext;
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          liveChurchRepositoryProvider.overrideWithValue(
-            FakeLiveChurchRepository(),
-          ),
-        ],
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: Scaffold(
-            body: Builder(
-              builder: (context) {
-                capturedContext = context;
-                return const CategoryChips();
-              },
-            ),
-          ),
-        ),
-      ),
-    );
+    await tester.pumpWidget(wrap(onBuilt: (c) => capturedContext = c));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(ChoiceChip, testCategory.name));
+    await tester.tap(find.text(testCategory.name));
     await tester.pumpAndSettle();
 
     final filterState = ProviderScope.containerOf(
       capturedContext,
     ).read(sermonsFilterProvider);
     expect(filterState.categoryId, testCategory.id);
-
-    final ChoiceChip categoryChip = tester.widget(
-      find.widgetWithText(ChoiceChip, testCategory.name),
-    );
-    expect(categoryChip.selected, isTrue);
   });
 }

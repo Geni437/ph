@@ -67,6 +67,7 @@ class _AdminGivingOverviewScreenState extends State<AdminGivingOverviewScreen>
         children: [
           TabBar(
             controller: _tabController,
+            isScrollable: true,
             tabs: const [
               Tab(text: 'Gifts'),
               Tab(text: 'Recurring'),

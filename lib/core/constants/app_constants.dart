@@ -15,9 +15,12 @@ abstract final class AppCurves {
 }
 
 /// Breakpoints follow Material 3 window-size classes (compact/medium/
-/// expanded), collapsed to the two tiers this app's screens actually
-/// branch on.
+/// expanded). [tablet]/[desktop] are the two tiers most screens branch
+/// on via `ResponsiveLayoutBuilder`; [compact] additionally flags very
+/// narrow phones (≤360dp — e.g. an iPhone SE or small Android device)
+/// where even phone-tier layouts need tighter spacing/stacking.
 abstract final class AppBreakpoints {
+  static const double compact = 360;
   static const double tablet = 600;
   static const double desktop = 1024;
 }

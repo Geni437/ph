@@ -2,7 +2,7 @@
 /// values that do (Supabase URL/keys) live in `Env` instead.
 abstract final class AppConfig {
   static const String appName = 'Awaken City Church';
-  static const String adminAppName = 'Awaken Admin';
+  static const String adminAppName = 'Awaken City Church Admin';
   static const String appVersion = '1.0.0';
 
   /// Custom-scheme deep link Supabase redirects to after a password-reset
@@ -11,4 +11,9 @@ abstract final class AppConfig {
   /// intent-filter/CFBundleURLSchemes registered in the native projects.
   static const String passwordResetRedirectUrl =
       'kingdomplatform://reset-callback';
+
+  /// "My Prophetic Seed 2026" campaign service details — placeholders
+  /// until the client confirms the actual date/time for the service.
+  static const String propheticSeedServiceDate = 'Service date TBC';
+  static const String propheticSeedServiceTime = 'Start time TBC';
 }

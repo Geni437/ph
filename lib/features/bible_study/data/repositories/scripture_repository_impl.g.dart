@@ -55,4 +55,4 @@ final class ScriptureRepositoryProvider
 }
 
 String _$scriptureRepositoryHash() =>
-    r'8ec0c149394c0524f074eac7e4b054fbdb7962ac';
+    r'4e86ded09c119964af198ce49e6a5661cc255860';

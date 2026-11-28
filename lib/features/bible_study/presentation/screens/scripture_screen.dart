@@ -11,9 +11,12 @@ import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/scripture_passage.dart';
+import '../../domain/utils/scripture_reference.dart';
 import '../providers/lesson_completion_view_model.dart';
 import '../providers/scripture_provider.dart';
+import '../widgets/highlightable_verse_text.dart';
 import '../widgets/lesson_step_header.dart';
+import '../widgets/tts_control_bar.dart';
 import 'lesson_step_args.dart';
 
 /// Step 2 of a day's lesson: the real scripture passage(s) the
@@ -35,12 +38,11 @@ class ScriptureScreen extends ConsumerStatefulWidget {
 class _ScriptureScreenState extends ConsumerState<ScriptureScreen> {
   int _citationIndex = 0;
 
-  List<String> get _citations =>
-      (widget.args.lesson.scriptureReference ?? '')
-          .split(';')
-          .map((s) => s.trim())
-          .where((s) => s.isNotEmpty)
-          .toList();
+  List<String> get _citations => (widget.args.lesson.scriptureReference ?? '')
+      .split(';')
+      .map((s) => s.trim())
+      .where((s) => s.isNotEmpty)
+      .toList();
 
   void _back() {
     if (_citationIndex > 0) {
@@ -241,81 +243,110 @@ class _ScriptureBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
+    final BookChapter? bookChapter =
+        parseBookAndChapter(passage.reference) ??
+        parseBookAndChapter(reference);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          LessonStepHeader(args: args, step: 2),
-          if (citationCount > 1) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text(
-              'Scripture ${citationIndex + 1} of $citationCount',
-              style: textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.lg),
-          Row(
-            children: [
-              Text(
-                passage.reference.isEmpty
-                    ? reference.toUpperCase()
-                    : passage.reference.toUpperCase(),
-                style: textTheme.titleSmall,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                  vertical: 2,
-                ),
-                decoration: BoxDecoration(
-                  border: Border.all(color: scheme.outline),
-                  borderRadius: AppRadii.pillRadius,
-                ),
-                child: Text(
-                  passage.translationName.isEmpty
-                      ? 'Bible'
-                      : passage.translationName,
-                  style: textTheme.labelSmall,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          for (final verse in passage.verses)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: RichText(
-                text: TextSpan(
-                  style: textTheme.bodyLarge?.copyWith(
-                    color: scheme.primary,
-                    height: 1.7,
+    return Column(
+      children: [
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                LessonStepHeader(args: args, step: 2),
+                if (citationCount > 1) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Scripture ${citationIndex + 1} of $citationCount',
+                    style: textTheme.labelSmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
+                ],
+                const SizedBox(height: AppSpacing.lg),
+                Row(
                   children: [
-                    TextSpan(
-                      text: '${verse.number} ',
-                      style: textTheme.labelSmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                    Text(
+                      passage.reference.isEmpty
+                          ? reference.toUpperCase()
+                          : passage.reference.toUpperCase(),
+                      style: textTheme.titleSmall,
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.sm,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: scheme.outline),
+                        borderRadius: AppRadii.pillRadius,
+                      ),
+                      child: Text(
+                        passage.translationName.isEmpty
+                            ? 'Bible'
+                            : passage.translationName,
+                        style: textTheme.labelSmall,
                       ),
                     ),
-                    TextSpan(text: verse.text),
                   ],
                 ),
-              ),
-            ),
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            'Text from bible-api.com${passage.translationName.isEmpty ? '' : ' (${passage.translationName})'}.',
-            style: textTheme.labelSmall?.copyWith(
-              color: scheme.onSurfaceVariant,
+                const SizedBox(height: AppSpacing.lg),
+                for (final verse in passage.verses)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: bookChapter == null
+                        ? RichText(
+                            text: TextSpan(
+                              // Gold is reserved for the superscript verse
+                              // number, per DESIGN_SPEC.md §4 "Verse".
+                              style: textTheme.bodyLarge?.copyWith(height: 1.65),
+                              children: [
+                                TextSpan(
+                                  text: '${verse.number} ',
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w800,
+                                    fontFeatures: const [
+                                      FontFeature.superscripts(),
+                                    ],
+                                  ),
+                                ),
+                                TextSpan(text: verse.text),
+                              ],
+                            ),
+                          )
+                        : HighlightableVerseText(
+                            book: bookChapter.book,
+                            chapter: bookChapter.chapter,
+                            verse: verse,
+                          ),
+                  ),
+                const SizedBox(height: AppSpacing.lg),
+                Text(
+                  'Text from bible-api.com${passage.translationName.isEmpty ? '' : ' (${passage.translationName})'}.',
+                  style: textTheme.labelSmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.lg,
+            AppSpacing.lg,
+          ),
+          child: TtsControlBar(
+            segments: passage.verses.map((v) => v.text).toList(),
+          ),
+        ),
+      ],
     );
   }
 }

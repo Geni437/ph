@@ -57,30 +57,44 @@ class _PremiumButtonState extends State<PremiumButton> {
       PremiumButtonVariant.tertiary => scheme.primary,
     };
 
+    // Heights/radii per design-handoff/DESIGN_SPEC.md §4: primary is
+    // 54px/radius16 (gold fill); secondary/tertiary are 48px/radius14
+    // (outlined or filled low-emphasis).
+    final double height = widget.variant == PremiumButtonVariant.primary
+        ? 54
+        : 48;
+    final BorderRadius radius = widget.variant == PremiumButtonVariant.primary
+        ? AppRadii.buttonRadius
+        : AppRadii.inputRadius;
+
     Decoration decoration;
-    Border? border;
     switch (widget.variant) {
       case PremiumButtonVariant.primary:
         decoration = BoxDecoration(
           color: enabled ? scheme.primary : scheme.surfaceContainerHighest,
-          borderRadius: AppRadii.mdRadius,
+          borderRadius: radius,
         );
       case PremiumButtonVariant.secondary:
         decoration = BoxDecoration(
           color: enabled
               ? scheme.secondaryContainer
               : scheme.surfaceContainerHighest,
-          borderRadius: AppRadii.mdRadius,
+          borderRadius: radius,
         );
       case PremiumButtonVariant.tertiary:
-        border = Border.all(
-          color: enabled ? scheme.outline : scheme.outlineVariant,
-        );
         decoration = BoxDecoration(
-          borderRadius: AppRadii.mdRadius,
-          border: border,
+          borderRadius: radius,
+          border: Border.all(
+            color: enabled ? scheme.outline : scheme.outlineVariant,
+          ),
         );
     }
+
+    final TextStyle? textStyle = widget.variant == PremiumButtonVariant.primary
+        ? Theme.of(context).textTheme.labelLarge
+        : Theme.of(context).textTheme.bodyMedium?.copyWith(
+            fontWeight: FontWeight.w700,
+          );
 
     return GestureDetector(
       onTap: enabled ? widget.onPressed : null,
@@ -93,10 +107,8 @@ class _PremiumButtonState extends State<PremiumButton> {
         curve: Curves.easeOut,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppSpacing.xxl,
-            vertical: AppSpacing.md,
-          ),
+          height: height,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xxl),
           decoration: decoration,
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -115,10 +127,14 @@ class _PremiumButtonState extends State<PremiumButton> {
                 ),
                 const SizedBox(width: AppSpacing.sm),
               ],
-              Text(
-                widget.label,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: enabled ? foreground : scheme.onSurfaceVariant,
+              Flexible(
+                child: Text(
+                  widget.label,
+                  style: textStyle?.copyWith(
+                    color: enabled ? foreground : scheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
             ],
