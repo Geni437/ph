@@ -18,6 +18,16 @@ const HTTP_PORT = Number(process.env.HTTP_PORT ?? 8000);
 const HLS_DIR = process.env.HLS_DIR ?? join(process.cwd(), 'data', 'hls');
 const FFMPEG_PATH = process.env.FFMPEG_PATH ?? 'ffmpeg';
 
+// Full rtmp:// ingest URLs, stream key included (Facebook/YouTube each embed
+// it in the URL path, not as a separate parameter) — Phase 3, multi-
+// destination restream. Either or both may be unset; a stream still goes to
+// the Members App (HLS) with no restream configured at all. One stream key
+// pair for now (env vars, matching how the rest of this service is
+// configured) rather than a per-broadcast admin UI — that's the natural next
+// step once this mechanism itself is proven, not before.
+const FACEBOOK_RTMP_URL = process.env.FACEBOOK_RTMP_URL;
+const YOUTUBE_RTMP_URL = process.env.YOUTUBE_RTMP_URL;
+
 mkdirSync(HLS_DIR, { recursive: true });
 
 // Free node-media-server v4 does RTMP ingest + relay + HTTP-FLV only — HLS
@@ -38,11 +48,32 @@ const nms = new NodeMediaServer({
   },
 });
 
-const hlsProcesses = new Map<string, ChildProcessWithoutNullStreams>();
+const restreamProcesses = new Map<string, ChildProcessWithoutNullStreams>();
 
-function startHlsTransmux(session: PublishSession): void {
+// A single FFmpeg process, stream-copy only, fans the one incoming program
+// out to every configured destination at once via the `tee` muxer — one
+// decode-free pull from node-media-server's HTTP-FLV output, not one ffmpeg
+// per destination. HLS is always one of the legs (the Members App always
+// needs it); Facebook/YouTube legs are appended only when their env var is
+// set, so this works unchanged in dev with no restream keys configured.
+function teeDestination(outputDir: string): string {
+  // The tee muxer's own spec syntax uses backslash as an escape character,
+  // which silently mangles a Windows absolute path (`C:\Users\...` loses
+  // every backslash). FFmpeg accepts forward slashes in paths on Windows
+  // too, so that's used here specifically to sidestep tee's parsing rather
+  // than fighting it with manual escaping.
+  const hlsPath = join(outputDir, 'index.m3u8').replace(/\\/g, '/');
+  const legs = [
+    `[f=hls:hls_time=2:hls_list_size=6:hls_flags=delete_segments]${hlsPath}`,
+  ];
+  if (FACEBOOK_RTMP_URL) legs.push(`[f=flv]${FACEBOOK_RTMP_URL}`);
+  if (YOUTUBE_RTMP_URL) legs.push(`[f=flv]${YOUTUBE_RTMP_URL}`);
+  return legs.join('|');
+}
+
+function startRestream(session: PublishSession): void {
   const key = `${session.streamApp}/${session.streamName}`;
-  if (hlsProcesses.has(key)) return;
+  if (restreamProcesses.has(key)) return;
 
   const outputDir = join(HLS_DIR, session.streamApp, session.streamName);
   mkdirSync(outputDir, { recursive: true });
@@ -51,33 +82,35 @@ function startHlsTransmux(session: PublishSession): void {
   const ffmpeg = spawn(FFMPEG_PATH, [
     '-i', sourceUrl,
     '-c', 'copy',
-    '-f', 'hls',
-    '-hls_time', '2',
-    '-hls_list_size', '6',
-    '-hls_flags', 'delete_segments',
-    join(outputDir, 'index.m3u8'),
+    '-map', '0:v:0',
+    '-map', '0:a:0',
+    '-f', 'tee',
+    teeDestination(outputDir),
   ]);
 
   ffmpeg.stderr.on('data', (chunk: Buffer) => {
     // FFmpeg logs its own progress/errors to stderr even on success — only
     // surface it, never treat its presence alone as a failure.
-    console.log(`[hls:${key}] ${chunk.toString().trim()}`);
+    console.log(`[restream:${key}] ${chunk.toString().trim()}`);
   });
   ffmpeg.on('exit', (code) => {
-    console.log(`[hls:${key}] ffmpeg exited (code ${code})`);
-    hlsProcesses.delete(key);
+    console.log(`[restream:${key}] ffmpeg exited (code ${code})`);
+    restreamProcesses.delete(key);
   });
 
-  hlsProcesses.set(key, ffmpeg);
-  console.log(`[hls:${key}] started, serving /hls/${session.streamApp}/${session.streamName}/index.m3u8`);
+  restreamProcesses.set(key, ffmpeg);
+  const destinations = ['HLS', FACEBOOK_RTMP_URL && 'Facebook', YOUTUBE_RTMP_URL && 'YouTube']
+    .filter(Boolean)
+    .join(', ');
+  console.log(`[restream:${key}] started -> ${destinations}`);
 }
 
-function stopHlsTransmux(session: PublishSession): void {
+function stopRestream(session: PublishSession): void {
   const key = `${session.streamApp}/${session.streamName}`;
-  const ffmpeg = hlsProcesses.get(key);
+  const ffmpeg = restreamProcesses.get(key);
   if (!ffmpeg) return;
   ffmpeg.kill('SIGTERM');
-  hlsProcesses.delete(key);
+  restreamProcesses.delete(key);
 
   // Segments are only useful while the stream is live — clear them so a new
   // broadcast doesn't start by briefly serving stale video.
@@ -85,10 +118,10 @@ function stopHlsTransmux(session: PublishSession): void {
 }
 
 Context.eventEmitter.on('postPublish', (session: PublishSession) => {
-  startHlsTransmux(session);
+  startRestream(session);
 });
 Context.eventEmitter.on('donePublish', (session: PublishSession) => {
-  stopHlsTransmux(session);
+  stopRestream(session);
 });
 
 nms.run();

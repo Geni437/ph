@@ -6,16 +6,82 @@ API that owns content upload/storage, and a `media-relay` service that accepts
 the live RTMP push from the Broadcast Studio laptop and repackages it to HLS
 for the Members App — plus radio and the 24/7 TV channel in later phases.
 
-## Running it (target: the church's Windows Server 2019 box, via Docker)
+## Native Windows deployment (recommended — this is what's actually used)
 
+Everything here (Postgres, Node, FFmpeg) has a genuine native Windows build —
+nothing requires Linux or Docker. For a single dedicated Windows Server box,
+installing directly is simpler than adding a Docker/WSL2 layer underneath it.
+
+### 1. Install Postgres
+
+Download the Windows installer from postgresql.org (pick version 16, matching
+`docker-compose.yml`'s `postgres:16-alpine`). The installer registers itself
+as a Windows service automatically (auto-starts, auto-restarts) — no extra
+service wrapping needed for this piece. During setup, set a password and
+remember it.
+
+Then create the database and apply the schema (via `psql`, included with the
+installer):
+```
+psql -U postgres -c "CREATE DATABASE media_server;"
+psql -U postgres -d media_server -f db\init\001_init.sql
+```
+
+### 2. Install Node.js and FFmpeg
+
+- Node.js: the official Windows installer from nodejs.org (LTS).
+- FFmpeg: a Windows build, e.g. from gyan.dev's "essentials" build — unzip it
+  somewhere stable like `C:\KingdomMedia\ffmpeg\`.
+
+### 3. Build both services
+
+```
+cd server\api
+npm install
+npm run build
+
+cd ..\media-relay
+npm install
+npm run build
+```
+
+### 4. Run them as Windows Services (so they survive reboots/crashes)
+
+Edit `server\windows\start-api.bat` and `server\windows\start-media-relay.bat`
+for this machine (database password, storage paths, the FFmpeg path from step
+2), then wrap each as a service with [NSSM](https://nssm.cc/download) (download
+the exe, no install needed):
+
+```
+nssm install KingdomMediaAPI "C:\path\to\server\windows\start-api.bat"
+nssm start KingdomMediaAPI
+
+nssm install KingdomMediaRelay "C:\path\to\server\windows\start-media-relay.bat"
+nssm start KingdomMediaRelay
+```
+
+NSSM restarts each one automatically if it crashes — the same thing Docker
+Compose's `restart: unless-stopped` would have given you.
+
+### Verifying it's up
+
+```
+curl http://localhost:3000/health
+```
+should return `{"status":"ok"}`. For the media relay, see "Media relay
+surface" below for a push-a-test-stream check.
+
+## Docker alternative (not currently used, kept for reference)
+
+A `docker-compose.yml` + `Dockerfile`s also exist, for later if this ever runs
+somewhere Docker already makes sense (e.g. a data-centre migration with an
+existing container fleet). On a standalone Windows Server box, Docker's Linux
+containers need WSL2 or a Hyper-V Linux VM underneath — extra moving parts
+that the native install above skips entirely:
 ```
 cp .env.example .env   # set a real POSTGRES_PASSWORD
 docker compose up --build
 ```
-
-This brings up Postgres (schema in `db/init/001_init.sql` applies automatically
-on first boot), the content API on port 3000, and the media relay (RTMP
-ingest on 1935, HLS/HTTP-FLV on 8000).
 
 ## API surface (Phase 1)
 
@@ -53,6 +119,33 @@ ingest on 1935, HLS/HTTP-FLV on 8000).
   (e.g. `-g 60` at 30fps for a 2s GOP) — the HLS step here stream-copies, so
   segment cut points can only land on whatever keyframes the encoder already
   produced.
+
+## Multi-destination restream (Phase 3)
+
+Set `FACEBOOK_RTMP_URL` and/or `YOUTUBE_RTMP_URL` (each a full `rtmp://...`
+ingest URL with the stream key already embedded in the path — that's how
+both platforms issue them) and the same incoming program also gets pushed
+there, alongside HLS, from the same single FFmpeg process via the `tee`
+muxer — one stream-copy pull from HTTP-FLV, fanned out to every configured
+destination at once, no extra encode per destination. Leave either/both
+unset and that leg is simply skipped (dev/local behavior is unchanged: HLS
+only). No admin UI for these yet — they're plain env vars for now,
+deliberately, until the mechanism itself is proven; see `PLAN.md`/`STATUS.md`
+for that as a planned follow-up.
+
+**A Windows-specific gotcha already hit and fixed**: the `tee` muxer's own
+destination-spec syntax uses backslash as an escape character, which
+silently mangles a Windows absolute path (`C:\Users\...` loses every
+backslash, producing a garbage concatenated path FFmpeg then fails to open).
+Fixed by using forward slashes for the HLS leg's path specifically when
+building the tee spec — FFmpeg accepts them fine on Windows too. If this
+code is ever touched again and HLS output mysteriously stops working after a
+restream-related change, check this first.
+
+Verified end-to-end locally: pushed a synthetic stream with a 2s keyframe
+interval (`-g 60`) and two local stand-in RTMP listeners playing the role of
+Facebook/YouTube — both received the stream within the same second, and HLS
+kept producing clean, correctly-timed 2-second segments throughout.
 
 ## Local development without Docker
 
