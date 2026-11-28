@@ -101,6 +101,14 @@ function startRestream(session: PublishSession): void {
 
   const sourceUrl = `http://127.0.0.1:${HTTP_PORT}/${session.streamApp}/${session.streamName}.flv`;
   const ffmpeg = spawn(FFMPEG_PATH, [
+    // NMS's FLV header always advertises an audio track, so without these,
+    // FFmpeg waits for audio data until it's read the default 5MB probe
+    // window before committing to stream mapping — on a video-only publish
+    // (no audio ever arrives) that's several minutes of nothing. Found on
+    // real hardware: a high-bitrate source happened to hit 5MB fast enough
+    // to mask this locally.
+    '-analyzeduration', '1000000',
+    '-probesize', '32768',
     '-i', sourceUrl,
     '-c', 'copy',
     // The trailing `?` makes a missing stream non-fatal (FFmpeg's optional-

@@ -108,9 +108,38 @@ function startLiveRelay(): void {
   });
   ffmpeg.on('exit', (code) => {
     console.log(`[live-relay] ffmpeg exited (code ${code})`);
-    if (currentProcess === ffmpeg) currentProcess = null;
+    if (currentProcess !== ffmpeg) return;
+    currentProcess = null;
+    // Found on real hardware: NMS's `donePublish` for the live source can
+    // arrive ~30s after the actual disconnect (its own publish grace
+    // period), leaving ~30s of dead air if that's what triggers resuming
+    // the playlist. This relay process's own exit is a much earlier,
+    // organic signal that the live source is really gone (its HTTP-FLV
+    // pull fails once the underlying publish truly ends) — treat it as the
+    // real "live ended" trigger; donePublish below becomes just a backup
+    // for correctness of liveSessionId/mode bookkeeping.
+    if (mode === 'live') resumePlaylistAfterLive();
   });
   currentProcess = ffmpeg;
+}
+
+function resumePlaylistAfterLive(): void {
+  console.log('[radio] live source ended, resuming playlist');
+  liveSessionId = null;
+  mode = 'playlist';
+  stopCurrentProcess();
+  if (playlist.length === 0) {
+    // Don't wait for the 10-minute refresh — a track uploaded while live
+    // was running should start right away, not stall until the next tick.
+    loadPlaylist()
+      .then((refreshed) => {
+        playlist = refreshed;
+        playNextTrack();
+      })
+      .catch((error) => console.error('[radio] playlist reload failed', error));
+    return;
+  }
+  playNextTrack();
 }
 
 interface PublishSession {
@@ -138,22 +167,14 @@ Context.eventEmitter.on('postPublish', (session: PublishSession) => {
 Context.eventEmitter.on('donePublish', (session: PublishSession) => {
   if (session.streamApp !== 'radio' || session.streamName !== 'live') return;
   if (session.id !== liveSessionId) return;
-  console.log('[radio] live source disconnected, resuming playlist');
+  // Normally a no-op by the time this fires — the live-relay's own exit
+  // (see startLiveRelay) already resumed the playlist well before NMS gets
+  // here. Backup path only, for the rare case the relay didn't exit on its
+  // own; resumePlaylistAfterLive() is itself idempotent-safe via the
+  // `mode === 'live'` guard at its one call site above, but liveSessionId
+  // must still be cleared here even when mode has already moved on.
   liveSessionId = null;
-  mode = 'playlist';
-  stopCurrentProcess();
-  if (playlist.length === 0) {
-    // Don't wait for the 10-minute refresh — a track uploaded while live
-    // was running should start right away, not stall until the next tick.
-    loadPlaylist()
-      .then((refreshed) => {
-        playlist = refreshed;
-        playNextTrack();
-      })
-      .catch((error) => console.error('[radio] playlist reload failed', error));
-    return;
-  }
-  playNextTrack();
+  if (mode === 'live') resumePlaylistAfterLive();
 });
 
 function startIcecastPusher(): void {
@@ -201,11 +222,13 @@ async function main(): Promise<void> {
   // playNextTrack() with nothing to play and nothing left to call it again
   // — found on real deployment. If we're idle and tracks now exist, start.
   setInterval(async () => {
+    // Reassigned unconditionally, including when empty — found on real
+    // hardware: keeping the stale list when every radio_track row gets
+    // deleted left playNextTrack() looping on files that no longer exist,
+    // spawning and instantly failing ffmpeg in a tight crash loop.
     const refreshed = await loadPlaylist();
-    if (refreshed.length > 0) {
-      playlist = refreshed;
-      playlistIndex = playlistIndex % playlist.length;
-    }
+    playlist = refreshed;
+    if (playlist.length > 0) playlistIndex = playlistIndex % playlist.length;
     if (mode === 'playlist' && !currentProcess && playlist.length > 0) {
       playNextTrack();
     }
