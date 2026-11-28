@@ -17,6 +17,7 @@ interface PublishSession {
   // library's documented public surface.
   broadcast?: {
     publishGraceMs?: number;
+    publisher?: PublishSession | null;
   };
 }
 
@@ -159,6 +160,20 @@ function stopRestream(session: PublishSession): void {
 }
 
 Context.eventEmitter.on('postPublish', (session: PublishSession) => {
+  // NMS emits `postPublish` BEFORE checking whether this publish should
+  // actually be accepted (see broadcast_server.js: the emit happens, then
+  // only afterward `this.publisher == null ? accept : reject`). So a second
+  // publisher on an already-live key still fires this handler, even though
+  // NMS is about to refuse it. Found on real hardware: acting on it anyway
+  // tore down the real session's ffmpeg and retagged state with the
+  // about-to-be-rejected session's id, permanently orphaning the real
+  // session's process once its own donePublish no longer matched anything.
+  // `broadcast.publisher` is non-null here only when a genuinely different,
+  // already-active publisher exists — a same-client grace-period resume
+  // nulls it first (`_resumePublish`), so this doesn't false-positive there.
+  const current = session.broadcast?.publisher;
+  if (current && current !== session) return;
+
   // NMS's default 30s publish grace period (undocumented, not exposed via
   // the public config — PUBLISH_GRACE_MS in broadcast_server.js) means a
   // real broadcast ending leaves viewers on ~30s of stale/frozen HLS before

@@ -118,8 +118,12 @@ function startLiveRelay(session: PublishSession): void {
     // nothing would switch back until the source happened to reconnect.
     // Restart the relay instead when NMS still considers it publishing.
     if (session.broadcast?.getPublishStatus?.() === 'publishing') {
-      console.log('[live-relay] still publishing, restarting relay');
-      startLiveRelay(session);
+      console.log('[live-relay] still publishing, restarting relay shortly');
+      // A short delay before restarting — without it, a source that's
+      // "publishing" per NMS but whose ffmpeg pull keeps failing for some
+      // other reason (not just a one-off transient error) would respawn in
+      // a tight crash loop instead of backing off.
+      setTimeout(() => startLiveRelay(session), 1000);
       return;
     }
     resumePlaylistAfterLive();
@@ -156,6 +160,7 @@ interface PublishSession {
   broadcast?: {
     publishGraceMs?: number;
     getPublishStatus?: () => string;
+    publisher?: PublishSession | null;
   };
 }
 
@@ -169,6 +174,20 @@ let liveSessionId: string | null = null;
 
 Context.eventEmitter.on('postPublish', (session: PublishSession) => {
   if (session.streamApp !== 'radio' || session.streamName !== 'live') return;
+  // NMS emits `postPublish` BEFORE checking whether this publish should
+  // actually be accepted (the emit happens, then only afterward is
+  // `this.publisher == null ? accept : reject` decided). A second intruder
+  // publisher on radio/live — a misconfigured device using the same path,
+  // or a reconnect race — still fires this handler even though NMS is
+  // about to refuse it. Found on real hardware: acting on it anyway left
+  // radio stuck in "live" mode (permanent dead air) once the real
+  // source's eventual disconnect no longer matched `liveSessionId`.
+  // `broadcast.publisher` is non-null here only when a genuinely different,
+  // already-active publisher exists — a same-client grace-period resume
+  // nulls it first, so this doesn't false-positive there.
+  const current = session.broadcast?.publisher;
+  if (current && current !== session) return;
+
   console.log('[radio] live source connected, switching off playlist');
   liveSessionId = session.id;
   mode = 'live';
