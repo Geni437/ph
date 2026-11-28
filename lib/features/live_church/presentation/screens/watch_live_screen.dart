@@ -7,6 +7,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
+import '../../../../core/config/env.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_radii.dart';
@@ -112,6 +113,7 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen>
   Widget _buildBody(BuildContext context, List<LiveTvSegment> segments) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final LiveTvSegment? live = segments.where((s) => s.isLive).firstOrNull;
+    final bool showingTvChannel = live == null && Env.tvChannelHlsUrl != null;
 
     return Column(
       children: [
@@ -127,12 +129,14 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  live?.title ?? 'Sunday Service',
+                  live?.title ?? (showingTvChannel ? 'Awaken TV · 24/7' : 'Sunday Service'),
                   style: Theme.of(context).textTheme.headlineSmall,
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Awaken City Church · Windhoek North · 09:00',
+                  showingTvChannel
+                      ? 'Sermons, worship and teaching between services'
+                      : 'Awaken City Church · Windhoek North · 09:00',
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -188,13 +192,17 @@ class _PlayerHeader extends StatelessWidget {
     final bool isLive = live != null;
     final String? videoId = live?.youtubeVideoId;
     final String? streamUrl = live?.streamUrl;
+    final String? tvChannelUrl = Env.tvChannelHlsUrl;
 
     Widget player;
     if (streamUrl != null && streamUrl.isNotEmpty) {
-      player = HlsVideoPlayer(streamUrl: streamUrl);
+      player = HlsVideoPlayer(key: ValueKey(streamUrl), streamUrl: streamUrl);
     } else if (videoId != null && videoId.isNotEmpty) {
       onEnsureController(videoId);
       player = YoutubePlayer(controller: controller!);
+    } else if (!isLive && tvChannelUrl != null) {
+      // Between services, the 24/7 channel fills the player.
+      player = HlsVideoPlayer(key: ValueKey(tvChannelUrl), streamUrl: tvChannelUrl);
     } else {
       player = HeroCard(
         logoAsset: 'assets/branding/awaken_logo_icon.png',

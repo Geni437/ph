@@ -22,6 +22,16 @@ abstract final class Env {
 
   static bool get isMediaServerConfigured => mediaServerBaseUrl.isNotEmpty;
 
+  /// Where the media server's HLS is served (media-relay), a different host
+  /// from the API.
+  static const String mediaLiveBaseUrl = String.fromEnvironment(
+    'MEDIA_LIVE_BASE_URL',
+  );
+
+  /// The 24/7 TV channel (`server/tv`), or null when not configured.
+  static String? get tvChannelHlsUrl =>
+      mediaLiveBaseUrl.isEmpty ? null : '$mediaLiveBaseUrl/hls/tv/channel/index.m3u8';
+
   /// Write-access token for the media server's upload routes
   /// (`API_AUTH_TOKEN` in `server/`). Comes from `env/admin.json`, which only
   /// admin builds pass as a second `--dart-define-from-file`, so it is never

@@ -5,6 +5,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:dio/dio.dart';
 
 import '../../../../core/config/env.dart';
+import '../../domain/entities/tv_channel.dart';
 
 /// Talks to the self-hosted media server (`server/api`) — Phase 1 of the
 /// broadcasting plan. A thin, hand-rolled tus-protocol client rather than a
@@ -147,6 +148,48 @@ class MediaServerRemoteDataSource {
       throw StateError('Media server did not confirm the new upload offset.');
     }
     return int.parse(newOffset);
+  }
+
+  Future<List<MediaServerItem>> listMediaItems() async {
+    final response = await _dio.get<List<dynamic>>('$_baseUrl/api/media');
+    return response.data!
+        .map((json) => MediaServerItem.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  Future<List<TvScheduleEntry>> listTvSchedule() async {
+    final response = await _dio.get<List<dynamic>>('$_baseUrl/api/tv/schedule');
+    return response.data!
+        .map((json) => TvScheduleEntry.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// Exactly one of [dayOfWeek] (weekly, 0 = Sunday) or [airDate]
+  /// (`YYYY-MM-DD`, once). [startTime] is `HH:MM`, 24-hour.
+  Future<TvScheduleEntry> createTvScheduleEntry({
+    required String mediaItemId,
+    required String startTime,
+    int? dayOfWeek,
+    String? airDate,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '$_baseUrl/api/tv/schedule',
+      data: {
+        'mediaItemId': mediaItemId,
+        'startTime': startTime,
+        'dayOfWeek': ?dayOfWeek,
+        'airDate': ?airDate,
+      },
+      options: Options(headers: _authHeaders),
+    );
+    return TvScheduleEntry.fromJson(response.data!);
+  }
+
+  Future<void> deleteTvScheduleEntry(String id) async {
+    await _dio.delete<void>(
+      '$_baseUrl/api/tv/schedule/$id',
+      options: Options(headers: _authHeaders),
+    );
   }
 
   String _encodeTusMetadata(Map<String, String> metadata) {

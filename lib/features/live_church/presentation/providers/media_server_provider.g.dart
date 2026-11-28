@@ -57,3 +57,85 @@ final class MediaServerRemoteDataSourceProvider
 
 String _$mediaServerRemoteDataSourceHash() =>
     r'b5939c68f856b15070c56b47b8aac2707b02af09';
+
+@ProviderFor(mediaServerItems)
+final mediaServerItemsProvider = MediaServerItemsProvider._();
+
+final class MediaServerItemsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<MediaServerItem>>,
+          List<MediaServerItem>,
+          FutureOr<List<MediaServerItem>>
+        >
+    with
+        $FutureModifier<List<MediaServerItem>>,
+        $FutureProvider<List<MediaServerItem>> {
+  MediaServerItemsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'mediaServerItemsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$mediaServerItemsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<MediaServerItem>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<MediaServerItem>> create(Ref ref) {
+    return mediaServerItems(ref);
+  }
+}
+
+String _$mediaServerItemsHash() => r'8d6690c830847190c13d3f610d5878c55c963646';
+
+@ProviderFor(tvSchedule)
+final tvScheduleProvider = TvScheduleProvider._();
+
+final class TvScheduleProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<TvScheduleEntry>>,
+          List<TvScheduleEntry>,
+          FutureOr<List<TvScheduleEntry>>
+        >
+    with
+        $FutureModifier<List<TvScheduleEntry>>,
+        $FutureProvider<List<TvScheduleEntry>> {
+  TvScheduleProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'tvScheduleProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$tvScheduleHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<TvScheduleEntry>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<TvScheduleEntry>> create(Ref ref) {
+    return tvSchedule(ref);
+  }
+}
+
+String _$tvScheduleHash() => r'3792b4fd9e341939c917dce46c75b305e97828c9';

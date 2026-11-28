@@ -10,6 +10,7 @@ import '../../../features/admin_console/presentation/widgets/service_time_admin_
 import '../../../features/church_hub/domain/entities/service_time.dart';
 import '../../widgets/admin_data_table.dart';
 import '../../widgets/admin_form_dialog.dart';
+import 'tv_channel_tab.dart';
 
 const List<String> _weekdayLabels = [
   'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
@@ -24,13 +25,14 @@ class LiveTvDesktopScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const DefaultTabController(
-      length: 2,
+      length: 3,
       child: Column(
         children: [
           TabBar(
             isScrollable: true,
             tabs: [
               Tab(text: 'Live Stream'),
+              Tab(text: '24/7 Channel'),
               Tab(text: 'Service Times'),
             ],
           ),
@@ -38,6 +40,7 @@ class LiveTvDesktopScreen extends StatelessWidget {
             child: TabBarView(
               children: [
                 _LiveStreamTab(),
+                TvChannelTab(),
                 _ServiceTimesTab(),
               ],
             ),
