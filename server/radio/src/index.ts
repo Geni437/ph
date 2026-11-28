@@ -94,7 +94,7 @@ function playNextTrack(): void {
   console.log(`[playlist] now playing ${track.id}`);
 }
 
-function startLiveRelay(): void {
+function startLiveRelay(session: PublishSession): void {
   stopCurrentProcess();
   const sourceUrl = `http://127.0.0.1:${config.httpPort}/radio/live.flv`;
   const ffmpeg = spawn(config.ffmpegPath, [
@@ -110,15 +110,19 @@ function startLiveRelay(): void {
     console.log(`[live-relay] ffmpeg exited (code ${code})`);
     if (currentProcess !== ffmpeg) return;
     currentProcess = null;
-    // Found on real hardware: NMS's `donePublish` for the live source can
-    // arrive ~30s after the actual disconnect (its own publish grace
-    // period), leaving ~30s of dead air if that's what triggers resuming
-    // the playlist. This relay process's own exit is a much earlier,
-    // organic signal that the live source is really gone (its HTTP-FLV
-    // pull fails once the underlying publish truly ends) — treat it as the
-    // real "live ended" trigger; donePublish below becomes just a backup
-    // for correctness of liveSessionId/mode bookkeeping.
-    if (mode === 'live') resumePlaylistAfterLive();
+    if (mode !== 'live') return;
+    // The exit alone doesn't mean the live source actually ended — a
+    // transient read error can kill this ffmpeg process while the upstream
+    // publisher is still connected. Checked on real hardware: without this,
+    // resumePlaylistAfterLive() would switch to playlist mid-show and
+    // nothing would switch back until the source happened to reconnect.
+    // Restart the relay instead when NMS still considers it publishing.
+    if (session.broadcast?.getPublishStatus?.() === 'publishing') {
+      console.log('[live-relay] still publishing, restarting relay');
+      startLiveRelay(session);
+      return;
+    }
+    resumePlaylistAfterLive();
   });
   currentProcess = ffmpeg;
 }
@@ -146,6 +150,13 @@ interface PublishSession {
   id: string;
   streamApp: string;
   streamName: string;
+  // Reaching into NMS's own internal broadcast object — untyped (NMS ships
+  // no `.d.ts`), present on a real session despite not being part of the
+  // library's documented public surface.
+  broadcast?: {
+    publishGraceMs?: number;
+    getPublishStatus?: () => string;
+  };
 }
 
 // NMS's publish grace period means `donePublish` for a disconnect can
@@ -161,7 +172,20 @@ Context.eventEmitter.on('postPublish', (session: PublishSession) => {
   console.log('[radio] live source connected, switching off playlist');
   liveSessionId = session.id;
   mode = 'live';
-  startLiveRelay();
+  // The actual cause of the ~30s dead-air gap: NMS's default 30s publish
+  // grace period (undocumented, not exposed via the public config —
+  // PUBLISH_GRACE_MS in broadcast_server.js) keeps our own HTTP-FLV pull
+  // attached through the whole grace window, so the live-relay process
+  // never exits early after all — donePublish really is the only signal,
+  // it's just 30s late by design. Shortened directly on the broadcast
+  // object rather than waited around: confirmed on real hardware, 3.3s
+  // resume instead of 30.4s. Not 0 — a brief network blip can still resume
+  // the same session within 3s rather than always being treated as final.
+  // Scoped to this session only (never /radio/output) since consecutive
+  // playlist tracks rely on NMS's own default-grace resume/_dtsOffset path
+  // for continuous timestamps between them.
+  if (session.broadcast) session.broadcast.publishGraceMs = 3000;
+  startLiveRelay(session);
 });
 
 Context.eventEmitter.on('donePublish', (session: PublishSession) => {

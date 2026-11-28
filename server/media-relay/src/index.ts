@@ -12,6 +12,12 @@ interface PublishSession {
   id: string;
   streamApp: string;
   streamName: string;
+  // Reaching into NMS's own internal broadcast object — untyped (NMS ships
+  // no `.d.ts`), present on a real session despite not being part of the
+  // library's documented public surface.
+  broadcast?: {
+    publishGraceMs?: number;
+  };
 }
 
 const RTMP_PORT = Number(process.env.RTMP_PORT ?? 1935);
@@ -153,6 +159,14 @@ function stopRestream(session: PublishSession): void {
 }
 
 Context.eventEmitter.on('postPublish', (session: PublishSession) => {
+  // NMS's default 30s publish grace period (undocumented, not exposed via
+  // the public config — PUBLISH_GRACE_MS in broadcast_server.js) means a
+  // real broadcast ending leaves viewers on ~30s of stale/frozen HLS before
+  // donePublish fires and this gets torn down. Shortened the same way as
+  // radio's live source, and for the same reason — confirmed there as
+  // 3.3s instead of 30.4s. Not 0, so a brief reconnect can still resume
+  // the same session rather than always being treated as final.
+  if (session.broadcast) session.broadcast.publishGraceMs = 3000;
   startRestream(session);
 });
 Context.eventEmitter.on('donePublish', (session: PublishSession) => {
