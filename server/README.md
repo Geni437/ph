@@ -20,12 +20,16 @@ as a Windows service automatically (auto-starts, auto-restarts) — no extra
 service wrapping needed for this piece. During setup, set a password and
 remember it.
 
-Then create the database and apply the schema (via `psql`, included with the
-installer):
+Then create the role `start-api.bat`'s `DATABASE_URL` connects as, the database, and
+apply the schema (owned by that role, not `postgres`, so it can actually write to its
+own tables):
 ```
-psql -U postgres -c "CREATE DATABASE media_server;"
-psql -U postgres -d media_server -f db\init\001_init.sql
+psql -U postgres -c "CREATE ROLE media_api LOGIN PASSWORD 'CHANGE_ME';"
+psql -U postgres -c "CREATE DATABASE media_server OWNER media_api;"
+psql -U media_api -d media_server -f db\init\001_init.sql
 ```
+Use the same password here as whatever you put in `server\windows\start-api.bat`'s
+`DATABASE_URL`.
 
 ### 2. Install Node.js and FFmpeg
 
