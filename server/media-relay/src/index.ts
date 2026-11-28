@@ -103,8 +103,12 @@ function startRestream(session: PublishSession): void {
   const ffmpeg = spawn(FFMPEG_PATH, [
     '-i', sourceUrl,
     '-c', 'copy',
-    '-map', '0:v:0',
-    '-map', '0:a:0',
+    // The trailing `?` makes a missing stream non-fatal (FFmpeg's optional-
+    // stream mapping syntax) — found on real hardware: without it, a
+    // video-only or audio-only publish (e.g. a camera-only Studio mode, or
+    // a test push with no audio) failed to start the restream at all.
+    '-map', '0:v:0?',
+    '-map', '0:a:0?',
     '-f', 'tee',
     teeDestination(outputDir),
   ]);

@@ -80,6 +80,14 @@ nssm start KingdomRadio
 NSSM restarts each one automatically if it crashes — the same thing Docker
 Compose's `restart: unless-stopped` would have given you.
 
+**If deploying from a `git clone` rather than a one-off file copy**: don't edit the
+tracked `.bat` files in place with this machine's real DB password and paths — a later
+`git pull` would then conflict with your own local edits every time. Instead, copy them
+somewhere outside the clone (e.g. `C:\KingdomMedia\config\start-api.bat` etc.), fill in
+the real values there, and point NSSM at those copies instead. `git pull` then never
+touches machine-specific config. (Confirmed as the deployment pattern actually used on
+the real server.)
+
 ### Verifying it's up
 
 ```
