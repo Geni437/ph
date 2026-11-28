@@ -8,6 +8,7 @@ const Context = require('node-media-server/src/core/context.js');
 
 import { config } from './config.js';
 import { loadPlaylist, type Track } from './playlist.js';
+import { redact } from './redact.js';
 
 // Independent live-radio service (Phase 4) — deliberately decoupled from
 // `server/media-relay`'s video pipeline (the user's own spec: "radio
@@ -99,7 +100,7 @@ function playNextTrack(): void {
     outputUrl(),
   ]);
   ffmpeg.stderr.on('data', (chunk: Buffer) => {
-    console.log(`[playlist:${track.id}] ${chunk.toString().trim()}`);
+    console.log(`[playlist:${track.id}] ${redact(chunk.toString().trim())}`);
   });
   ffmpeg.on('exit', (code) => {
     console.log(`[playlist:${track.id}] ffmpeg exited (code ${code})`);
@@ -122,7 +123,7 @@ function startLiveRelay(session: PublishSession): void {
     outputUrl(),
   ]);
   ffmpeg.stderr.on('data', (chunk: Buffer) => {
-    console.log(`[live-relay] ${chunk.toString().trim()}`);
+    console.log(`[live-relay] ${redact(chunk.toString().trim())}`);
   });
   ffmpeg.on('exit', (code) => {
     console.log(`[live-relay] ffmpeg exited (code ${code})`);
@@ -258,7 +259,7 @@ function startIcecastPusher(): void {
     config.icecastUrl,
   ]);
   ffmpeg.stderr.on('data', (chunk: Buffer) => {
-    console.log(`[icecast] ${chunk.toString().trim()}`);
+    console.log(`[icecast] ${redact(chunk.toString().trim())}`);
   });
   ffmpeg.on('exit', (code) => {
     console.log(`[icecast] ffmpeg exited (code ${code}), retrying shortly`);

@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { redact } from './redact.js';
 // node-media-server ships no type definitions (plain JS, no `.d.ts`) — required
 // via a thin typed wrapper below rather than sprinkled `any` at every call site.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -148,7 +149,7 @@ function startRestream(session: PublishSession): void {
   ffmpeg.stderr.on('data', (chunk: Buffer) => {
     // FFmpeg logs its own progress/errors to stderr even on success — only
     // surface it, never treat its presence alone as a failure.
-    console.log(`[restream:${key}] ${chunk.toString().trim()}`);
+    console.log(`[restream:${key}] ${redact(chunk.toString().trim())}`);
   });
   ffmpeg.on('exit', (code) => {
     console.log(`[restream:${key}] ffmpeg exited (code ${code})`);

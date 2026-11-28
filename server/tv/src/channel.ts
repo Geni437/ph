@@ -1,6 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { config } from './config.js';
+import { redact } from './redact.js';
 
 // One continuous publish to media-relay for the whole life of the service:
 // a long-lived stream-copy FFmpeg (the "sink") owns the RTMP connection, and
@@ -122,7 +123,7 @@ export class Channel {
     // A dead sink makes the current feeder's pipe write fail; that's handled
     // by the close handler below, not worth crashing over.
     sink.stdin!.on('error', () => {});
-    sink.stderr!.on('data', (chunk: Buffer) => console.log(`[tv:sink] ${chunk.toString().trim()}`));
+    sink.stderr!.on('data', (chunk: Buffer) => console.log(`[tv:sink] ${redact(chunk.toString().trim())}`));
     sink.on('close', (code) => {
       if (this.sink !== sink) return;
       console.log(`[tv:sink] exited (code ${code}), reconnecting shortly`);
@@ -185,7 +186,7 @@ export class Channel {
         for (const line of chunk.toString().split(/\r?\n/)) {
           const m = /^out_time_us=(\d+)/.exec(line);
           if (m) lastUs = Number(m[1]);
-          else if (line && !/^[a-z0-9_]+=/.test(line)) console.log(`[tv:feeder] ${segment.label}: ${line}`);
+          else if (line && !/^[a-z0-9_]+=/.test(line)) console.log(`[tv:feeder] ${segment.label}: ${redact(line)}`);
         }
       });
       // The sink's -re clock starts at its first input, not at spawn; airTime()
