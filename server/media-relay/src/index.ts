@@ -36,6 +36,15 @@ const FFMPEG_PATH = process.env.FFMPEG_PATH ?? 'ffmpeg';
 const FACEBOOK_RTMP_URL = process.env.FACEBOOK_RTMP_URL;
 const YOUTUBE_RTMP_URL = process.env.YOUTUBE_RTMP_URL;
 
+// Found on real hardware: with no publish auth, anyone who can reach this
+// port can broadcast to the church's live stream — there was never any
+// check at all. Optional (unset = no auth, same as before) so local/dev
+// testing needs no setup, but should be set before this port is reachable
+// from anything beyond localhost. The Broadcast Studio app will need to
+// generate a matching signed URL (see `signedPublishQuery` below for the
+// exact scheme — NMS's own, not invented here).
+const RTMP_PUBLISH_SECRET = process.env.RTMP_PUBLISH_SECRET;
+
 mkdirSync(HLS_DIR, { recursive: true });
 
 // Free node-media-server v4 does RTMP ingest + relay + HTTP-FLV only — HLS
@@ -54,6 +63,7 @@ const nms = new NodeMediaServer({
     router: '/hls',
     root: HLS_DIR,
   },
+  ...(RTMP_PUBLISH_SECRET ? { auth: { publish: true, secret: RTMP_PUBLISH_SECRET } } : {}),
 });
 
 interface RestreamEntry {

@@ -231,6 +231,38 @@ with its config file as an argument.
 must NOT be set to 8000 — media-relay already listens there on this box. Use
 something else (e.g. 8010) and match it in `ICECAST_URL`.
 
+## Publish authentication
+
+**Found on real hardware, worth fixing before either RTMP port (1935 or 1937)
+is reachable from anything beyond localhost**: by default, neither service
+checks who's publishing — anyone who can reach the port can broadcast to the
+church's live stream or radio feed. Set `RTMP_PUBLISH_SECRET` in
+`start-media-relay.bat`/`start-radio.bat` to close this; left unset,
+behavior is unchanged (no auth), so local/dev testing needs no setup.
+
+With it set, whoever publishes needs a signed URL — append
+`?sign=<expiry>-<signature>` to the RTMP URL, where `<expiry>` is a Unix
+timestamp and `<signature>` is:
+```
+md5(`${streamPath}-${expiry}-${secret}`)
+```
+`streamPath` is `/live/<streamKey>` for media-relay or `/radio/live` for
+radio's external source (radio's own internal playlist/relay publishes sign
+themselves automatically — nothing to do there). This is
+[node-media-server](https://github.com/illuspas/Node-Media-Server)'s own
+built-in scheme (`broadcast_server.js`'s `verifyAuth`), not something
+invented here — any RTMP client capable of adding a query string to the
+publish URL can use it; the not-yet-built Broadcast Studio app will need to
+generate one the same way.
+
+Example (Node):
+```js
+const crypto = require('crypto');
+const exp = Math.floor(Date.now() / 1000) + 3600; // 1 hour
+const sign = crypto.createHash('md5').update(`/live/sunday-service-${exp}-YOUR_SECRET`).digest('hex');
+// rtmp://<server>:1935/live/sunday-service?sign=${exp}-${sign}
+```
+
 ## Local development without Docker
 
 `server/api` is a normal Node project (`npm install`, `npm run dev`). It still

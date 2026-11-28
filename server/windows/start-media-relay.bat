@@ -16,5 +16,11 @@ REM YouTube (full rtmp:// ingest URL, stream key included in the path).
 REM set FACEBOOK_RTMP_URL=
 REM set YOUTUBE_RTMP_URL=
 
+REM Strongly recommended before this port is reachable from anything beyond
+REM localhost — with no secret set, ANYONE who can reach it can broadcast
+REM to the church's live stream. See server/README.md's "Publish
+REM authentication" section for how to generate a matching signed URL.
+REM set RTMP_PUBLISH_SECRET=
+
 cd /d "%~dp0..\media-relay"
 "%NODE_EXE%" dist\index.js

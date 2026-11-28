@@ -16,4 +16,11 @@ export const config = {
   // live/playlist switching still runs — only the final Icecast push is
   // skipped, useful for testing the orchestration alone.
   icecastUrl: process.env.ICECAST_URL,
+  // Found on real hardware: with no publish auth, anyone who can reach this
+  // port can broadcast to the church's radio feed. Optional (unset = no
+  // auth, same as before) so local/dev testing needs no setup, but should
+  // be set before this port is reachable from anything beyond localhost.
+  // Whoever triggers a live broadcast will need a matching signed URL (see
+  // `signedPublishQuery` in index.ts).
+  rtmpPublishSecret: process.env.RTMP_PUBLISH_SECRET,
 };

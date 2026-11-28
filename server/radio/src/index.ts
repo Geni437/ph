@@ -1,4 +1,5 @@
 import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import Fastify from 'fastify';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const NodeMediaServer = require('node-media-server');
@@ -45,7 +46,24 @@ import { loadPlaylist, type Track } from './playlist.js';
 const mixpoint = new NodeMediaServer({
   rtmp: { port: config.rtmpPort },
   http: { port: config.httpPort, cors: true },
+  ...(config.rtmpPublishSecret
+    ? { auth: { publish: true, secret: config.rtmpPublishSecret } }
+    : {}),
 });
+
+/** NMS's own publish/play signing scheme (broadcast_server.js's
+ * `verifyAuth`, not exported — reimplemented here): `sign=<unix-expiry>-
+ * <md5(streamPath-expiry-secret)>` as a query param on the RTMP URL.
+ * Needed here (unlike media-relay) because turning on `auth.publish` would
+ * otherwise also block this service's own internal publishes to
+ * `/radio/output` — not just the external `/radio/live` source. */
+function signedPublishQuery(streamPath: string, ttlSeconds = 3600): string {
+  const secret = config.rtmpPublishSecret;
+  if (!secret) return '';
+  const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+  const sign = createHash('md5').update(`${streamPath}-${exp}-${secret}`).digest('hex');
+  return `?sign=${exp}-${sign}`;
+}
 
 type Mode = 'playlist' | 'live';
 let mode: Mode = 'playlist';
@@ -54,7 +72,7 @@ let playlistIndex = 0;
 let currentProcess: ChildProcessWithoutNullStreams | null = null;
 
 function outputUrl(): string {
-  return `rtmp://127.0.0.1:${config.rtmpPort}/radio/output`;
+  return `rtmp://127.0.0.1:${config.rtmpPort}/radio/output${signedPublishQuery('/radio/output')}`;
 }
 
 function stopCurrentProcess(): void {
