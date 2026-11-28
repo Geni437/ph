@@ -12,5 +12,16 @@ set DATABASE_URL=postgres://media_api:CHANGE_ME@localhost:5432/media_server
 set PORT=3000
 set MEDIA_STORAGE_DIR=C:\KingdomMedia\api-storage
 
+REM REQUIRED before this API is reachable from anything beyond localhost or
+REM a trusted LAN (e.g. behind a Cloudflare Tunnel hostname) -- found
+REM urgent on real deployment: with no token set, anyone who finds the
+REM hostname can create media_items rows and upload files of any size.
+REM Generate a long random value (e.g. `openssl rand -hex 32`) -- the admin
+REM app will need the same value to authenticate its own requests.
+set API_AUTH_TOKEN=CHANGE_ME
+
+REM Optional, defaults to 5GB per file if unset.
+REM set MAX_UPLOAD_BYTES=5368709120
+
 cd /d "%~dp0..\api"
 "%NODE_EXE%" dist\index.js

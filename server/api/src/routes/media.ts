@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import { rejectUnlessAuthorized } from '../auth.js';
 import { createMediaItem, getMediaItem, listMediaItems } from '../db/media_items.js';
 
 // Mirrors media_items' content_type check constraint (db/init/001_init.sql +
@@ -10,6 +11,7 @@ export async function mediaRoutes(app: FastifyInstance) {
   app.post<{ Body: { title: string; description?: string; category?: string; contentType?: string } }>(
     '/api/media',
     async (request, reply) => {
+      if (rejectUnlessAuthorized(request, reply)) return;
       const { title, description, category, contentType } = request.body ?? {};
       if (!title) {
         return reply.code(400).send({ error: 'title is required' });

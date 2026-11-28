@@ -263,6 +263,31 @@ const sign = crypto.createHash('md5').update(`/live/sunday-service-${exp}-YOUR_S
 // rtmp://<server>:1935/live/sunday-service?sign=${exp}-${sign}
 ```
 
+## API authentication
+
+**Required before `server/api` is reachable from anything beyond localhost or a trusted
+LAN** (e.g. behind a Cloudflare Tunnel hostname) — found urgent on real deployment: with
+no token set, anyone who finds the hostname can create `media_items` rows and upload
+files of any size, and uploading a `radio_track` would then actually play on the
+church's live radio.
+
+Set `API_AUTH_TOKEN` in `start-api.bat` to a long random value (e.g. `openssl rand -hex
+32`, or any long random string). Left unset, behavior is unchanged (no auth) so local/dev
+testing needs no setup.
+
+With it set, write routes require `Authorization: Bearer <API_AUTH_TOKEN>`:
+- `POST /api/media`
+- `POST /uploads`, `/uploads/*` (the whole tus upload flow)
+
+Read routes stay unauthenticated on purpose — the Members App reads them directly, and
+embedding a secret in a distributed mobile app doesn't actually protect anything anyway:
+- `GET /api/media`, `GET /api/media/:id`
+- `GET /files/*`
+
+Also set `MAX_UPLOAD_BYTES` (defaults to 5GB per file if unset) to cap how large a single
+upload can be — this limits disk usage even for an *authenticated* caller with a buggy
+or malicious client.
+
 ## Local development without Docker
 
 `server/api` is a normal Node project (`npm install`, `npm run dev`). It still

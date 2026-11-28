@@ -11,6 +11,19 @@ export const config = {
   port: Number(process.env.PORT ?? 3000),
   databaseUrl: required('DATABASE_URL'),
   mediaStorageDir: process.env.MEDIA_STORAGE_DIR ?? join(process.cwd(), 'data', 'media'),
+  // Found urgent on real deployment: once this API is reachable from the
+  // public internet (e.g. behind a Cloudflare Tunnel hostname), it had no
+  // auth at all on write routes and no upload size limit — anyone who
+  // found the hostname could create media_items rows, fill the disk via
+  // tus, or upload a radio_track that would then play on the church's
+  // live radio. Left unset, behavior is unchanged (no auth) so local/dev
+  // testing needs no setup — **must be set before this is reachable beyond
+  // localhost or a trusted LAN**. Read-only routes (GET /api/media, GET
+  // /files/*) stay unauthenticated on purpose — the Members App reads them
+  // directly and embedding a secret in a distributed app doesn't protect
+  // anything anyway.
+  apiAuthToken: process.env.API_AUTH_TOKEN,
+  maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 5 * 1024 * 1024 * 1024), // 5GB
 };
 
 // tus (resumable uploads) and the final media store both live under the same

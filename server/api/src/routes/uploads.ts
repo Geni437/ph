@@ -3,7 +3,8 @@ import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { Server as TusServer, EVENTS } from '@tus/server';
 import { FileStore } from '@tus/file-store';
-import { uploadsDir, filesDir } from '../config.js';
+import { rejectUnlessAuthorized } from '../auth.js';
+import { config, uploadsDir, filesDir } from '../config.js';
 import { markMediaItemReady } from '../db/media_items.js';
 
 // Resumable upload endpoint for multi-GB sermon/message files over a
@@ -20,6 +21,10 @@ const tusServer = new TusServer({
   path: '/uploads',
   datastore: new FileStore({ directory: uploadsDir }),
   respectForwardedHeaders: true,
+  // Found urgent on real deployment: with no limit, a publicly-reachable
+  // instance could have its disk filled by anyone (confirmed ~410GB free on
+  // the actual box at the time this was found).
+  maxSize: config.maxUploadBytes,
 });
 
 tusServer.on(EVENTS.POST_FINISH, async (_req, _res, upload) => {
@@ -57,10 +62,12 @@ export async function uploadRoutes(app: FastifyInstance) {
   });
 
   app.all('/uploads', (request, reply) => {
+    if (rejectUnlessAuthorized(request, reply)) return;
     reply.hijack();
     tusServer.handle(request.raw, reply.raw);
   });
   app.all('/uploads/*', (request, reply) => {
+    if (rejectUnlessAuthorized(request, reply)) return;
     reply.hijack();
     tusServer.handle(request.raw, reply.raw);
   });
