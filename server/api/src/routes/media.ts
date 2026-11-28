@@ -2,10 +2,10 @@ import type { FastifyInstance } from 'fastify';
 import { rejectUnlessAuthorized } from '../auth.js';
 import { createMediaItem, getMediaItem, listMediaItems } from '../db/media_items.js';
 
-// Mirrors media_items' content_type check constraint (db/init/001_init.sql +
-// 002_add_radio_track_content_type.sql) — validated here too so a bad value
+// Mirrors media_items' content_type check constraint (db/init/001_init.sql,
+// 002_add_radio_track_content_type.sql, 003_add_tv_schedule.sql) — validated here too so a bad value
 // fails with a 400, not a raw Postgres check-constraint violation (500).
-const VALID_CONTENT_TYPES = ['sermon', 'message', 'other', 'radio_track'];
+const VALID_CONTENT_TYPES = ['sermon', 'message', 'other', 'radio_track', 'tv_filler'];
 
 export async function mediaRoutes(app: FastifyInstance) {
   app.post<{ Body: { title: string; description?: string; category?: string; contentType?: string } }>(

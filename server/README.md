@@ -29,9 +29,12 @@ own tables):
 psql -U postgres -c "CREATE ROLE media_api LOGIN PASSWORD 'CHANGE_ME';"
 psql -U postgres -c "CREATE DATABASE media_server OWNER media_api;"
 psql -U media_api -d media_server -f db\init\001_init.sql
+psql -U media_api -d media_server -f db\init\002_add_radio_track_content_type.sql
+psql -U media_api -d media_server -f db\init\003_add_tv_schedule.sql
 ```
 Use the same password here as whatever you put in `server\windows\start-api.bat`'s
-`DATABASE_URL`.
+`DATABASE_URL`. On an existing install, apply only the files in `db\init\` you haven't
+applied yet, in number order. Each one runs once.
 
 ### 2. Install Node.js and FFmpeg
 
@@ -39,7 +42,7 @@ Use the same password here as whatever you put in `server\windows\start-api.bat`
 - FFmpeg: a Windows build, e.g. from gyan.dev's "essentials" build — unzip it
   somewhere stable like `C:\KingdomMedia\ffmpeg\`.
 
-### 3. Build all three services
+### 3. Build all four services
 
 ```
 cd server\api
@@ -53,12 +56,16 @@ npm run build
 cd ..\radio
 npm install
 npm run build
+
+cd ..\tv
+npm install
+npm run build
 ```
 
 ### 4. Run them as Windows Services (so they survive reboots/crashes)
 
-Edit `server\windows\start-api.bat`, `start-media-relay.bat`, and
-`start-radio.bat` for this machine (database password, storage paths, the
+Edit `server\windows\start-api.bat`, `start-media-relay.bat`,
+`start-radio.bat`, and `start-tv.bat` for this machine (database password, storage paths, the
 FFmpeg path from step 2, and — important, found during real deployment —
 `NODE_EXE` must be Node's **full path**: NSSM services start with the SCM's
 boot-time PATH, which won't include a freshly-installed Node until after a
@@ -75,6 +82,9 @@ nssm start KingdomMediaRelay
 
 nssm install KingdomRadio "C:\path\to\server\windows\start-radio.bat"
 nssm start KingdomRadio
+
+nssm install KingdomTV "C:\path\to\server\windows\start-tv.bat"
+nssm start KingdomTV
 ```
 
 NSSM restarts each one automatically if it crashes — the same thing Docker
@@ -122,6 +132,14 @@ docker compose up --build
 - `GET /files/<file_path>` — the stored file itself, with HTTP Range support
   (needed for video scrubbing/seeking).
 - `GET /health` — liveness + DB connectivity check.
+- `contentType` is one of `sermon`, `message`, `other`, `radio_track`, `tv_filler`.
+- `GET /api/tv/schedule` — the TV channel schedule, with each programme's title and
+  duration (public).
+- `POST /api/tv/schedule` `{ mediaItemId, dayOfWeek? | airDate?, startTime }` (token
+  required) — `dayOfWeek` 0-6 (0 = Sunday) repeats weekly, `airDate` `YYYY-MM-DD` airs
+  once; give exactly one. `startTime` is `HH:MM` or `HH:MM:SS`, 24-hour, in the
+  channel's time zone (see "24/7 TV channel" below).
+- `DELETE /api/tv/schedule/:id` (token required).
 
 ## Media relay surface (Phase 2)
 
@@ -230,6 +248,43 @@ with its config file as an argument.
 **Port**: Icecast's config (`icecast.xml`, the `<listen-socket><port>` value)
 must NOT be set to 8000 — media-relay already listens there on this box. Use
 something else (e.g. 8010) and match it in `ICECAST_URL`.
+
+## 24/7 TV channel (Phase 5)
+
+`server/tv` publishes one continuous stream into media-relay at `rtmp://.../tv/channel`.
+Members watch it at:
+```
+http://<media-relay host>:8000/hls/tv/channel/index.m3u8
+```
+(through the tunnel: `https://<media-live hostname>/hls/tv/channel/index.m3u8`). The `tv`
+app is HLS-only: media-relay never restreams it to Facebook/YouTube, even when those
+URLs are set. Only `live/*` (the Broadcast Studio) goes there.
+
+What airs, in priority order:
+1. The latest scheduled entry whose start time has passed, if it hasn't finished. If
+   the channel is more than 3s late (e.g. just restarted), it joins mid-way. The next
+   entry's start always cuts the current one off.
+2. Otherwise filler: `media_items` with `contentType: tv_filler`, round-robin, cut at
+   the next start.
+3. Otherwise a slate (`TV_SLATE_IMAGE`, else black) with silence. Audio-only programmes
+   also play over the slate.
+
+To fill it: upload files through the normal API (`POST /api/media` + tus upload), then
+`POST /api/tv/schedule`. A schedule change takes effect within 30s, even if a long
+programme is airing. The service probes each file's length the first time it needs it
+and writes it to `media_items.duration_seconds`.
+
+Every programme is re-encoded to 1280x720 30fps H.264 (2s GOP) + AAC 48kHz stereo, so
+uploads can be any size or format. That is one 720p encode at a time on the server
+(x264 `veryfast`). Transitions leave a gap of ~0.1-0.17s. See STATUS.md (Phase 5) for
+the measurements.
+
+Config (`server\windows\start-tv.bat`):
+- `RTMP_PUBLISH_SECRET`: must match media-relay's when that's set.
+- `TV_TIMEZONE`: IANA zone the schedule's start times are in. Unset = Postgres's
+  `TimeZone` setting, which on Windows is normally the zone chosen at install.
+- `TV_SLATE_IMAGE`: optional image for the slate.
+- `GET http://localhost:8004/status`: what's airing now, what's next.
 
 ## Publish authentication
 

@@ -6,5 +6,7 @@ media-relay/data/
 radio/node_modules/
 radio/dist/
 radio/data/
+tv/node_modules/
+tv/dist/
 data/
 .env

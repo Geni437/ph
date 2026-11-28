@@ -84,7 +84,14 @@ const restreamProcesses = new Map<string, RestreamEntry>();
 // per destination. HLS is always one of the legs (the Members App always
 // needs it); Facebook/YouTube legs are appended only when their env var is
 // set, so this works unchanged in dev with no restream keys configured.
-function teeDestination(outputDir: string): string {
+// Only the `live` app (the Broadcast Studio's services) goes to Facebook/YouTube.
+// The 24/7 TV channel publishes under `tv` and must stay HLS-only, or it would
+// restream to the church's social pages around the clock.
+function restreamsToSocial(session: PublishSession): boolean {
+  return session.streamApp === 'live';
+}
+
+function teeDestination(outputDir: string, social: boolean): string {
   // The tee muxer's own spec syntax uses backslash as an escape character,
   // which silently mangles a Windows absolute path (`C:\Users\...` loses
   // every backslash). FFmpeg accepts forward slashes in paths on Windows
@@ -94,8 +101,8 @@ function teeDestination(outputDir: string): string {
   const legs = [
     `[f=hls:hls_time=2:hls_list_size=6:hls_flags=delete_segments]${hlsPath}`,
   ];
-  if (FACEBOOK_RTMP_URL) legs.push(`[f=flv]${FACEBOOK_RTMP_URL}`);
-  if (YOUTUBE_RTMP_URL) legs.push(`[f=flv]${YOUTUBE_RTMP_URL}`);
+  if (social && FACEBOOK_RTMP_URL) legs.push(`[f=flv]${FACEBOOK_RTMP_URL}`);
+  if (social && YOUTUBE_RTMP_URL) legs.push(`[f=flv]${YOUTUBE_RTMP_URL}`);
   return legs.join('|');
 }
 
@@ -135,7 +142,7 @@ function startRestream(session: PublishSession): void {
     '-map', '0:v:0?',
     '-map', '0:a:0?',
     '-f', 'tee',
-    teeDestination(outputDir),
+    teeDestination(outputDir, restreamsToSocial(session)),
   ]);
 
   ffmpeg.stderr.on('data', (chunk: Buffer) => {
@@ -151,7 +158,8 @@ function startRestream(session: PublishSession): void {
   });
 
   restreamProcesses.set(key, { sessionId: session.id, ffmpeg });
-  const destinations = ['HLS', FACEBOOK_RTMP_URL && 'Facebook', YOUTUBE_RTMP_URL && 'YouTube']
+  const social = restreamsToSocial(session);
+  const destinations = ['HLS', social && FACEBOOK_RTMP_URL && 'Facebook', social && YOUTUBE_RTMP_URL && 'YouTube']
     .filter(Boolean)
     .join(', ');
   console.log(`[restream:${key}] started -> ${destinations}`);

@@ -4,6 +4,7 @@ import fastifyStatic from '@fastify/static';
 import { config, filesDir } from './config.js';
 import { mediaRoutes } from './routes/media.js';
 import { uploadRoutes } from './routes/uploads.js';
+import { tvRoutes } from './routes/tv.js';
 import { pool } from './db/pool.js';
 
 const app = Fastify({ logger: true });
@@ -20,6 +21,7 @@ await app.register(fastifyStatic, {
 
 await app.register(uploadRoutes);
 await app.register(mediaRoutes);
+await app.register(tvRoutes);
 
 app.get('/health', async () => {
   await pool.query('select 1');
