@@ -99,6 +99,81 @@ final class MediaServerItemsProvider
 
 String _$mediaServerItemsHash() => r'8d6690c830847190c13d3f610d5878c55c963646';
 
+@ProviderFor(hostedPlayback)
+final hostedPlaybackProvider = HostedPlaybackFamily._();
+
+final class HostedPlaybackProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<HostedPlayback>,
+          HostedPlayback,
+          FutureOr<HostedPlayback>
+        >
+    with $FutureModifier<HostedPlayback>, $FutureProvider<HostedPlayback> {
+  HostedPlaybackProvider._({
+    required HostedPlaybackFamily super.from,
+    required String super.argument,
+  }) : super(
+         retry: null,
+         name: r'hostedPlaybackProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$hostedPlaybackHash();
+
+  @override
+  String toString() {
+    return r'hostedPlaybackProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<HostedPlayback> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<HostedPlayback> create(Ref ref) {
+    final argument = this.argument as String;
+    return hostedPlayback(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is HostedPlaybackProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$hostedPlaybackHash() => r'3312a29d84a8fd0d8965d0abe7fed8acc0d88fdc';
+
+final class HostedPlaybackFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<HostedPlayback>, String> {
+  HostedPlaybackFamily._()
+    : super(
+        retry: null,
+        name: r'hostedPlaybackProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  HostedPlaybackProvider call(String url) =>
+      HostedPlaybackProvider._(argument: url, from: this);
+
+  @override
+  String toString() => r'hostedPlaybackProvider';
+}
+
 @ProviderFor(tvSchedule)
 final tvScheduleProvider = TvScheduleProvider._();
 

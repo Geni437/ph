@@ -48,6 +48,23 @@ const RTMP_PUBLISH_SECRET = process.env.RTMP_PUBLISH_SECRET;
 
 mkdirSync(HLS_DIR, { recursive: true });
 
+// NMS mounts express.static for /hls with no way to pass options, and its
+// default `max-age=0` stops Cloudflare caching anything. Over the church's
+// ~0.65 Mbit/s uplink, uncached means every viewer pulls every segment from
+// this box. Segments never change once written; live playlists change every
+// segment. Wrapped before nms.run() builds its app (same express instance).
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const express = require('express');
+const originalStatic = express.static;
+express.static = (root: string, options: Record<string, unknown> = {}) =>
+  originalStatic(root, {
+    ...options,
+    setHeaders: (res: { setHeader(name: string, value: string): void }, filePath: string) => {
+      if (filePath.endsWith('.ts')) res.setHeader('Cache-Control', 'public, max-age=86400, immutable');
+      else if (filePath.endsWith('.m3u8')) res.setHeader('Cache-Control', 'public, max-age=1');
+    },
+  });
+
 // Free node-media-server v4 does RTMP ingest + relay + HTTP-FLV only — HLS
 // output is a paid-tier-only feature there (see its README's "Commercial
 // version" section). So HLS is produced ourselves: FFmpeg pulls the just-
@@ -92,15 +109,16 @@ function restreamsToSocial(session: PublishSession): boolean {
   return session.streamApp === 'live';
 }
 
-function teeDestination(outputDir: string, social: boolean): string {
-  // The tee muxer's own spec syntax uses backslash as an escape character,
-  // which silently mangles a Windows absolute path (`C:\Users\...` loses
-  // every backslash). FFmpeg accepts forward slashes in paths on Windows
-  // too, so that's used here specifically to sidestep tee's parsing rather
-  // than fighting it with manual escaping.
-  const hlsPath = join(outputDir, 'index.m3u8').replace(/\\/g, '/');
+// ffmpeg runs with cwd = the stream's HLS directory, so paths here are
+// relative: the tee spec treats backslash as an escape and ':' as its option
+// separator, which an absolute Windows path (C:\...) trips over.
+// Segment names carry a per-session prefix because Cloudflare caches them:
+// restarting at index0.ts would let viewers of the next broadcast get the
+// previous broadcast's cached segments.
+function teeDestination(social: boolean): string {
+  const sessionPrefix = Date.now().toString(36);
   const legs = [
-    `[f=hls:hls_time=2:hls_list_size=6:hls_flags=delete_segments]${hlsPath}`,
+    `[f=hls:hls_time=2:hls_list_size=6:hls_flags=delete_segments:hls_segment_filename=${sessionPrefix}_%d.ts]index.m3u8`,
   ];
   if (social && FACEBOOK_RTMP_URL) legs.push(`[f=flv]${FACEBOOK_RTMP_URL}`);
   if (social && YOUTUBE_RTMP_URL) legs.push(`[f=flv]${YOUTUBE_RTMP_URL}`);
@@ -143,8 +161,8 @@ function startRestream(session: PublishSession): void {
     '-map', '0:v:0?',
     '-map', '0:a:0?',
     '-f', 'tee',
-    teeDestination(outputDir, restreamsToSocial(session)),
-  ]);
+    teeDestination(restreamsToSocial(session)),
+  ], { cwd: outputDir });
 
   ffmpeg.stderr.on('data', (chunk: Buffer) => {
     // FFmpeg logs its own progress/errors to stderr even on success — only
@@ -170,12 +188,23 @@ function stopRestream(session: PublishSession): void {
   const key = `${session.streamApp}/${session.streamName}`;
   const entry = restreamProcesses.get(key);
   if (!entry || entry.sessionId !== session.id) return;
-  entry.ffmpeg.kill('SIGTERM');
   restreamProcesses.delete(key);
 
   // Segments are only useful while the stream is live — clear them so a new
-  // broadcast doesn't start by briefly serving stale video.
-  rmSync(join(HLS_DIR, session.streamApp, session.streamName), { recursive: true, force: true });
+  // broadcast doesn't start by briefly serving stale video. Only once ffmpeg
+  // has exited: on Windows a directory that is a live process's cwd can't be
+  // removed (EPERM), which as an uncaught throw here crashed the whole relay.
+  // Skipped if a newer broadcast on the same key already took the directory.
+  const dir = join(HLS_DIR, session.streamApp, session.streamName);
+  entry.ffmpeg.once('exit', () => {
+    if (restreamProcesses.has(key)) return;
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    } catch (error) {
+      console.error(`[restream:${key}] couldn't clear old segments`, error);
+    }
+  });
+  entry.ffmpeg.kill('SIGTERM');
 }
 
 Context.eventEmitter.on('postPublish', (session: PublishSession) => {

@@ -31,6 +31,7 @@ psql -U postgres -c "CREATE DATABASE media_server OWNER media_api;"
 psql -U media_api -d media_server -f db\init\001_init.sql
 psql -U media_api -d media_server -f db\init\002_add_radio_track_content_type.sql
 psql -U media_api -d media_server -f db\init\003_add_tv_schedule.sql
+psql -U media_api -d media_server -f db\init\004_add_media_hls_renditions.sql
 ```
 Use the same password here as whatever you put in `server\windows\start-api.bat`'s
 `DATABASE_URL`. On an existing install, apply only the files in `db\init\` you haven't
@@ -274,10 +275,12 @@ To fill it: upload files through the normal API (`POST /api/media` + tus upload)
 programme is airing. The service probes each file's length the first time it needs it
 and writes it to `media_items.duration_seconds`.
 
-Every programme is re-encoded to 1280x720 30fps H.264 (2s GOP) + AAC 48kHz stereo, so
-uploads can be any size or format. That is one 720p encode at a time on the server
-(x264 `veryfast`). Transitions leave a gap of ~0.1-0.17s. See STATUS.md (Phase 5) for
-the measurements.
+Every programme is re-encoded to one fixed format, 30fps H.264 (2s GOP) + AAC 48kHz
+stereo, so uploads can be any size or format. It defaults to 640x360 at 350k video plus
+64k audio, sized for the church's ~0.65 Mbit/s uplink (see "Delivery over a slow
+uplink" below). Set `TV_WIDTH`, `TV_HEIGHT`, `TV_VIDEO_KBPS` and `TV_AUDIO_KBPS` to
+change it. It's one encode at a time (x264 `veryfast`). Transitions leave a gap of
+~0.1-0.17s. See STATUS.md (Phase 5) for the measurements.
 
 Config (`server\windows\start-tv.bat`):
 - `RTMP_PUBLISH_SECRET`: must match media-relay's when that's set.
@@ -285,6 +288,44 @@ Config (`server\windows\start-tv.bat`):
   `TimeZone` setting, which on Windows is normally the zone chosen at install.
 - `TV_SLATE_IMAGE`: optional image for the slate.
 - `GET http://localhost:8004/status`: what's airing now, what's next.
+
+## Delivery over a slow uplink
+
+Measured 2026-11-28: the church server can send only **~0.65 Mbit/s** to the internet
+(carrier-grade NAT, likely a wireless link). Everything members watch crosses that link
+at least once, so three things keep it usable:
+
+1. **Uploads are compressed automatically.** After an upload finishes, `server/api`
+   re-encodes every video (except `radio_track` and `tv_filler`) into an adaptive HLS
+   ladder at `files/<id>/hls/master.m3u8`: 240p at 200k, 360p at 400k and 720p at 1000k,
+   never above the source's height, with 64k audio and 4s segments. It runs one file at
+   a time at below-normal CPU priority, so the TV channel's live encode wins.
+   `media_items.transcode_status` goes `pending → processing → ready` (or
+   `skipped` for audio-only, `failed`), and `hls_path` is set when ready. On startup the
+   API queues any older upload that was never compressed. The Members app plays
+   `hls_path` when it's ready, shows "being prepared" while it isn't, and otherwise falls
+   back to the original. Needs `FFMPEG_PATH` and `FFPROBE_PATH` in `start-api.bat`.
+2. **The TV channel encodes at a low bitrate** (640x360, ~0.41 Mbit/s total).
+3. **Cloudflare caches the video segments**, so each one crosses the uplink once per edge
+   instead of once per viewer. The origin sends `Cache-Control: public,
+   max-age=31536000, immutable` for `files/*/hls/*`, and `max-age=86400, immutable`
+   for live `.ts` segments (named per broadcast, so they can't collide across
+   sessions). Live playlists get `max-age=1`. Cloudflare doesn't cache `.ts` by
+   default, so this needs **one Cache Rule in the Cloudflare dashboard** for the zone:
+   - When `(http.request.uri.path.extension eq "ts")` and the hostname is
+     `media-live.kingdomplatformchurch.site` or `media-api.kingdomplatformchurch.site`,
+   - then: Eligible for cache, Edge TTL "Use cache-control header if present".
+   - Also enable Caching → Tiered Cache → Smart Tiered Caching, so only one Cloudflare
+     data centre fetches each segment from the church.
+
+   Playlists stay uncached on purpose: they're tiny, and live ones change every
+   segment.
+
+Even with all three, **live video still needs one stream's bitrate up**, and uploading
+from the church LAN goes out and back through the same link (a 42MB upload took 610s).
+The real fixes are a connection with real upload capacity (10–20 Mbit/s+, ideally with a
+public IP), or pushing finished files and segments to cloud storage that serves them
+directly.
 
 ## Publish authentication
 

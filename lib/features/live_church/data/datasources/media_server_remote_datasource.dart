@@ -5,6 +5,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:dio/dio.dart';
 
 import '../../../../core/config/env.dart';
+import '../../domain/entities/hosted_playback.dart';
 import '../../domain/entities/tv_channel.dart';
 
 /// Talks to the self-hosted media server (`server/api`) — Phase 1 of the
@@ -61,7 +62,7 @@ class MediaServerRemoteDataSource {
     final String uploadUrl = await _createUpload(
       mediaItemId: mediaItemId,
       fileName: file.name,
-      mimeType: file.mimeType ?? 'application/octet-stream',
+      mimeType: file.mimeType ?? _mimeFromName(file.name),
       length: length,
     );
 
@@ -150,6 +151,24 @@ class MediaServerRemoteDataSource {
     return int.parse(newOffset);
   }
 
+  static final RegExp _fileUrlId = RegExp(
+    r'/files/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[A-Za-z0-9]+$',
+  );
+
+  /// [url] is what a sermon stores (the original upload). Anything that isn't
+  /// one of this server's files plays as-is.
+  Future<HostedPlayback> resolvePlayback(String url) async {
+    final RegExpMatch? match = _fileUrlId.firstMatch(url);
+    if (!Env.isMediaServerConfigured || !url.startsWith(_baseUrl) || match == null) {
+      return HostedPlayback(url: url);
+    }
+    final response = await _dio.get<Map<String, dynamic>>('$_baseUrl/api/media/${match.group(1)}');
+    final String? hlsPath = response.data!['hls_path'] as String?;
+    final String? status = response.data!['transcode_status'] as String?;
+    if (hlsPath != null && status == 'ready') return HostedPlayback(url: '$_baseUrl/$hlsPath');
+    return HostedPlayback(url: url, preparing: status == 'pending' || status == 'processing');
+  }
+
   Future<List<MediaServerItem>> listMediaItems() async {
     final response = await _dio.get<List<dynamic>>('$_baseUrl/api/media');
     return response.data!
@@ -190,6 +209,22 @@ class MediaServerRemoteDataSource {
       '$_baseUrl/api/tv/schedule/$id',
       options: Options(headers: _authHeaders),
     );
+  }
+
+  // file_selector on Windows doesn't report a MIME type.
+  static String _mimeFromName(String name) {
+    final String ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';
+    return switch (ext) {
+      'mp4' || 'm4v' => 'video/mp4',
+      'mov' => 'video/quicktime',
+      'mkv' => 'video/x-matroska',
+      'webm' => 'video/webm',
+      'mp3' => 'audio/mpeg',
+      'm4a' => 'audio/mp4',
+      'wav' => 'audio/wav',
+      'aac' => 'audio/aac',
+      _ => 'application/octet-stream',
+    };
   }
 
   String _encodeTusMetadata(Map<String, String> metadata) {

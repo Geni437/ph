@@ -19,6 +19,13 @@ REM IANA time zone the schedule's start times are written in. Unset = the
 REM database's own TimeZone setting.
 REM set TV_TIMEZONE=Africa/Johannesburg
 
+REM Output size and bitrate. Defaults (640x360, 350k video, 64k audio) fit the
+REM church's ~0.65 Mbit/s uplink. Raise only on a connection with real upload.
+REM set TV_WIDTH=640
+REM set TV_HEIGHT=360
+REM set TV_VIDEO_KBPS=350
+REM set TV_AUDIO_KBPS=64
+
 REM Optional picture for "nothing scheduled" and for audio-only programmes.
 REM set TV_SLATE_IMAGE=C:\KingdomMedia\tv-slate.png
 

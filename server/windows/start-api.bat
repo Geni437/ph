@@ -23,5 +23,10 @@ set API_AUTH_TOKEN=CHANGE_ME
 REM Optional, defaults to 5GB per file if unset.
 REM set MAX_UPLOAD_BYTES=5368709120
 
+REM Uploaded videos are compressed into a low-bitrate HLS ladder (240p/360p/720p)
+REM so they can stream over the church's slow uplink.
+set FFMPEG_PATH=C:\KingdomMedia\ffmpeg\bin\ffmpeg.exe
+set FFPROBE_PATH=C:\KingdomMedia\ffmpeg\bin\ffprobe.exe
+
 cd /d "%~dp0..\api"
 "%NODE_EXE%" dist\index.js

@@ -12,6 +12,8 @@ export interface MediaItem {
   mime_type: string | null;
   duration_seconds: number | null;
   thumbnail_path: string | null;
+  hls_path: string | null;
+  transcode_status: 'pending' | 'processing' | 'ready' | 'failed' | 'skipped' | null;
   created_at: string;
   updated_at: string;
   published_at: string | null;

@@ -24,6 +24,9 @@ export const config = {
   // anything anyway.
   apiAuthToken: process.env.API_AUTH_TOKEN,
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 5 * 1024 * 1024 * 1024), // 5GB
+  // Uploaded videos are re-encoded to a low-bitrate HLS ladder (transcode.ts).
+  ffmpegPath: process.env.FFMPEG_PATH ?? 'ffmpeg',
+  ffprobePath: process.env.FFPROBE_PATH ?? 'ffprobe',
 };
 
 // start-api.bat ships with the placeholder uncommented so a copied-unedited

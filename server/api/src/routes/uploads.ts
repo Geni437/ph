@@ -6,6 +6,7 @@ import { FileStore } from '@tus/file-store';
 import { rejectUnlessAuthorized } from '../auth.js';
 import { config, uploadsDir, filesDir } from '../config.js';
 import { getMediaItem, markMediaItemReady } from '../db/media_items.js';
+import { enqueueTranscode, needsTranscode } from '../transcode.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -53,11 +54,12 @@ tusServer.on(EVENTS.POST_FINISH, async (_req, _res, upload) => {
   // left behind in uploadsDir intentionally, harmless, useful for debugging.
   const { size } = await stat(finalPath);
 
-  await markMediaItemReady(mediaItemId, {
+  const item = await markMediaItemReady(mediaItemId, {
     filePath: `files/${mediaItemId}${ext}`,
     fileSizeBytes: size,
     mimeType: upload.metadata?.filetype ?? 'application/octet-stream',
   });
+  if (item && needsTranscode(item.content_type)) await enqueueTranscode(mediaItemId, finalPath);
 });
 
 export async function uploadRoutes(app: FastifyInstance) {

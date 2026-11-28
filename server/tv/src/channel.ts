@@ -14,8 +14,8 @@ import { redact } from './redact.js';
 // `-readrate_initial_burst 0` must be explicit, because FFmpeg 7+ gives -re a
 // default 0.5s burst.
 
-const WIDTH = 1280;
-const HEIGHT = 720;
+const WIDTH = config.width;
+const HEIGHT = config.height;
 const FPS = 30;
 // Gap left between programmes' timestamps. Without it, the next programme's
 // first packets (AAC priming, B-frame reordering) land before the previous
@@ -95,8 +95,8 @@ function feederArgs(segment: Segment, offsetSeconds: number): string[] {
     // 2s GOP to match the Broadcast Studio feed; media-relay stream-copies, so
     // the keyframe interval sets the HLS segment length.
     '-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high',
-    '-g', String(FPS * 2), '-keyint_min', String(FPS * 2), '-sc_threshold', '0', '-b:v', '2500k', '-maxrate', '3000k', '-bufsize', '5000k',
-    '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', '128k',
+    '-g', String(FPS * 2), '-keyint_min', String(FPS * 2), '-sc_threshold', '0', '-b:v', `${config.videoKbps}k`, '-maxrate', `${Math.round(config.videoKbps * 1.2)}k`, '-bufsize', `${config.videoKbps * 2}k`,
+    '-c:a', 'aac', '-ar', '48000', '-ac', '2', '-b:a', `${config.audioKbps}k`,
     '-muxdelay', '0', '-muxpreload', '0',
     '-output_ts_offset', offsetSeconds.toFixed(3),
     '-stats_period', '0.1', '-progress', 'pipe:2',

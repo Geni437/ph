@@ -9,7 +9,6 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
-import '../../../../core/widgets/hls_video_player.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
@@ -23,6 +22,7 @@ import '../providers/sermon_detail_provider.dart';
 import '../utils/sermon_formatting.dart';
 import '../widgets/bookmark_button.dart';
 import '../widgets/download_button.dart';
+import '../widgets/hosted_video_player.dart';
 
 const Duration _progressSaveInterval = Duration(seconds: 15);
 
@@ -182,7 +182,7 @@ class _SermonDetailBody extends StatelessWidget {
             if (sermon.hasHostedVideo)
               ClipRRect(
                 borderRadius: AppRadii.lgRadius,
-                child: HlsVideoPlayer(streamUrl: sermon.hostedVideoUrl!),
+                child: HostedVideoPlayer(url: sermon.hostedVideoUrl!),
               )
             else if (sermon.hasYoutubeVideo && videoController != null)
               ClipRRect(

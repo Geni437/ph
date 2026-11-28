@@ -6,6 +6,7 @@ import { mediaRoutes } from './routes/media.js';
 import { uploadRoutes } from './routes/uploads.js';
 import { tvRoutes } from './routes/tv.js';
 import { pool } from './db/pool.js';
+import { resumeTranscodes } from './transcode.js';
 
 const app = Fastify({ logger: true });
 
@@ -17,6 +18,16 @@ await app.register(fastifyStatic, {
   root: filesDir,
   prefix: '/files/',
   decorateReply: false,
+  // HLS renditions live under files/<id>/hls/ and never change once written
+  // (ids are unique), so Cloudflare may keep them for good. The plugin's own
+  // header would overwrite ours, hence cacheControl: false.
+  cacheControl: false,
+  setHeaders: (res, path) => {
+    res.setHeader(
+      'Cache-Control',
+      /[\\/]hls[\\/]/.test(path) ? 'public, max-age=31536000, immutable' : 'public, max-age=0',
+    );
+  },
 });
 
 await app.register(uploadRoutes);
@@ -33,4 +44,5 @@ app.listen({ port: config.port, host: '0.0.0.0' }, (err) => {
     app.log.error(err);
     process.exit(1);
   }
+  resumeTranscodes().catch((error) => app.log.error(error, 'resuming transcodes failed'));
 });
