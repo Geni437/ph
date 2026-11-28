@@ -23,6 +23,10 @@ class MediaServerRemoteDataSource {
 
   String get _baseUrl => Env.mediaServerBaseUrl;
 
+  Map<String, String> get _authHeaders => Env.mediaServerAdminToken.isEmpty
+      ? const {}
+      : {'Authorization': 'Bearer ${Env.mediaServerAdminToken}'};
+
   /// Creates the `media_items` row (`status: processing`) and returns its id.
   Future<String> createMediaItem({
     required String title,
@@ -38,6 +42,7 @@ class MediaServerRemoteDataSource {
         if (category != null && category.isNotEmpty) 'category': category,
         if (contentType != null && contentType.isNotEmpty) 'contentType': contentType,
       },
+      options: Options(headers: _authHeaders),
     );
     return response.data!['id'] as String;
   }
@@ -96,6 +101,7 @@ class MediaServerRemoteDataSource {
       '$_baseUrl/uploads',
       options: Options(
         headers: {
+          ..._authHeaders,
           'Tus-Resumable': _tusResumableVersion,
           'Upload-Length': length.toString(),
           'Upload-Metadata': metadata,
@@ -123,6 +129,7 @@ class MediaServerRemoteDataSource {
       data: Stream.fromIterable([chunk]),
       options: Options(
         headers: {
+          ..._authHeaders,
           'Tus-Resumable': _tusResumableVersion,
           'Upload-Offset': offset.toString(),
           'Content-Type': 'application/offset+octet-stream',

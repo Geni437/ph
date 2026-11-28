@@ -22,6 +22,19 @@ The Supabase project ref currently in use is linked locally via `supabase/.temp/
 npx supabase link --project-ref <project-ref>
 ```
 
+### Admin-only: media server upload token
+
+Uploads to the self-hosted media server (`server/api`) need its `API_AUTH_TOKEN`. That one **is** a secret, so it lives in its own gitignored `env/admin.json` (shape in `env/admin.json.example`) and is passed **only to admin builds**, as a second file:
+
+```bash
+flutter build apk --flavor admin -t lib/main_admin.dart --release \
+  --dart-define-from-file=env/dev.json --dart-define-from-file=env/admin.json
+flutter build windows -t lib/main_admin.dart --release \
+  --dart-define-from-file=env/dev.json --dart-define-from-file=env/admin.json
+```
+
+Never pass `env/admin.json` to a Members App build. Anyone holding an admin build can extract the token from it, so treat admin installers as sensitive, and rotate the token (server's `start-api.bat` and `env/admin.json` together) if one leaks or an admin leaves.
+
 ## Applying migrations
 
 The intended path is the standard Supabase CLI:

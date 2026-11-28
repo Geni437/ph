@@ -5,7 +5,8 @@
 ; needed on the admin's machine.
 ;
 ; Build it after `flutter build windows -t lib/main_admin.dart
-; --dart-define-from-file=env/<env>.json`:
+; --dart-define-from-file=env/<env>.json --dart-define-from-file=env/admin.json`
+; (admin.json holds the media server upload token -- admin builds only):
 ;   ISCC.exe installer\windows_admin_setup.iss
 
 #define MyAppName "Awaken Admin"

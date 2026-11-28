@@ -21,4 +21,12 @@ abstract final class Env {
   );
 
   static bool get isMediaServerConfigured => mediaServerBaseUrl.isNotEmpty;
+
+  /// Write-access token for the media server's upload routes
+  /// (`API_AUTH_TOKEN` in `server/`). Comes from `env/admin.json`, which only
+  /// admin builds pass as a second `--dart-define-from-file`, so it is never
+  /// compiled into the public Members App.
+  static const String mediaServerAdminToken = String.fromEnvironment(
+    'MEDIA_SERVER_ADMIN_TOKEN',
+  );
 }

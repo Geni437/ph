@@ -5,7 +5,9 @@ import { Server as TusServer, EVENTS } from '@tus/server';
 import { FileStore } from '@tus/file-store';
 import { rejectUnlessAuthorized } from '../auth.js';
 import { config, uploadsDir, filesDir } from '../config.js';
-import { markMediaItemReady } from '../db/media_items.js';
+import { getMediaItem, markMediaItemReady } from '../db/media_items.js';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Resumable upload endpoint for multi-GB sermon/message files over a
 // church-office-grade upload connection — hand-rolling chunked upload
@@ -25,15 +27,20 @@ const tusServer = new TusServer({
   // instance could have its disk filled by anyone (confirmed ~410GB free on
   // the actual box at the time this was found).
   maxSize: config.maxUploadBytes,
+  // Without this, an upload with no (or a bogus) mediaItemId completes and
+  // its file sits in uploads/ forever with nothing pointing at it.
+  onUploadCreate: async (_req, upload) => {
+    const mediaItemId = upload.metadata?.mediaItemId;
+    if (!mediaItemId || !UUID_RE.test(mediaItemId) || !(await getMediaItem(mediaItemId))) {
+      throw { status_code: 400, body: 'metadata.mediaItemId must reference an existing media item\n' };
+    }
+    return {};
+  },
 });
 
 tusServer.on(EVENTS.POST_FINISH, async (_req, _res, upload) => {
   const mediaItemId = upload.metadata?.mediaItemId;
-  if (!mediaItemId) {
-    // Not every tus upload need be tied to a media_items row (future
-    // upload flows may reuse this endpoint) — nothing to reconcile here.
-    return;
-  }
+  if (!mediaItemId) return;
 
   const uploadedPath = join(uploadsDir, upload.id);
   const originalName = upload.metadata?.filename ?? upload.id;

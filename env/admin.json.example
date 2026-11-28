@@ -1,0 +1,3 @@
+{
+  "MEDIA_SERVER_ADMIN_TOKEN": "same value as API_AUTH_TOKEN in the server's start-api.bat"
+}

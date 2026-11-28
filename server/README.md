@@ -288,6 +288,18 @@ Also set `MAX_UPLOAD_BYTES` (defaults to 5GB per file if unset) to cap how large
 upload can be — this limits disk usage even for an *authenticated* caller with a buggy
 or malicious client.
 
+Further details:
+- The API **refuses to start** if `API_AUTH_TOKEN` is literally `CHANGE_ME` (the
+  placeholder in the shipped `start-api.bat`), so an unedited copy fails loudly instead
+  of running with a guessable token.
+- CORS preflight (`OPTIONS`) is not auth-checked. It carries no body and changes nothing,
+  and skipping it keeps a future browser-based uploader possible.
+- A tus upload is rejected with 400 at creation unless `metadata.mediaItemId` names an
+  existing `media_items` row, so no orphan files pile up in `uploads/`.
+- The token comparison is constant-time (`crypto.timingSafeEqual`).
+- The admin app gets the same token from the gitignored `env/admin.json`, passed only to
+  admin builds (see `docs/DEPLOYMENT.md`, "Admin-only: media server upload token").
+
 ## Local development without Docker
 
 `server/api` is a normal Node project (`npm install`, `npm run dev`). It still

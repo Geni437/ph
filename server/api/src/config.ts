@@ -26,6 +26,12 @@ export const config = {
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 5 * 1024 * 1024 * 1024), // 5GB
 };
 
+// start-api.bat ships with the placeholder uncommented so a copied-unedited
+// config fails loudly here instead of running with a guessable token.
+if (config.apiAuthToken === 'CHANGE_ME') {
+  throw new Error('API_AUTH_TOKEN is still the placeholder "CHANGE_ME" -- set a real random value (see server/README.md "API authentication").');
+}
+
 // tus (resumable uploads) and the final media store both live under the same
 // root, in separate subfolders — tus owns `uploads/` for in-progress files,
 // finished uploads get moved into `files/` once a media_items row exists.
