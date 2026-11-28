@@ -12,7 +12,7 @@ named below, on the machine that needs them.
 | Role | Builds and runs the Flutter apps (Members on Android, Admin on Windows), writes code, pushes to git | Runs the self-hosted backend 24/7 |
 | OS | Windows 11 | Windows Server 2019 |
 | LAN address | 192.168.178.68 (DHCP) | 192.168.178.72 (DHCP reservation recommended) |
-| Gets code by | editing, then `git push` | `git pull`, then rebuild the changed services |
+| Gets code by | editing, then `git push` | `git pull --ff-only` in the clone at `C:\KingdomMedia\ph`, then rebuild the changed services (they run from `C:\KingdomMedia\ph\server\<svc>\dist`) |
 
 ## Public addresses (Cloudflare Tunnel, work from any network)
 
@@ -25,8 +25,12 @@ Supabase (auth, giving, the rest of the app's data) is unchanged: `SUPABASE_URL`
 anon key in `env/dev.json`.
 
 **Not reachable off-site:** RTMP ingest, `rtmp://192.168.178.72:1935/live/<key>`, works
-on the church LAN only. The connection is carrier-grade NAT (the outer modem's WAN is
-itself a private 10.x address at the ISP), so port forwarding can't work. Cloudflare
+on the church LAN only. The Windows Firewall rule "Kingdom Media RTMP ingest (1935, any
+network)" allows TCP 1935 from any address, so the limit is purely the connection. It is
+carrier-grade NAT (the outer modem's WAN is itself a private 10.x address at the ISP),
+so port forwarding can't work. Port 1937 (radio live input) is closed to the network.
+Ports 3000, 8000 and 8002–8004 have no inbound rules; they're reached only via the
+tunnel or locally. Cloudflare
 Tunnel carries only HTTP(S) and WebSockets. Off-site camera ingest, including the future
 phone-camera app, needs a WebSocket-based ingest endpoint through the tunnel. See
 `PLAN.md`.
@@ -40,10 +44,22 @@ phone-camera app, needs a WebSocket-based ingest endpoint through the tunnel. Se
 | KingdomMediaRelay | `server/media-relay` | 1935 RTMP, 8000 HTTP/HLS | `start-media-relay.bat` |
 | KingdomRadio | `server/radio` | 1937 RTMP, 8002 HTTP, 8003 status | `start-radio.bat` |
 | KingdomTV | `server/tv` | 8004 status (local) | `start-tv.bat` |
-| cloudflared | — | — | the server's tunnel config |
+| Cloudflared | — | — | Windows service `Cloudflared` (LocalSystem), see below |
 
 Templates for the `.bat` files are in `server/windows/`. The real copies live outside the
-clone, so `git pull` never conflicts with machine-specific values.
+clone, so `git pull` never conflicts with machine-specific values. The config folder,
+like the secrets folder, is ACL'd to Admins/SYSTEM only.
+
+**Logs:** `C:\KingdomMedia\logs\<ServiceName>.out.log` / `.err.log`, rotated by NSSM at
+10 MB. FFmpeg lines from relay, radio and tv are redacted (signatures, URL passwords,
+stream keys).
+
+**Cloudflare Tunnel** is locally managed (not dashboard/token). The binary is
+`C:\cloudflare\cloudflared.exe` and the config is `C:\cloudflare\config.yml` (ingress:
+media-api → localhost:3000, media-live → localhost:8000, catch-all 404). Its credentials
+JSON and `cert.pem` are in `C:\Users\Administrator\.cloudflared\`. To add a hostname,
+edit `config.yml`, run `cloudflared tunnel route dns`, then restart the `Cloudflared`
+service.
 
 ## Settings and where they live
 
@@ -72,7 +88,8 @@ clone, so `git pull` never conflicts with machine-specific values.
 | `FACEBOOK_RTMP_URL` / `YOUTUBE_RTMP_URL` | media-relay | **yes** (stream keys) | not set yet |
 | `ICECAST_URL` | radio | **yes** (source password) | not set yet (Icecast not installed) |
 
-The server keeps its secrets in `C:\KingdomMedia\secrets\secrets.txt` (Admins/SYSTEM only).
+The server keeps its secrets in `C:\KingdomMedia\secrets\secrets.txt` (Admins/SYSTEM only),
+including the Postgres superuser (`postgres`) password.
 
 **Moving a secret between machines:** send it directly to whoever needs it, then write
 it only into the gitignored file listed above. Never commit it, paste it into this file,
@@ -102,18 +119,33 @@ are covered in `docs/DEPLOYMENT.md`.
 
 ## Deploying server changes (church server)
 
+`nssm` and `psql` are not on the server's PATH, so use full paths:
+
 ```
-git pull
-# apply only new files in server\db\init\, in number order:
-psql -U media_api -d media_server -f server\db\init\00N_....sql
-# rebuild each changed service:
-cd server\<service> && npm install && npm run build
-nssm restart <ServiceName>
+cd C:\KingdomMedia\ph
+git pull --ff-only
+
+# apply only new files in server\db\init\, in number order (password: secrets.txt;
+# -h localhost is required for password auth):
+"C:\Program Files\PostgreSQL\16\bin\psql.exe" -U media_api -h localhost -d media_server -v ON_ERROR_STOP=1 -f C:\KingdomMedia\ph\server\db\init\00N_....sql
+
+# rebuild each changed service; run `npm ci` first ONLY if its package-lock.json changed
+cd C:\KingdomMedia\ph\server\<service>
+npm ci
+npm run build
+C:\KingdomMedia\nssm\nssm.exe restart <ServiceName>
 ```
 
-Then check: `https://media-api.kingdomplatformchurch.site/health` returns
-`{"status":"ok"}`, and the TV playlist at
-`https://media-live.kingdomplatformchurch.site/hls/tv/channel/index.m3u8` is advancing.
+Use `npm ci`, never `npm install`. The lockfiles are committed, `npm install` can rewrite
+them, and a dirty clone blocks the next `git pull --ff-only`. Services run on
+`C:\Program Files\nodejs\node.exe` (the `.bat` files call it by full path).
+
+Then check:
+- `https://media-api.kingdomplatformchurch.site/health` returns `{"status":"ok"}`.
+- the TV playlist at `https://media-live.kingdomplatformchurch.site/hls/tv/channel/index.m3u8` is advancing.
+- on the server itself (not reachable through the tunnel): `http://localhost:8004/status`
+  (TV, `connected: true`) and `http://localhost:8003/status` (radio).
+
 More detail is in `server/README.md`.
 
 ## Testing a live push from the laptop (church LAN only)
