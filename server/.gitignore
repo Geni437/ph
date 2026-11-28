@@ -3,5 +3,8 @@ api/dist/
 media-relay/node_modules/
 media-relay/dist/
 media-relay/data/
+radio/node_modules/
+radio/dist/
+radio/data/
 data/
 .env

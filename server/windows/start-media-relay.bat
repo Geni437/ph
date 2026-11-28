@@ -2,6 +2,10 @@
 REM Edit the ffmpeg path for this machine (where you installed the Windows
 REM FFmpeg build), then point NSSM at this file (see server/README.md's
 REM "Native Windows deployment" section).
+REM
+REM NODE_EXE is the full path -- NSSM services start with the SCM's
+REM boot-time PATH, which won't include Node until after a reboot.
+set NODE_EXE=C:\Program Files\nodejs\node.exe
 set RTMP_PORT=1935
 set HTTP_PORT=8000
 set HLS_DIR=C:\KingdomMedia\hls
@@ -13,4 +17,4 @@ REM set FACEBOOK_RTMP_URL=
 REM set YOUTUBE_RTMP_URL=
 
 cd /d "%~dp0..\media-relay"
-node dist\index.js
+"%NODE_EXE%" dist\index.js

@@ -1,0 +1,16 @@
+@echo off
+REM Edit everything below for this machine, then point NSSM at this file
+REM (see server/README.md's "Radio (Phase 4)" section). ICECAST_URL is
+REM optional -- leave it unset to run the live/playlist switching without
+REM actually pushing to Icecast (useful while testing).
+set NODE_EXE=C:\Program Files\nodejs\node.exe
+set DATABASE_URL=postgres://media_api:CHANGE_ME@localhost:5432/media_server
+set MEDIA_STORAGE_DIR=C:\KingdomMedia\api-storage
+set FFMPEG_PATH=C:\KingdomMedia\ffmpeg\bin\ffmpeg.exe
+set RADIO_RTMP_PORT=1937
+set RADIO_HTTP_PORT=8002
+set RADIO_STATUS_PORT=8003
+REM set ICECAST_URL=icecast://source:CHANGE_ME@localhost:8000/radio.mp3
+
+cd /d "%~dp0..\radio"
+"%NODE_EXE%" dist\index.js

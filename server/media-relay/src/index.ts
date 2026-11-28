@@ -9,6 +9,7 @@ const NodeMediaServer = require('node-media-server');
 const Context = require('node-media-server/src/core/context.js');
 
 interface PublishSession {
+  id: string;
   streamApp: string;
   streamName: string;
 }
@@ -48,7 +49,17 @@ const nms = new NodeMediaServer({
   },
 });
 
-const restreamProcesses = new Map<string, ChildProcessWithoutNullStreams>();
+interface RestreamEntry {
+  sessionId: string;
+  ffmpeg: ChildProcessWithoutNullStreams;
+}
+// Keyed by `app/name`, but each entry also pins the session.id that started
+// it. NMS's publish grace period means `donePublish` for a disconnect can
+// arrive ~30s late — if a reconnect under the same app/name already started
+// a new process by then, a key-only lookup would let that stale event kill
+// the new, currently-live process. Checking sessionId before touching
+// anything prevents that.
+const restreamProcesses = new Map<string, RestreamEntry>();
 
 // A single FFmpeg process, stream-copy only, fans the one incoming program
 // out to every configured destination at once via the `tee` muxer — one
@@ -73,7 +84,17 @@ function teeDestination(outputDir: string): string {
 
 function startRestream(session: PublishSession): void {
   const key = `${session.streamApp}/${session.streamName}`;
-  if (restreamProcesses.has(key)) return;
+  const existing = restreamProcesses.get(key);
+  if (existing) {
+    // Same session already has a process (e.g. NMS's grace-period "resume"
+    // re-firing postPublish) — leave it running.
+    if (existing.sessionId === session.id) return;
+    // A different session under the same key: the old one is stale (its
+    // donePublish just hasn't arrived yet — see RestreamEntry's comment).
+    // Replace it rather than silently keeping the dead one.
+    existing.ffmpeg.kill('SIGTERM');
+    restreamProcesses.delete(key);
+  }
 
   const outputDir = join(HLS_DIR, session.streamApp, session.streamName);
   mkdirSync(outputDir, { recursive: true });
@@ -95,10 +116,12 @@ function startRestream(session: PublishSession): void {
   });
   ffmpeg.on('exit', (code) => {
     console.log(`[restream:${key}] ffmpeg exited (code ${code})`);
-    restreamProcesses.delete(key);
+    // Only clear the entry if it's still this process — a newer session may
+    // already have replaced it (see RestreamEntry's comment).
+    if (restreamProcesses.get(key)?.ffmpeg === ffmpeg) restreamProcesses.delete(key);
   });
 
-  restreamProcesses.set(key, ffmpeg);
+  restreamProcesses.set(key, { sessionId: session.id, ffmpeg });
   const destinations = ['HLS', FACEBOOK_RTMP_URL && 'Facebook', YOUTUBE_RTMP_URL && 'YouTube']
     .filter(Boolean)
     .join(', ');
@@ -107,9 +130,9 @@ function startRestream(session: PublishSession): void {
 
 function stopRestream(session: PublishSession): void {
   const key = `${session.streamApp}/${session.streamName}`;
-  const ffmpeg = restreamProcesses.get(key);
-  if (!ffmpeg) return;
-  ffmpeg.kill('SIGTERM');
+  const entry = restreamProcesses.get(key);
+  if (!entry || entry.sessionId !== session.id) return;
+  entry.ffmpeg.kill('SIGTERM');
   restreamProcesses.delete(key);
 
   // Segments are only useful while the stream is live — clear them so a new

@@ -1,10 +1,12 @@
 # Kingdom Platform media server
 
-Phases 0-2 of the self-hosted broadcasting plan (see
+Phases 0-4 of the self-hosted broadcasting plan (see
 `C:\Users\Mac\.claude\plans\toasty-painting-barto.md`): a Postgres + Node/TypeScript
-API that owns content upload/storage, and a `media-relay` service that accepts
+API that owns content upload/storage, a `media-relay` service that accepts
 the live RTMP push from the Broadcast Studio laptop and repackages it to HLS
-for the Members App — plus radio and the 24/7 TV channel in later phases.
+(plus optional Facebook/YouTube restream) for the Members App, and a `radio`
+service for independent live/playlist radio broadcasting — plus the 24/7 TV
+channel in a later phase.
 
 ## Native Windows deployment (recommended — this is what's actually used)
 
@@ -37,7 +39,7 @@ Use the same password here as whatever you put in `server\windows\start-api.bat`
 - FFmpeg: a Windows build, e.g. from gyan.dev's "essentials" build — unzip it
   somewhere stable like `C:\KingdomMedia\ffmpeg\`.
 
-### 3. Build both services
+### 3. Build all three services
 
 ```
 cd server\api
@@ -47,14 +49,22 @@ npm run build
 cd ..\media-relay
 npm install
 npm run build
+
+cd ..\radio
+npm install
+npm run build
 ```
 
 ### 4. Run them as Windows Services (so they survive reboots/crashes)
 
-Edit `server\windows\start-api.bat` and `server\windows\start-media-relay.bat`
-for this machine (database password, storage paths, the FFmpeg path from step
-2), then wrap each as a service with [NSSM](https://nssm.cc/download) (download
-the exe, no install needed):
+Edit `server\windows\start-api.bat`, `start-media-relay.bat`, and
+`start-radio.bat` for this machine (database password, storage paths, the
+FFmpeg path from step 2, and — important, found during real deployment —
+`NODE_EXE` must be Node's **full path**: NSSM services start with the SCM's
+boot-time PATH, which won't include a freshly-installed Node until after a
+reboot even though `node` resolves fine in an interactive shell), then wrap
+each as a service with [NSSM](https://nssm.cc/download) (download the exe,
+no install needed):
 
 ```
 nssm install KingdomMediaAPI "C:\path\to\server\windows\start-api.bat"
@@ -62,6 +72,9 @@ nssm start KingdomMediaAPI
 
 nssm install KingdomMediaRelay "C:\path\to\server\windows\start-media-relay.bat"
 nssm start KingdomMediaRelay
+
+nssm install KingdomRadio "C:\path\to\server\windows\start-radio.bat"
+nssm start KingdomRadio
 ```
 
 NSSM restarts each one automatically if it crashes — the same thing Docker
@@ -151,6 +164,61 @@ interval (`-g 60`) and two local stand-in RTMP listeners playing the role of
 Facebook/YouTube — both received the stream within the same second, and HLS
 kept producing clean, correctly-timed 2-second segments throughout.
 
+## Radio (Phase 4)
+
+Independent of the video pipeline (per the original spec: radio can be live
+without the video mixer or TV channel running) — `server/radio`, its own
+RTMP listener (default port 1937) and process.
+
+**Architecture decision, recorded here rather than assumed**: the plan
+originally named Icecast + Liquidsoap. Liquidsoap is skipped — its Windows
+distribution is a static zip with no native installer, and Windows-specific
+crashes (SRT) were still being fixed as recently as 2025/2026. Instead, the
+same FFmpeg + `node-media-server` combination already proven on this stack
+in Phases 1-3 does the job: FFmpeg can act as an Icecast *source client*
+directly (`icecast://` protocol, confirmed present via `ffmpeg -protocols`
+in the same gyan.dev build used elsewhere here), so the only genuinely new
+code is a small state machine deciding whether a live source or the
+playlist should be feeding the output right now. Icecast itself is
+unchanged — still needed, still installed separately (see below).
+
+**How it works**: everything publishes into one `/radio/output` RTMP path
+on the internal RTMP listener. Normally, a chain of per-track FFmpeg
+processes (reading `media_items` rows with `content_type = 'radio_track'`,
+Phase 1's upload pipeline reused rather than a separate one — see
+`db/init/002_add_radio_track_content_type.sql`) publish there one after
+another. When an external source publishes to `rtmp://<server>:1937/radio/live`
+(an admin starting a live broadcast — any RTMP-capable source, no dedicated
+client needed), the current track stops and a copy-relay from `/radio/live`
+takes over instead; when that live source disconnects, the relay stops and
+the playlist resumes. A single always-on FFmpeg process pulls `/radio/output`
+and pushes it to Icecast (`ICECAST_URL` env var — a full `icecast://` URL,
+password and mount point included), auto-restarting after a short delay
+whenever it exits, which happens naturally for the moment between one
+publisher stopping and the next starting.
+
+**Verified locally**: the playlist chain (track A → track B automatically),
+and the live-override state machine (a pushed live source correctly pauses
+the playlist and takes over output; on disconnect, the playlist correctly
+resumes) — including the same stale-event race `media-relay` has: a live
+session's unique id is tracked so a `donePublish` arriving ~30s late (NMS's
+publish grace period, the same behaviour found in `media-relay`) can't tear
+down a session that already reconnected. **Not independently verified**:
+the final Icecast push against a *real* Icecast server — FFmpeg's
+`icecast://` output was confirmed to carry real audio data successfully
+during this testing, but a hand-rolled Node stand-in server couldn't
+reliably replicate Icecast's exact PUT/100-continue wire behaviour for
+repeatable automated testing. Test this leg against the real Icecast
+install below before relying on it for a real broadcast.
+
+### Installing Icecast itself
+
+Official Windows installer from icecast.org (search "icecast download
+windows" — the direct download path changes per release). Icecast's own
+Windows build does not install as a Windows service; wrap it with NSSM the
+same way as the other services here, pointing at its installed `icecast.exe`
+with its config file as an argument.
+
 ## Local development without Docker
 
 `server/api` is a normal Node project (`npm install`, `npm run dev`). It still
@@ -159,7 +227,7 @@ dev/testing without installing Docker or Postgres, see
 `server/api/scripts/dev-db.ts`, which runs an in-process Postgres-compatible
 server (PGlite) and applies `db/init/001_init.sql` automatically.
 
-`server/media-relay` is also a normal Node project (`npm install`, `npm run
-dev`) — set `FFMPEG_PATH` to a local FFmpeg binary (the `ffmpeg-static`
-devDependency's bundled one works: it resolves via
+`server/media-relay` and `server/radio` are also normal Node projects
+(`npm install`, `npm run dev`) — set `FFMPEG_PATH` to a local FFmpeg binary
+(the `ffmpeg-static` devDependency's bundled one works: it resolves via
 `require('ffmpeg-static')`) if `ffmpeg` isn't on `PATH`.
