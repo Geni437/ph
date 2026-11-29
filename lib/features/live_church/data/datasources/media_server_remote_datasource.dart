@@ -28,6 +28,7 @@ class MediaServerRemoteDataSource {
   /// Uploads that failed part-way, keyed by file path and size, so retrying
   /// the same file resumes it. Lives as long as this (keep-alive) instance.
   final Map<String, _PendingUpload> _pendingUploads = {};
+  final Set<String> _activeUploads = {};
 
   String get _baseUrl => Env.mediaServerBaseUrl;
 
@@ -70,6 +71,27 @@ class MediaServerRemoteDataSource {
   }) async {
     final int length = await file.length();
     final String key = '${file.path}|$length';
+    // Two loops PATCHing one upload would fight over the offset (409s, or
+    // interleaved writes), so a file being sent can't be started again.
+    if (!_activeUploads.add(key)) {
+      throw StateError('This file is already uploading.');
+    }
+    try {
+      return await _uploadMedia(key, length, file, title, category, contentType, onProgress);
+    } finally {
+      _activeUploads.remove(key);
+    }
+  }
+
+  Future<({String mediaItemId, String url})> _uploadMedia(
+    String key,
+    int length,
+    XFile file,
+    String title,
+    String? category,
+    String? contentType,
+    void Function(double progress)? onProgress,
+  ) async {
     _PendingUpload? pending = _pendingUploads[key];
     if (pending == null) {
       final String mediaItemId = await createMediaItem(
@@ -116,7 +138,11 @@ class MediaServerRemoteDataSource {
         }
         failures += 1;
         if (failures > _maxConsecutiveFailures) rethrow;
-        await Future<void>.delayed(Duration(seconds: (2 << failures).clamp(2, 30)));
+        // 409 = our offset was stale while the server is up (e.g. Cloudflare
+        // replayed a buffered chunk after an API restart): re-read it now.
+        if (status != 409) {
+          await Future<void>.delayed(Duration(seconds: (1 << failures).clamp(2, 15)));
+        }
         resync = true;
       }
     }
