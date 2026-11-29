@@ -123,7 +123,14 @@ export class Channel {
     // A dead sink makes the current feeder's pipe write fail; that's handled
     // by the close handler below, not worth crashing over.
     sink.stdin!.on('error', () => {});
-    sink.stderr!.on('data', (chunk: Buffer) => console.log(`[tv:sink] ${redact(chunk.toString().trim())}`));
+    sink.stderr!.on('data', (chunk: Buffer) => {
+      // Each new feeder restarts the MPEG-TS continuity counters, so the sink
+      // reports a "corrupt" packet at every programme boundary. Harmless
+      // (verified: clean decode, zero relay warnings), so it's not logged.
+      const lines = chunk.toString().split(/\r?\n/)
+        .filter((line) => line.trim() && !/Packet corrupt|corrupt input packet/.test(line));
+      if (lines.length > 0) console.log(`[tv:sink] ${redact(lines.join('\n'))}`);
+    });
     sink.on('close', (code) => {
       if (this.sink !== sink) return;
       console.log(`[tv:sink] exited (code ${code}), reconnecting shortly`);

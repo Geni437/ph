@@ -29,6 +29,38 @@ String _formatDuration(int? seconds) {
   return h > 0 ? '$h:$m:$s' : '$m:$s';
 }
 
+const List<String> _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+String _format12h(int hour, int minute) {
+  final int h = hour % 12 == 0 ? 12 : hour % 12;
+  return '$h:${minute.toString().padLeft(2, '0')} ${hour < 12 ? 'AM' : 'PM'}';
+}
+
+/// When [entry] next airs, by this computer's clock (which should be on church
+/// time). Makes a wrong day or AM/PM obvious right after saving.
+String _nextAiring(TvScheduleEntry entry) {
+  final DateTime now = DateTime.now();
+  final int hour = int.parse(entry.startTime.substring(0, 2));
+  final int minute = int.parse(entry.startTime.substring(3, 5));
+  DateTime at;
+  if (entry.airDate != null) {
+    final DateTime d = DateTime.parse(entry.airDate!);
+    at = DateTime(d.year, d.month, d.day, hour, minute);
+    if (at.isBefore(now)) return 'Already aired';
+  } else {
+    at = DateTime(now.year, now.month, now.day, hour, minute);
+    // DateTime.weekday is Mon=1..Sun=7; dayOfWeek is Sun=0..Sat=6.
+    while (at.weekday % 7 != entry.dayOfWeek || !at.isAfter(now)) {
+      at = at.add(const Duration(days: 1));
+    }
+  }
+  final bool today = DateUtils.isSameDay(at, now);
+  final String day = today ? 'Today' : '${_weekdays[at.weekday % 7].substring(0, 3)} ${at.day} ${_months[at.month - 1]}';
+  return '$day, ${_format12h(hour, minute)}';
+}
+
 String _typeLabel(String contentType) => switch (contentType) {
       'tv_filler' => 'Filler',
       'sermon' => 'Sermon',
@@ -234,7 +266,14 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
                           DataTableColumnSpec<TvScheduleEntry>(
                             label: 'Starts',
                             comparator: (a, b) => a.startTime.compareTo(b.startTime),
-                            cellBuilder: (e) => Text(e.startTime.substring(0, 5)),
+                            cellBuilder: (e) => Text(_format12h(
+                              int.parse(e.startTime.substring(0, 2)),
+                              int.parse(e.startTime.substring(3, 5)),
+                            )),
+                          ),
+                          DataTableColumnSpec<TvScheduleEntry>(
+                            label: 'Next airing',
+                            cellBuilder: (e) => Text(_nextAiring(e)),
                           ),
                           DataTableColumnSpec<TvScheduleEntry>(
                             label: 'Programme',
@@ -384,12 +423,23 @@ class _ScheduleEntryFormState extends ConsumerState<_ScheduleEntryForm> {
     final TimeOfDay? picked = await showTimePicker(
       context: context,
       initialTime: _time,
+      // An explicit AM/PM toggle: the 24-hour dial made 9:14 vs 21:14 easy to mix up.
       builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: false),
         child: child!,
       ),
     );
     if (picked != null) setState(() => _time = picked);
+  }
+
+  /// Quick test entry: once, today, five minutes from now.
+  void _fiveMinutesFromNow() {
+    final DateTime at = DateTime.now().add(const Duration(minutes: 5));
+    setState(() {
+      _weekly = false;
+      _airDate = at;
+      _time = TimeOfDay(hour: at.hour, minute: at.minute);
+    });
   }
 
   Future<void> _pickDate() async {
@@ -475,8 +525,13 @@ class _ScheduleEntryFormState extends ConsumerState<_ScheduleEntryForm> {
         const SizedBox(height: AppSpacing.md),
         OutlinedButton.icon(
           icon: const Icon(Icons.schedule),
-          label: Text('Starts at $_timeText (church local time)'),
+          label: Text('Starts at ${_format12h(_time.hour, _time.minute)} (church local time)'),
           onPressed: _pickTime,
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        TextButton(
+          onPressed: _fiveMinutesFromNow,
+          child: const Text('Once, 5 minutes from now (for a quick test)'),
         ),
         if (_error != null) ...[
           const SizedBox(height: AppSpacing.md),
