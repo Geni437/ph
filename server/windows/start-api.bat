@@ -28,5 +28,13 @@ REM so they stream well even over a slow uplink.
 set FFMPEG_PATH=C:\KingdomMedia\ffmpeg\bin\ffmpeg.exe
 set FFPROBE_PATH=C:\KingdomMedia\ffmpeg\bin\ffprobe.exe
 
+REM Live production: the admin Studio asks POST /api/live/publish-url for a
+REM freshly signed RTMP address, so the publish secret stays on this server.
+REM LIVE_RTMP_BASE = this relay as the mixer laptop reaches it (LAN address).
+REM RTMP_PUBLISH_SECRET must equal media-relay's.
+REM set LIVE_RTMP_BASE=rtmp://192.168.178.72:1935
+REM set LIVE_HLS_BASE=https://media-live.kingdomplatformchurch.site
+REM set RTMP_PUBLISH_SECRET=
+
 cd /d "%~dp0..\api"
 "%NODE_EXE%" dist\index.js

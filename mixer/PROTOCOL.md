@@ -1,0 +1,91 @@
+# Live production protocol (v1)
+
+The contract between the three pieces of live production. Each side is built
+independently against this file; change it here first.
+
+```
+ camera_app (phones) ──ws :9000──▶ kingdom_mixer (laptop) ──signed RTMP──▶ media-relay live/<key>
+                                        ▲
+                     admin app ──ws 127.0.0.1:9001──┘  (control + preview frames)
+```
+
+All JSON messages are UTF-8 text frames shaped `{"type": "...", ...}`. Unknown types are
+ignored, never fatal, so either side can be newer.
+
+## 1. Camera ↔ engine (`ws://<laptop-ip>:9000/camera?token=<pairing token>`)
+
+The engine rejects an unknown or revoked token with HTTP 401 before the upgrade.
+
+**Camera → engine**
+- Binary frames: one continuous MPEG-TS stream. H.264 video (2s keyframe interval) and
+  AAC 48 kHz stereo audio. Frame boundaries carry no meaning.
+- `{"type":"hello","deviceId":"<stable id>","name":"Camera 2","model":"SM-A127F","app":"1.0.0"}`
+  is sent once, before any binary data.
+- `{"type":"status","batteryPct":81,"tempC":34.5,"tier":"low","kbps":510,"queueMs":40}`
+  is sent every 2s.
+
+**Engine → camera**
+- `{"type":"tier","tier":"low"|"high"}`:
+  - `low` = 640x360 at about 500 kbit/s (every camera idles here);
+  - `high` = 1280x720 at about 3 Mbit/s (the Preview and Program cameras).
+  - The camera switches without reconnecting and starts the new tier with a keyframe.
+- `{"type":"tally","state":"program"|"preview"|"off"}`: the camera shows a red ON AIR bar
+  or a green PREVIEW bar.
+- `{"type":"error","message":"..."}`
+
+## 2. Admin app ↔ engine (`ws://127.0.0.1:9001/control?key=<launch key>`)
+
+The admin app starts `kingdom_mixer.exe --control-port 9001 --camera-port 9000
+--launch-key <random>`. Only the app that launched the engine knows the key, so another
+local process can't drive it. Control is localhost-only.
+
+**Admin → engine (commands).** Every command may carry `"id"`, which is echoed in an
+`ack`.
+- `{"type":"setPreview","cameraId":"<deviceId>"}`
+- `{"type":"cut"}`: swap preview and program instantly.
+- `{"type":"auto","durationMs":800}`: crossfade preview into program.
+- `{"type":"fadeToBlack","on":true|false}`
+- `{"type":"lowerThird","visible":true,"title":"Pastor John","subtitle":"Sunday Service"}`
+- `{"type":"audio","source":"program"|"<deviceId>"|"none","gainDb":0}`: which camera's
+  mic feeds the programme. `program` follows the program camera.
+- `{"type":"output","width":640,"height":360,"videoKbps":400,"audioKbps":64,"fps":30}`
+- `{"type":"goLive","rtmpUrl":"rtmp://192.168.178.72:1935/live/<key>?sign=<exp>-<md5>"}`:
+  the admin app signs the URL (see `server/README.md` "Publish authentication"). It
+  re-signs on every reconnect, because the engine asks for a fresh URL with
+  `needRtmpUrl`.
+- `{"type":"stopLive"}`
+- `{"type":"pairDevice","name":"Camera 3"}`: creates a pairing token. The engine replies
+  with a `paired` message.
+- `{"type":"revokeDevice","deviceId":"..."}`
+- `{"type":"previewFrames","fps":5}`: monitor frame rate (0 = off).
+
+**Engine → admin**
+- `{"type":"ack","id":"...","ok":true,"error":null}`
+- `{"type":"paired","name":"Camera 3","token":"<token>","url":"ws://192.168.178.68:9000/camera?token=<token>"}`.
+  The admin app shows `url` as a QR code for the camera app to scan.
+- `{"type":"needRtmpUrl"}`: the publish dropped; the admin replies with a fresh `goLive`.
+- `{"type":"state", ...}`: sent on every change and at least once a second:
+  ```json
+  {"type":"state",
+   "cameras":[{"deviceId":"...","name":"Camera 1","connected":true,"tier":"low",
+               "batteryPct":81,"tempC":34.5,"kbps":510,"audioLevelDb":-18.0}],
+   "program":"<deviceId|null>","preview":"<deviceId|null>",
+   "fadeToBlack":false,"lowerThird":{"visible":false,"title":"","subtitle":""},
+   "audio":{"source":"program","gainDb":0},
+   "output":{"width":640,"height":360,"videoKbps":400,"audioKbps":64,"fps":30},
+   "live":{"state":"off"|"connecting"|"live"|"reconnecting","sinceMs":0,"kbps":0,"droppedFrames":0},
+   "engine":{"cpuPct":23,"encoder":"qsv"|"nvenc"|"x264"}}
+  ```
+- **Binary frames** are monitor images: byte 0 is the frame kind (0 = program, 1 =
+  preview, 2 = camera tile), bytes 1–36 the camera's deviceId as ASCII (space-padded,
+  ignored for program/preview), and the rest a JPEG.
+
+## 3. Rules both sides keep
+- The engine owns all video state. The admin app renders what `state` says and never
+  assumes a command took effect until the next `state`.
+- The engine tells cameras their tier from preview/program: the Preview and Program
+  cameras get `high`, the rest `low`. If a full-quality picture isn't ready at the moment
+  of a cut, the engine shows the low-tier picture upscaled, never black.
+- Go Live in the admin app also creates a `live_tv_segments` row (stream URL
+  `https://media-live.<domain>/hls/live/<key>/index.m3u8`), so the members app's Watch
+  Live switches over. Stop Live ends that row.

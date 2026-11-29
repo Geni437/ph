@@ -27,6 +27,13 @@ export const config = {
   // Uploaded videos are re-encoded to a low-bitrate HLS ladder (transcode.ts).
   ffmpegPath: process.env.FFMPEG_PATH ?? 'ffmpeg',
   ffprobePath: process.env.FFPROBE_PATH ?? 'ffprobe',
+  // Live production (POST /api/live/publish-url). LIVE_RTMP_BASE is the relay's
+  // RTMP address as the mixer laptop reaches it (e.g. rtmp://192.168.178.72:1935);
+  // LIVE_HLS_BASE the public HLS host (e.g. https://media-live.<domain>).
+  // RTMP_PUBLISH_SECRET must equal media-relay's.
+  liveRtmpBase: process.env.LIVE_RTMP_BASE,
+  liveHlsBase: process.env.LIVE_HLS_BASE,
+  rtmpPublishSecret: process.env.RTMP_PUBLISH_SECRET,
 };
 
 // start-api.bat ships with the placeholder uncommented so a copied-unedited

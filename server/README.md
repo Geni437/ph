@@ -141,6 +141,11 @@ docker compose up --build
   once; give exactly one. `startTime` is `HH:MM` or `HH:MM:SS`, 24-hour, in the
   channel's time zone (see "24/7 TV channel" below).
 - `DELETE /api/tv/schedule/:id` (token required).
+- `POST /api/live/publish-url` `{ streamKey? }` (token required, default `main`): returns
+  `{ rtmpUrl, hlsUrl }`. `rtmpUrl` is a 120s-signed publish address on the relay, for the
+  admin Studio's mixer (see `mixer/PROTOCOL.md`), so the publish secret never leaves the
+  server. Needs `LIVE_RTMP_BASE`, `LIVE_HLS_BASE` and `RTMP_PUBLISH_SECRET` in
+  `start-api.bat`; it answers 503 until they're set.
 
 ## Media relay surface (Phase 2)
 
