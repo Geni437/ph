@@ -6,6 +6,7 @@ mod devices;
 mod engine;
 mod output;
 mod server;
+mod stats;
 
 use gstreamer as gst;
 use std::path::PathBuf;

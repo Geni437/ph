@@ -7,7 +7,6 @@ use gstreamer as gst;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::sync::Arc;
-use std::sync::atomic::Ordering;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::mpsc;
 use tokio_tungstenite::tungstenite::handshake::server::{ErrorResponse, Request, Response};
@@ -64,7 +63,7 @@ async fn handle_camera(engine: Arc<Engine>, stream: TcpStream) -> Result<(), Str
     let (device_id, name) = device.ok_or("no device")?;
     let (mut ws_tx, mut ws_rx) = ws.split();
     let (tx, mut rx) = mpsc::channel::<Message>(64);
-    let (conn_id, appsrc, bytes) = engine.camera_connected(&device_id, &name, tx)?;
+    let (conn_id, appsrc, stats) = engine.camera_connected(&device_id, &name, tx)?;
 
     let writer = tokio::spawn(async move {
         while let Some(m) = rx.recv().await {
@@ -79,7 +78,7 @@ async fn handle_camera(engine: Arc<Engine>, stream: TcpStream) -> Result<(), Str
     while let Some(msg) = ws_rx.next().await {
         match msg {
             Ok(Message::Binary(data)) => {
-                bytes.fetch_add(data.len() as u64, Ordering::Relaxed);
+                stats.on_message(data.len());
                 if appsrc.push_buffer(gst::Buffer::from_slice(data)).is_err() {
                     break;
                 }

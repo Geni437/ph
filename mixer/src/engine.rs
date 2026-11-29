@@ -3,6 +3,7 @@
 // monitor branches download small JPEG previews.
 use crate::devices::DeviceStore;
 use crate::output;
+use crate::stats::{CamStats, MixStats};
 use gstreamer as gst;
 use gst::prelude::*;
 use serde_json::{Value, json};
@@ -16,6 +17,14 @@ use tokio_tungstenite::tungstenite::Message;
 pub const TILE_KIND_PROGRAM: u8 = 0;
 pub const TILE_KIND_PREVIEW: u8 = 1;
 pub const TILE_KIND_CAMERA: u8 = 2;
+
+/// Monitor JPEG size (program, preview and tiles).
+pub const MONITOR_W: i32 = 640;
+pub const MONITOR_H: i32 = 360;
+/// Multiview tiles of cameras that aren't on Preview.
+pub const TILE_FPS: i32 = 5;
+/// Program and Preview monitors never go above this.
+pub const MAX_MONITOR_FPS: u32 = 30;
 
 #[derive(Clone, Copy, PartialEq)]
 pub struct OutputCfg {
@@ -58,10 +67,13 @@ pub struct Camera {
     pub battery_pct: Option<f64>,
     pub temp_c: Option<f64>,
     pub thermal: Option<String>,
-    pub bytes: Arc<AtomicU64>,
+    pub stats: Arc<CamStats>,
+    pub last_stats: Value,
     pub kbps: u32,
     pub audio_level_db: Option<f64>,
     pub last_tile: Option<Instant>,
+    /// Rate the camera's monitor branch currently runs at.
+    pub monitor_rate: Option<i32>,
 }
 
 pub struct Inner {
@@ -79,7 +91,6 @@ pub struct Inner {
     /// Progress 0..1 of a running AUTO transition (preview fading in over program).
     pub transition: Option<f64>,
     pub transition_gen: u64,
-    pub last_program_tile: Option<Instant>,
 }
 
 struct AdminLink {
@@ -94,6 +105,7 @@ pub struct Engine {
     base_caps: gst::Element,
     base_pad: gst::Pad,
     out_caps: gst::Element,
+    pm_rate_caps: gst::Element,
     pub vtee: gst::Element,
     pub atee: gst::Element,
     pub rt: tokio::runtime::Handle,
@@ -105,6 +117,10 @@ pub struct Engine {
     pub output: Mutex<Option<output::Session>>,
     next_id: AtomicU64,
     next_zorder: std::sync::atomic::AtomicU32,
+    pub mix_stats: Arc<MixStats>,
+    last_mix_stats: Mutex<Value>,
+    /// Camera compositor pads and their counters, read on every output frame.
+    comp_pads: Arc<Mutex<Vec<(gst::Pad, Arc<CamStats>)>>>,
 }
 
 fn make(factory: &str, name: Option<&str>) -> Result<gst::Element, String> {
@@ -151,7 +167,8 @@ fn raw_caps(width: i32, height: i32, fps: i32) -> gst::Caps {
 
 impl Engine {
     pub fn new(rt: tokio::runtime::Handle, devices: DeviceStore, camera_port: u16) -> Result<Arc<Self>, String> {
-        let output = OutputCfg { width: 640, height: 360, video_kbps: 400, audio_kbps: 64, fps: 30 };
+        // Starts on the Studio's "Home link" preset.
+        let output = OutputCfg { width: 640, height: 360, video_kbps: 280, audio_kbps: 64, fps: 30 };
         let pipeline = gst::Pipeline::with_name("mixer");
 
         // Base layer: live black, so the mix runs (and times out late pads)
@@ -175,18 +192,19 @@ impl Engine {
         // Program monitor (JPEG kind 0).
         let pm_q = make("queue", Some("pm_q"))?;
         pm_q.set_property_from_str("leaky", "downstream");
-        pm_q.set_property("max-size-buffers", 2u32);
+        pm_q.set_property("max-size-buffers", 5u32);
         let pm_rate = make("videorate", Some("pm_rate"))?;
         pm_rate.set_property("drop-only", true);
         let pm_rate_caps = make("capsfilter", Some("pm_rate_caps"))?;
-        pm_rate_caps.set_property("caps", d3d11_caps(None, None, Some(10)));
+        pm_rate_caps.set_property("caps", d3d11_caps(None, None, Some(5)));
         let pm_conv = make("d3d11convert", Some("pm_conv"))?;
         let pm_size = make("capsfilter", Some("pm_size"))?;
-        pm_size.set_property("caps", d3d11_caps(Some(640), Some(360), None));
+        pm_size.set_property("caps", d3d11_caps(Some(MONITOR_W), Some(MONITOR_H), None));
         let pm_down = make("d3d11download", Some("pm_down"))?;
         let pm_vc = make("videoconvert", Some("pm_vc"))?;
         let pm_jpeg = make("jpegenc", Some("pm_jpeg"))?;
         pm_jpeg.set_property("quality", 60i32);
+        let pm_jq = jitter_queue()?;
         let pm_sink = make("appsink", Some("pm_sink"))?;
 
         // Audio: live silence keeps the mixer running; cameras join at volume 0.
@@ -210,7 +228,7 @@ impl Engine {
         pipeline
             .add_many([
                 &base_src, &base_caps, &base_up, &comp, &out_caps, &vtee, &pm_q, &pm_rate, &pm_rate_caps,
-                &pm_conv, &pm_size, &pm_down, &pm_vc, &pm_jpeg, &pm_sink, &a_src, &a_caps, &amix, &amix_caps,
+                &pm_conv, &pm_size, &pm_down, &pm_vc, &pm_jpeg, &pm_jq, &pm_sink, &a_src, &a_caps, &amix, &amix_caps,
                 &atee, &a_q, &a_sink,
             ])
             .map_err(|e| e.to_string())?;
@@ -221,7 +239,7 @@ impl Engine {
         base_pad.set_property("height", output.height);
         base_up.static_pad("src").unwrap().link(&base_pad).map_err(|e| format!("{e:?}"))?;
         gst::Element::link_many([&comp, &out_caps, &vtee]).map_err(|e| e.to_string())?;
-        gst::Element::link_many([&vtee, &pm_q, &pm_rate, &pm_rate_caps, &pm_conv, &pm_size, &pm_down, &pm_vc, &pm_jpeg, &pm_sink])
+        gst::Element::link_many([&vtee, &pm_q, &pm_rate, &pm_rate_caps, &pm_conv, &pm_size, &pm_down, &pm_vc, &pm_jpeg, &pm_jq, &pm_sink])
             .map_err(|e| e.to_string())?;
         gst::Element::link_many([&a_src, &a_caps, &amix, &amix_caps, &atee, &a_q, &a_sink]).map_err(|e| e.to_string())?;
 
@@ -234,6 +252,7 @@ impl Engine {
             base_caps,
             base_pad,
             out_caps,
+            pm_rate_caps: pm_rate_caps.clone(),
             vtee,
             atee,
             rt,
@@ -253,14 +272,34 @@ impl Engine {
                 monitor_fps: 5,
                 transition: None,
                 transition_gen: 0,
-                last_program_tile: None,
             }),
             admin: Mutex::new(None),
             devices: Mutex::new(devices),
             output: Mutex::new(None),
             next_id: AtomicU64::new(1),
             next_zorder: std::sync::atomic::AtomicU32::new(1),
+            mix_stats: Arc::new(MixStats::default()),
+            last_mix_stats: Mutex::new(Value::Null),
+            comp_pads: Arc::new(Mutex::new(Vec::new())),
         });
+
+        // Smoothness counters: output cadence, and which frame each camera pad
+        // showed in every output frame (new / repeated / skipped).
+        {
+            let ms = engine.mix_stats.clone();
+            engine.comp.static_pad("src").unwrap().add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+                ms.on_output();
+                gst::PadProbeReturn::Ok
+            });
+            engine.comp.set_property("emit-signals", true);
+            let pads = engine.comp_pads.clone();
+            engine.comp.connect("samples-selected", false, move |_| {
+                for (pad, st) in pads.lock().unwrap().iter() {
+                    st.on_composited(crate::stats::current_pts(pad), 33_333_333);
+                }
+                None
+            });
+        }
 
         let weak = Arc::downgrade(&engine);
         let pm_sink = pm_sink.downcast::<gstreamer_app::AppSink>().unwrap();
@@ -328,6 +367,13 @@ impl Engine {
                 let path = w.src().map(|s| s.path_string().to_string()).unwrap_or_default();
                 eprintln!("[mixer] warning: {} ({path})", w.error());
             }
+            gst::MessageView::Qos(q) => {
+                self.mix_stats.qos.fetch_add(1, Ordering::Relaxed);
+                if std::env::var_os("MIXER_STATS").is_some() {
+                    let path = q.src().map(|s| s.path_string().to_string()).unwrap_or_default();
+                    eprintln!("[stats] qos from {path}: {:?}", q.stats());
+                }
+            }
             gst::MessageView::Element(e) => {
                 let Some(s) = e.structure() else { return };
                 if s.name() != "level" {
@@ -348,10 +394,25 @@ impl Engine {
     fn per_second(&self) {
         {
             let mut inner = self.inner.lock().unwrap();
-            for cam in inner.cameras.values_mut() {
-                let bytes = cam.bytes.swap(0, Ordering::Relaxed);
-                cam.kbps = (bytes * 8 / 1000) as u32;
+            let program = inner.program.clone();
+            for (id, cam) in inner.cameras.iter_mut() {
+                let snap = cam.stats.snapshot();
+                cam.kbps = snap["kbps"].as_u64().unwrap_or(0) as u32;
+                if std::env::var_os("MIXER_STATS").is_some() {
+                    let tag = if program.as_deref() == Some(id.as_str()) { "PGM" } else { "" };
+                    eprintln!("[stats] cam {id} {tag} {snap}");
+                }
+                cam.last_stats = snap;
             }
+            let mut mix = self.mix_stats.snapshot();
+            let mut q = gst::query::Latency::new();
+            if self.pipeline.query(&mut q) {
+                mix["latencyMs"] = json!(q.result().1.mseconds());
+            }
+            if std::env::var_os("MIXER_STATS").is_some() {
+                eprintln!("[stats] mix {mix}");
+            }
+            *self.last_mix_stats.lock().unwrap() = mix;
             inner.live_kbps = self.output.lock().unwrap().as_ref().map(|s| s.take_kbps()).unwrap_or(0);
         }
         self.send_state();
@@ -392,33 +453,38 @@ impl Engine {
         Message::binary(frame)
     }
 
+    /// Monitor frames arrive already paced (videorate + a clock-synced appsink),
+    /// so they're forwarded as they come; only the multiview copy of the
+    /// Preview camera is thinned to the tile rate.
     fn program_tile(&self, jpeg: &[u8]) {
-        {
-            let mut inner = self.inner.lock().unwrap();
-            let fps = inner.monitor_fps.min(10);
-            if fps == 0 || !due(inner.last_program_tile, fps) {
-                return;
-            }
-            inner.last_program_tile = Some(Instant::now());
+        if self.inner.lock().unwrap().monitor_fps == 0 {
+            return;
         }
+        self.mix_stats.monitor_jpegs.fetch_add(1, Ordering::Relaxed);
         self.send_admin(Self::tile_message(TILE_KIND_PROGRAM, "", jpeg));
     }
 
     pub fn camera_tile(&self, device_id: &str, conn_id: u64, jpeg: &[u8]) {
-        let is_preview;
+        let (is_preview, tile_due);
         {
             let mut inner = self.inner.lock().unwrap();
-            let fps = inner.monitor_fps.min(5);
+            let fps = inner.monitor_fps.min(TILE_FPS as u32);
             is_preview = inner.preview.as_deref() == Some(device_id);
             let Some(cam) = inner.cameras.get_mut(device_id) else { return };
-            if cam.conn_id != conn_id || fps == 0 || !due(cam.last_tile, fps) {
+            if cam.conn_id != conn_id || fps == 0 {
                 return;
             }
-            cam.last_tile = Some(Instant::now());
+            tile_due = due(cam.last_tile, fps);
+            if tile_due {
+                cam.last_tile = Some(Instant::now());
+            }
         }
-        self.send_admin(Self::tile_message(TILE_KIND_CAMERA, device_id, jpeg));
         if is_preview {
+            self.mix_stats.monitor_jpegs.fetch_add(1, Ordering::Relaxed);
             self.send_admin(Self::tile_message(TILE_KIND_PREVIEW, device_id, jpeg));
+        }
+        if tile_due {
+            self.send_admin(Self::tile_message(TILE_KIND_CAMERA, device_id, jpeg));
         }
     }
 
@@ -439,6 +505,7 @@ impl Engine {
                 "thermal": cam.and_then(|c| c.thermal.clone()),
                 "kbps": cam.map(|c| c.kbps).unwrap_or(0),
                 "audioLevelDb": cam.and_then(|c| c.audio_level_db),
+                "stats": cam.map(|c| c.last_stats.clone()),
             }));
         }
         let o = inner.output;
@@ -457,7 +524,7 @@ impl Engine {
                 "kbps": inner.live_kbps,
                 "droppedFrames": 0,
             },
-            "engine": {"cpuPct": Value::Null, "encoder": self.encoder_name},
+            "engine": {"cpuPct": Value::Null, "encoder": self.encoder_name, "stats": self.last_mix_stats.lock().unwrap().clone()},
         });
         drop(inner);
         self.send_admin_json(state);
@@ -470,12 +537,12 @@ impl Engine {
         device_id: &str,
         name: &str,
         tx: mpsc::Sender<Message>,
-    ) -> Result<(u64, gstreamer_app::AppSrc, Arc<AtomicU64>), String> {
+    ) -> Result<(u64, gstreamer_app::AppSrc, Arc<CamStats>), String> {
         // A phone reconnecting replaces its previous connection.
         self.kick_camera(device_id, "replaced by a new connection");
         let conn_id = self.next_id();
-        let (bin, appsrc) = crate::camera::build(self, device_id, conn_id)?;
-        let bytes = Arc::new(AtomicU64::new(0));
+        let stats = Arc::new(CamStats::default());
+        let (bin, appsrc) = crate::camera::build(self, device_id, conn_id, stats.clone())?;
         self.inner.lock().unwrap().cameras.insert(
             device_id.to_string(),
             Camera {
@@ -491,17 +558,19 @@ impl Engine {
                 battery_pct: None,
                 temp_c: None,
                 thermal: None,
-                bytes: bytes.clone(),
+                stats: stats.clone(),
+                last_stats: Value::Null,
                 kbps: 0,
                 audio_level_db: None,
                 last_tile: None,
+                monitor_rate: None,
             },
         );
         self.pipeline.add(&bin).map_err(|e| e.to_string())?;
         bin.sync_state_with_parent().map_err(|e| e.to_string())?;
         eprintln!("[mixer] camera {device_id} ({name}) connected");
         self.apply();
-        Ok((conn_id, appsrc, bytes))
+        Ok((conn_id, appsrc, stats))
     }
 
     /// Called from a camera's demux thread once its decoded video/audio exists.
@@ -521,6 +590,7 @@ impl Engine {
             // whichever of program/preview is on top (see apply()).
             pad.set_property("zorder", self.next_zorder.fetch_add(1, Ordering::Relaxed));
             cam.comp_pad = Some(pad.clone());
+            self.comp_pads.lock().unwrap().push((pad.clone(), cam.stats.clone()));
             pad
         } else {
             let pad = self.amix.request_pad_simple("sink_%u").ok_or("audiomixer refused a pad")?;
@@ -599,6 +669,9 @@ impl Engine {
     }
 
     fn teardown_camera(&self, cam: Camera) {
+        if let Some(pad) = &cam.comp_pad {
+            self.comp_pads.lock().unwrap().retain(|(p, _)| p != pad);
+        }
         // Release the mixer pads first so the aggregators stop waiting on this
         // input, then stop and remove the camera's elements.
         let comp = self.comp.clone();
@@ -624,6 +697,7 @@ impl Engine {
     /// tells each camera its tier and tally if they changed.
     pub fn apply(&self) {
         let mut inner = self.inner.lock().unwrap();
+        let monitor_fps = inner.monitor_fps.min(MAX_MONITOR_FPS) as i32;
         let Inner { cameras, program, preview, fade_to_black, transition, audio_source, gain_db, .. } = &mut *inner;
         let p = transition.unwrap_or(0.0);
         let gain = 10f64.powf(*gain_db / 20.0);
@@ -670,6 +744,13 @@ impl Engine {
             };
             if let Some(pad) = &cam.amix_pad {
                 pad.set_property("volume", volume);
+            }
+            let rate = if is_preview { monitor_fps.max(TILE_FPS) } else { TILE_FPS };
+            if cam.monitor_rate != Some(rate) {
+                if let Some(caps) = cam.bin.by_name("tile_rate") {
+                    caps.set_property("caps", d3d11_caps(None, None, Some(rate)));
+                    cam.monitor_rate = Some(rate);
+                }
             }
             let tier = if is_program || is_preview { "high" } else { "low" };
             let tally = if is_program {
@@ -793,7 +874,10 @@ impl Engine {
     }
 
     pub fn set_monitor_fps(&self, fps: u32) {
-        self.inner.lock().unwrap().monitor_fps = fps.min(30);
+        let fps = fps.min(MAX_MONITOR_FPS);
+        self.inner.lock().unwrap().monitor_fps = fps;
+        self.pm_rate_caps.set_property("caps", d3d11_caps(None, None, Some(fps.max(1) as i32)));
+        self.apply();
     }
 
     pub fn set_live(&self, state: LiveState) {
@@ -827,8 +911,22 @@ pub fn audio_caps() -> gst::Caps {
         .build()
 }
 
+/// Sits between a monitor's JPEG encoder and its clock-synced appsink: holds
+/// the frames a network burst delivers at once (small JPEGs, not GPU frames)
+/// so the sink can release them at their own times.
+pub fn jitter_queue() -> Result<gst::Element, String> {
+    let q = make("queue", None)?;
+    q.set_property("max-size-buffers", 0u32);
+    q.set_property("max-size-bytes", 0u32);
+    q.set_property("max-size-time", 1_500_000_000u64);
+    q.set_property_from_str("leaky", "downstream");
+    Ok(q)
+}
+
 pub fn configure_monitor_sink(sink: &gstreamer_app::AppSink) {
-    sink.set_property("sync", false);
+    // Synced to the clock: frames reach the admin app evenly spaced at their
+    // presentation time instead of in the bursts the network delivered them in.
+    sink.set_property("sync", true);
     sink.set_property("max-buffers", 1u32);
     sink.set_property("drop", true);
 }

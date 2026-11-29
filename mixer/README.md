@@ -34,3 +34,12 @@ Intel Quick Sync (`qsvh264enc`) when it's available, otherwise x264 (software; u
 - `live.mjs`: a minimal live run.
 - `auto_test.mjs`: checks the dissolve.
 - `phone.mjs`: real phone over `adb reverse`.
+- `smooth.mjs`: smoothness probe. Puts the first connected camera on Program (or
+  Preview with `PREVIEW=1`) and prints the engine's per-second `stats` beside the
+  monitor frames that actually arrived. Optionally goes live to a local stand-in
+  (`ffmpeg -listen 1 -i rtmp://127.0.0.1:1935/live/test -c copy out.flv`).
+- `fakecam.mjs`: a synthetic 30 fps camera (pairs itself, revokes itself after),
+  with optional WiFi-like stalls, for testing without a phone.
+
+Set `MIXER_STATS=1` when starting the engine to log the same stats to stderr
+once a second.

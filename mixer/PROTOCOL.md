@@ -52,7 +52,8 @@ local process can't drive it. Control is localhost-only.
 - `{"type":"lowerThird","visible":true,"title":"Pastor John","subtitle":"Sunday Service"}`
 - `{"type":"audio","source":"program"|"<deviceId>"|"none","gainDb":0}`: which camera's
   mic feeds the programme. `program` follows the program camera.
-- `{"type":"output","width":640,"height":360,"videoKbps":400,"audioKbps":64,"fps":30}`
+- `{"type":"output","width":640,"height":360,"videoKbps":280,"audioKbps":64,"fps":30}`
+  (the engine starts on these values, the Studio's "Home link" preset)
 - `{"type":"goLive","rtmpUrl":"rtmp://192.168.178.72:1935/live/<key>?sign=<exp>-<md5>"}`:
   the admin app signs the URL (see `server/README.md` "Publish authentication"). It
   re-signs on every reconnect, because the engine asks for a fresh URL with
@@ -63,7 +64,10 @@ local process can't drive it. Control is localhost-only.
   with a `paired` message.
 - `{"type":"revokeDevice","deviceId":"..."}`: the engine also closes that camera's
   open socket, so the revoke takes effect at once, not on the camera's next reconnect.
-- `{"type":"previewFrames","fps":5}`: monitor frame rate (0 = off).
+- `{"type":"previewFrames","fps":30}`: monitor frame rate (0 = off, at most 30). Program
+  and Preview frames come at this rate; camera tiles at no more than 5 fps. The
+  engine releases monitor frames at their presentation time (about 0.6 s behind
+  live), evenly spaced even when a camera's network delivers in bursts.
 
 **Engine → admin**
 - `{"type":"ack","id":"...","ok":true,"error":null}`
@@ -76,14 +80,24 @@ local process can't drive it. Control is localhost-only.
   ```json
   {"type":"state",
    "cameras":[{"deviceId":"...","name":"Camera 1","connected":true,"tier":"low",
-               "batteryPct":81,"tempC":34.5,"kbps":510,"audioLevelDb":-18.0}],
+               "batteryPct":81,"tempC":34.5,"kbps":510,"audioLevelDb":-18.0,
+               "stats":{...}}],
    "program":"<deviceId|null>","preview":"<deviceId|null>",
    "fadeToBlack":false,"lowerThird":{"visible":false,"title":"","subtitle":""},
    "audio":{"source":"program","gainDb":0},
    "output":{"width":640,"height":360,"videoKbps":400,"audioKbps":64,"fps":30},
    "live":{"state":"off"|"connecting"|"live"|"reconnecting","sinceMs":0,"kbps":0,"droppedFrames":0},
-   "engine":{"cpuPct":23,"encoder":"qsv"|"nvenc"|"x264"}}
+   "engine":{"cpuPct":23,"encoder":"qsv"|"nvenc"|"x264","stats":{...}}}
   ```
+  `stats` are diagnostics for the last second; their fields may change.
+  - Per camera: `kbps`, `msgs`, `maxMsgGapMs` (longest wait between WebSocket
+    messages), `demuxFps`, `decodeFps`, `mixFps`, `ageMinMs`/`ageMaxMs` (how late
+    frames reach the compositor relative to their slot), `queueDrops`, and
+    `shownNew`/`shownRepeat`/`shownSkipped` (per output frame, whether this camera's
+    pad showed a new frame, the same frame again, or skipped some). Repeats on the
+    Program camera are visible stutter.
+  - Engine: `fps` and `maxGapMs` of the mix output, `qos` messages, `monitorJpegs`
+    (Program and Preview frames sent), `latencyMs` (pipeline latency).
 - **Binary frames** are monitor images: byte 0 is the frame kind (0 = program, 1 =
   preview, 2 = camera tile), bytes 1–36 the camera's deviceId as ASCII (space-padded,
   ignored for program/preview), and the rest a JPEG.

@@ -3,6 +3,7 @@
 // AAC -> audiomixer pad. Everything lives in a bin named cam_<deviceId>, so an
 // error inside it can be traced back to the camera and only that camera dropped.
 use crate::engine::{Engine, audio_caps, configure_monitor_sink, d3d11_caps};
+use crate::stats::{self, CamStats};
 use gstreamer as gst;
 use gst::prelude::*;
 use std::sync::{Arc, Mutex, Weak};
@@ -18,7 +19,7 @@ fn make(factory: &str) -> Result<gst::Element, String> {
     gst::ElementFactory::make(factory).build().map_err(|e| format!("cannot create {factory}: {e}"))
 }
 
-pub fn build(engine: &Arc<Engine>, device_id: &str, conn_id: u64) -> Result<(gst::Bin, gstreamer_app::AppSrc), String> {
+pub fn build(engine: &Arc<Engine>, device_id: &str, conn_id: u64, cam_stats: Arc<CamStats>) -> Result<(gst::Bin, gstreamer_app::AppSrc), String> {
     let bin = gst::Bin::with_name(&format!("cam_{device_id}"));
     let appsrc = gstreamer_app::AppSrc::builder()
         .caps(&gst::Caps::builder("video/mpegts").field("systemstream", true).field("packetsize", 188i32).build())
@@ -51,7 +52,7 @@ pub fn build(engine: &Arc<Engine>, device_id: &str, conn_id: u64) -> Result<(gst
         }
         add_retime_probe(pad, &bin, offset.clone());
         let result = if video {
-            build_video(&bin, pad, &weak_engine, &id, conn_id)
+            build_video(&bin, pad, &weak_engine, &id, conn_id, &cam_stats)
         } else {
             build_audio(&bin, pad, &id)
         };
@@ -101,6 +102,14 @@ fn add_retime_probe(pad: &gst::Pad, bin: &gst::Bin, offset: Arc<Mutex<Option<i64
     });
 }
 
+fn count_buffers(pad: &gst::Pad, st: &Arc<CamStats>, field: fn(&CamStats) -> &std::sync::atomic::AtomicU64) {
+    let st = st.clone();
+    pad.add_probe(gst::PadProbeType::BUFFER, move |_, _| {
+        field(&st).fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        gst::PadProbeReturn::Ok
+    });
+}
+
 fn add_and_link(bin: &gst::Bin, chain: &[&gst::Element]) -> Result<(), String> {
     bin.add_many(chain.iter().copied()).map_err(|e| e.to_string())?;
     gst::Element::link_many(chain.iter().copied()).map_err(|e| e.to_string())?;
@@ -127,6 +136,7 @@ fn build_video(
     engine: &Weak<Engine>,
     id: &str,
     conn_id: u64,
+    cam_stats: &Arc<CamStats>,
 ) -> Result<gst::Pad, String> {
     let parse = make("h264parse")?;
     let dec = make("d3d11h264dec")?;
@@ -138,25 +148,28 @@ fn build_video(
     mix_q.set_property("max-size-bytes", 0u32);
     mix_q.set_property_from_str("leaky", "downstream");
 
-    // Multiview tile: 5fps, scaled on the GPU, only then downloaded.
+    // Monitor branch: scaled on the GPU, only then downloaded and JPEG'd. Its
+    // rate (capsfilter `tile_rate`) is set by the engine: full monitor rate
+    // while this camera is on Preview, a few fps as a multiview tile otherwise.
     let t_q = make("queue")?;
     t_q.set_property_from_str("leaky", "downstream");
-    t_q.set_property("max-size-buffers", 2u32);
+    t_q.set_property("max-size-buffers", 5u32);
     let t_rate = make("videorate")?;
     t_rate.set_property("drop-only", true);
-    let t_rate_caps = make("capsfilter")?;
-    t_rate_caps.set_property("caps", d3d11_caps(None, None, Some(5)));
+    let t_rate_caps = gst::ElementFactory::make("capsfilter").name("tile_rate").build().map_err(|e| e.to_string())?;
+    t_rate_caps.set_property("caps", d3d11_caps(None, None, Some(crate::engine::TILE_FPS)));
     let t_conv = make("d3d11convert")?;
     let t_size = make("capsfilter")?;
-    t_size.set_property("caps", d3d11_caps(Some(480), Some(270), None));
+    t_size.set_property("caps", d3d11_caps(Some(crate::engine::MONITOR_W), Some(crate::engine::MONITOR_H), None));
     let t_down = make("d3d11download")?;
     let t_vc = make("videoconvert")?;
     let t_jpeg = make("jpegenc")?;
     t_jpeg.set_property("quality", 60i32);
+    let t_jq = crate::engine::jitter_queue()?;
     let t_sink = make("appsink")?;
 
     let main = [&parse, &dec, &tee];
-    let tile = [&t_q, &t_rate, &t_rate_caps, &t_conv, &t_size, &t_down, &t_vc, &t_jpeg, &t_sink];
+    let tile = [&t_q, &t_rate, &t_rate_caps, &t_conv, &t_size, &t_down, &t_vc, &t_jpeg, &t_jq, &t_sink];
     add_and_link(bin, &main)?;
     bin.add(&mix_q).map_err(|e| e.to_string())?;
     tee.link(&mix_q).map_err(|e| e.to_string())?;
@@ -180,6 +193,26 @@ fn build_video(
             })
             .build(),
     );
+
+    count_buffers(&demux_pad, cam_stats, |s| &s.demuxed);
+    count_buffers(&dec.static_pad("src").unwrap(), cam_stats, |s| &s.decoded);
+    {
+        let st = cam_stats.clone();
+        let weak_q = mix_q.downgrade();
+        mix_q.static_pad("src").unwrap().add_probe(gst::PadProbeType::BUFFER, move |pad, info| {
+            if let (Some(q), Some(buf)) = (weak_q.upgrade(), info.buffer()) {
+                if let Some(age) = buf.pts().and_then(|pts| stats::age_us(pad, &q, pts)) {
+                    st.on_to_mix(age);
+                }
+            }
+            gst::PadProbeReturn::Ok
+        });
+        let st = cam_stats.clone();
+        mix_q.connect("overrun", false, move |_| {
+            st.queue_drops.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            None
+        });
+    }
 
     sync_all(&tile)?;
     mix_q.sync_state_with_parent().map_err(|e| e.to_string())?;
