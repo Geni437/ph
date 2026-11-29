@@ -86,7 +86,16 @@ function ffmpegArgs(sourcePath: string, sourceHeight: number, hasAudio: boolean)
 }
 
 async function transcode(job: Job): Promise<void> {
-  const info = await probe(job.sourcePath).catch(() => null);
+  let info: Awaited<ReturnType<typeof probe>>;
+  try {
+    info = await probe(job.sourcePath);
+  } catch (error) {
+    // Not "skipped": a missing FFPROBE_PATH or unreadable file must show up
+    // as a failure, not masquerade as an audio-only upload.
+    console.error(`[transcode] ${job.mediaItemId} probe failed`, error);
+    await setStatus(job.mediaItemId, 'failed');
+    return;
+  }
   if (!info) {
     // Audio-only (or unreadable) uploads are already small enough to stream as-is.
     await setStatus(job.mediaItemId, 'skipped');
