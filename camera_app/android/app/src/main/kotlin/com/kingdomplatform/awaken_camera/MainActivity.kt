@@ -19,7 +19,7 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        requestPermissions(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO), 1)
+        if (!granted()) requestPermissions(PERMISSIONS, 1)
 
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, "awaken_camera/status")
             .setStreamHandler(object : EventChannel.StreamHandler {
@@ -39,20 +39,27 @@ class MainActivity : FlutterActivity() {
                     }
                     "start" -> {
                         if (!granted()) {
-                            result.error("permission", "Camera and microphone permission needed", null)
+                            requestPermissions(PERMISSIONS, 1)
+                            result.error("permission", "Allow camera and microphone access, then press Start again.", null)
                             return@setMethodCallHandler
                         }
                         val p = producer!!
                         val s = streamer ?: CameraStreamer(this, p.surface) { status ->
-                            main.post { events?.success(status) }
+                            main.post { onStreamerStatus(status) }
                         }.also { streamer = it }
-                        s.start(call.argument<String>("url")!!)
+                        s.start(
+                            call.argument<String>("url")!!,
+                            CameraStreamer.Identity(
+                                deviceId = call.argument<String>("deviceId")!!,
+                                name = call.argument<String>("name")!!,
+                                appVersion = appVersion(),
+                            ),
+                        )
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         result.success(null)
                     }
                     "stop" -> {
                         streamer?.stop()
-                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                         result.success(null)
                     }
                     else -> result.notImplemented()
@@ -60,7 +67,19 @@ class MainActivity : FlutterActivity() {
             }
     }
 
-    private fun granted() =
-        checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
-            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    private fun onStreamerStatus(status: Map<String, Any?>) {
+        // The streamer can stop itself (heat, revoked pairing, camera lost); the
+        // screen should only stay awake while it's actually streaming.
+        if (status["streaming"] != true) window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        events?.success(status)
+    }
+
+    private fun appVersion(): String =
+        try { packageManager.getPackageInfo(packageName, 0).versionName ?: "?" } catch (_: Exception) { "?" }
+
+    private fun granted() = PERMISSIONS.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
+
+    companion object {
+        private val PERMISSIONS = arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)
+    }
 }

@@ -16,22 +16,34 @@ class TsMuxer {
 
     private val continuity = IntArray(0x2000)
     private var videoFramesSincePsi = Int.MAX_VALUE
+    private var lastVideoPts = -1L
+    private var lastAudioPts = -1L
 
-    /** One H.264 access unit (Annex B). PTS in 90 kHz. */
-    fun writeVideo(out: ByteArrayOutputStream, accessUnit: ByteArray, pts90: Long, keyframe: Boolean) {
+    /** One H.264 access unit (Annex B). PTS in 90 kHz. Returns the PTS actually written. */
+    fun writeVideo(out: ByteArrayOutputStream, accessUnit: ByteArray, pts90: Long, keyframe: Boolean): Long {
         if (keyframe || videoFramesSincePsi >= PSI_EVERY_N_VIDEO_FRAMES) {
             writePsi(out)
             videoFramesSincePsi = 0
         }
         videoFramesSincePsi++
-        val pcr = maxOf(0L, pts90 - 9000) // 100 ms behind PTS
-        writePes(out, VIDEO_PID, 0xE0, accessUnit, pts90, pcr, keyframe, unbounded = true)
+        // Encoders occasionally repeat or step back a timestamp (seen once in 72s on the
+        // A12); decoders and tsdemux reject non-increasing PTS/DTS, so nudge it forward.
+        val pts = monotonic(pts90, lastVideoPts)
+        lastVideoPts = pts
+        val pcr = maxOf(0L, pts - 9000) // 100 ms behind PTS
+        writePes(out, VIDEO_PID, 0xE0, accessUnit, pts, pcr, keyframe, unbounded = true)
+        return pts
     }
 
-    /** One AAC frame already wrapped in an ADTS header. PTS in 90 kHz. */
-    fun writeAudio(out: ByteArrayOutputStream, adtsFrame: ByteArray, pts90: Long) {
-        writePes(out, AUDIO_PID, 0xC0, adtsFrame, pts90, null, randomAccess = false, unbounded = false)
+    /** One AAC frame already wrapped in an ADTS header. PTS in 90 kHz. Returns the PTS written. */
+    fun writeAudio(out: ByteArrayOutputStream, adtsFrame: ByteArray, pts90: Long): Long {
+        val pts = monotonic(pts90, lastAudioPts)
+        lastAudioPts = pts
+        writePes(out, AUDIO_PID, 0xC0, adtsFrame, pts, null, randomAccess = false, unbounded = false)
+        return pts
     }
+
+    private fun monotonic(pts: Long, last: Long): Long = if (last >= 0 && pts <= last) last + 1 else pts
 
     private fun writePsi(out: ByteArrayOutputStream) {
         // PAT: program 1 -> PMT_PID

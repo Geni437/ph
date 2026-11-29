@@ -21,8 +21,12 @@ The engine rejects an unknown or revoked token with HTTP 401 before the upgrade.
   AAC 48 kHz stereo audio. Frame boundaries carry no meaning.
 - `{"type":"hello","deviceId":"<stable id>","name":"Camera 2","model":"SM-A127F","app":"1.0.0"}`
   is sent once, before any binary data.
-- `{"type":"status","batteryPct":81,"tempC":34.5,"tier":"low","kbps":510,"queueMs":40}`
-  is sent every 2s.
+- `{"type":"status","batteryPct":81,"tempC":34.5,"thermal":"none","tier":"low","kbps":510,"queueMs":40}`
+  is sent every 2s. `thermal` is `none|light|moderate|severe|critical`. At `severe`
+  (or 42°C or hotter), the camera forces `low` itself. At `critical` (or 45°C or
+  hotter), it stops streaming.
+- After every (re)connect, the camera sends no media until its first keyframe. That
+  keyframe carries SPS/PPS, so the engine can start decoding at the first binary byte.
 
 **Engine → camera**
 - `{"type":"tier","tier":"low"|"high"}`:
@@ -57,7 +61,8 @@ local process can't drive it. Control is localhost-only.
 - `{"type":"stopLive"}`
 - `{"type":"pairDevice","name":"Camera 3"}`: creates a pairing token. The engine replies
   with a `paired` message.
-- `{"type":"revokeDevice","deviceId":"..."}`
+- `{"type":"revokeDevice","deviceId":"..."}`: the engine also closes that camera's
+  open socket, so the revoke takes effect at once, not on the camera's next reconnect.
 - `{"type":"previewFrames","fps":5}`: monitor frame rate (0 = off).
 
 **Engine → admin**
