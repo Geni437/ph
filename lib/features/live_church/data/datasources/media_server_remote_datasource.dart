@@ -20,8 +20,14 @@ class MediaServerRemoteDataSource {
 
   final Dio _dio;
 
-  static const int _chunkSizeBytes = 5 * 1024 * 1024;
+  // Small enough that one chunk survives a slow or flaky uplink.
+  static const int _chunkSizeBytes = 2 * 1024 * 1024;
+  static const int _maxConsecutiveFailures = 8;
   static const String _tusResumableVersion = '1.0.0';
+
+  /// Uploads that failed part-way, keyed by file path and size, so retrying
+  /// the same file resumes it. Lives as long as this (keep-alive) instance.
+  final Map<String, _PendingUpload> _pendingUploads = {};
 
   String get _baseUrl => Env.mediaServerBaseUrl;
 
@@ -49,34 +55,89 @@ class MediaServerRemoteDataSource {
     return response.data!['id'] as String;
   }
 
-  /// Uploads [file] via the tus protocol, tied to [mediaItemId] (the server's
-  /// `onUploadFinish` hook moves it into permanent storage and flips the row
-  /// to `ready`). Returns the public URL once upload + server-side move
-  /// complete. [onProgress] reports 0.0-1.0.
-  Future<String> uploadFile({
-    required String mediaItemId,
+  /// Creates the media item and uploads [file] to it via tus, resuming instead
+  /// of restarting: a failed chunk is retried from the server's offset (HEAD)
+  /// with backoff, and if it still gives up, picking the same file again
+  /// continues the same upload and item. Restarting from zero as a new item
+  /// on a slow link wasted the uplink and left an orphan row per attempt.
+  /// Returns the item id and its public file URL. [onProgress] is 0.0-1.0.
+  Future<({String mediaItemId, String url})> uploadMedia({
     required XFile file,
+    required String title,
+    String? category,
+    String? contentType,
     void Function(double progress)? onProgress,
   }) async {
     final int length = await file.length();
-    final String uploadUrl = await _createUpload(
-      mediaItemId: mediaItemId,
-      fileName: file.name,
-      mimeType: file.mimeType ?? _mimeFromName(file.name),
-      length: length,
-    );
-
-    int offset = 0;
-    while (offset < length) {
-      final int end = (offset + _chunkSizeBytes).clamp(0, length);
-      final Uint8List chunk = await _readRange(file, offset, end);
-      offset = await _patchChunk(uploadUrl: uploadUrl, offset: offset, chunk: chunk);
-      onProgress?.call(offset / length);
+    final String key = '${file.path}|$length';
+    _PendingUpload? pending = _pendingUploads[key];
+    if (pending == null) {
+      final String mediaItemId = await createMediaItem(
+        title: title,
+        category: category,
+        contentType: contentType,
+      );
+      final String uploadUrl = await _createUpload(
+        mediaItemId: mediaItemId,
+        fileName: file.name,
+        mimeType: file.mimeType ?? _mimeFromName(file.name),
+        length: length,
+      );
+      pending = _PendingUpload(mediaItemId, uploadUrl);
+      _pendingUploads[key] = pending;
     }
 
-    final response = await _dio.get<Map<String, dynamic>>('$_baseUrl/api/media/$mediaItemId');
+    int offset = 0;
+    // Ask the server where to continue: at the start (this may be a resume)
+    // and after every failure. That query can fail too, so it's inside the
+    // same retry handling.
+    bool resync = true;
+    int failures = 0;
+    while (resync || offset < length) {
+      try {
+        if (resync) {
+          offset = await _serverOffset(pending.uploadUrl);
+          resync = false;
+          onProgress?.call(offset / length);
+          continue;
+        }
+        final int end = (offset + _chunkSizeBytes).clamp(0, length);
+        final Uint8List chunk = await _readRange(file, offset, end);
+        offset = await _patchChunk(uploadUrl: pending.uploadUrl, offset: offset, chunk: chunk);
+        onProgress?.call(offset / length);
+        failures = 0;
+      } on DioException catch (error) {
+        final int? status = error.response?.statusCode;
+        if (status == 401 || status == 403) rethrow;
+        if (status == 404 || status == 410) {
+          // The server no longer has this upload; a retry must start fresh.
+          _pendingUploads.remove(key);
+          rethrow;
+        }
+        failures += 1;
+        if (failures > _maxConsecutiveFailures) rethrow;
+        await Future<void>.delayed(Duration(seconds: (2 << failures).clamp(2, 30)));
+        resync = true;
+      }
+    }
+    _pendingUploads.remove(key);
+
+    final response = await _dio.get<Map<String, dynamic>>('$_baseUrl/api/media/${pending.mediaItemId}');
     final String filePath = response.data!['file_path'] as String;
-    return '$_baseUrl/$filePath';
+    return (mediaItemId: pending.mediaItemId, url: '$_baseUrl/$filePath');
+  }
+
+  /// How many bytes the server already holds for this upload (tus HEAD).
+  Future<int> _serverOffset(String uploadUrl) async {
+    final response = await _dio.head<void>(
+      uploadUrl,
+      options: Options(
+        headers: {..._authHeaders, 'Tus-Resumable': _tusResumableVersion},
+        sendTimeout: const Duration(seconds: 30),
+        receiveTimeout: const Duration(seconds: 30),
+      ),
+    );
+    return int.parse(response.headers.value('upload-offset') ?? '0');
   }
 
   Future<Uint8List> _readRange(XFile file, int start, int end) async {
@@ -138,9 +199,9 @@ class MediaServerRemoteDataSource {
           Headers.contentLengthHeader: chunk.length.toString(),
         },
         validateStatus: (status) => status == 204,
-        // Each chunk is 5 MB — generous enough for a slow church-office
-        // uplink without letting one stalled chunk hang forever.
-        sendTimeout: const Duration(minutes: 2),
+        // A 2 MB chunk at ~0.5 Mbit/s takes ~35s; the margin covers worse
+        // links without letting a dead connection hang forever.
+        sendTimeout: const Duration(minutes: 5),
         receiveTimeout: const Duration(seconds: 30),
       ),
     );
@@ -232,4 +293,11 @@ class MediaServerRemoteDataSource {
         .map((entry) => '${entry.key} ${base64.encode(utf8.encode(entry.value))}')
         .join(',');
   }
+}
+
+class _PendingUpload {
+  _PendingUpload(this.mediaItemId, this.uploadUrl);
+
+  final String mediaItemId;
+  final String uploadUrl;
 }

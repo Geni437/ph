@@ -3,7 +3,7 @@ import cors from '@fastify/cors';
 import fastifyStatic from '@fastify/static';
 import { config, filesDir } from './config.js';
 import { mediaRoutes } from './routes/media.js';
-import { uploadRoutes } from './routes/uploads.js';
+import { sweepAbandonedUploads, uploadRoutes } from './routes/uploads.js';
 import { tvRoutes } from './routes/tv.js';
 import { pool } from './db/pool.js';
 import { resumeTranscodes } from './transcode.js';
@@ -45,4 +45,7 @@ app.listen({ port: config.port, host: '0.0.0.0' }, (err) => {
     process.exit(1);
   }
   resumeTranscodes().catch((error) => app.log.error(error, 'resuming transcodes failed'));
+  const sweep = () => sweepAbandonedUploads().catch((error) => app.log.error(error, 'upload sweep failed'));
+  void sweep();
+  setInterval(sweep, 60 * 60 * 1000).unref();
 });

@@ -72,13 +72,10 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
     });
     try {
       final datasource = ref.read(mediaServerRemoteDataSourceProvider);
-      final String id = await datasource.createMediaItem(
+      await datasource.uploadMedia(
+        file: picked,
         title: title,
         contentType: filler ? 'tv_filler' : 'other',
-      );
-      await datasource.uploadFile(
-        mediaItemId: id,
-        file: picked,
         onProgress: (p) {
           if (mounted) setState(() => _progress = p);
         },
@@ -86,7 +83,9 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
       ref.invalidate(mediaServerItemsProvider);
       if (mounted) showPremiumToast(context, 'Uploaded "$title"');
     } on Object catch (error) {
-      if (mounted) showPremiumToast(context, _errorMessage(error));
+      if (mounted) {
+        showPremiumToast(context, '${_errorMessage(error)} Upload the same file again to resume.');
+      }
     } finally {
       if (mounted) setState(() => _uploadingTitle = null);
     }
@@ -290,7 +289,11 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
                           ),
                           DataTableColumnSpec<MediaServerItem>(
                             label: 'Status',
-                            cellBuilder: (i) => Text(i.isReady ? 'Ready' : 'Uploading'),
+                            cellBuilder: (i) => Text(switch (i.status) {
+                              'ready' => 'Ready',
+                              'failed' => 'Failed',
+                              _ => 'Uploading',
+                            }),
                           ),
                         ],
                       ),

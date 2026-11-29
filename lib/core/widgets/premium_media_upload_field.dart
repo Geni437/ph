@@ -66,14 +66,11 @@ class _PremiumMediaUploadFieldState
     try {
       final datasource = ref.read(mediaServerRemoteDataSourceProvider);
       final String title = widget.titleForUpload().trim();
-      final String mediaItemId = await datasource.createMediaItem(
+      final (:url, mediaItemId: _) = await datasource.uploadMedia(
+        file: picked,
         title: title.isEmpty ? picked.name : title,
         category: widget.category,
         contentType: widget.contentType,
-      );
-      final String url = await datasource.uploadFile(
-        mediaItemId: mediaItemId,
-        file: picked,
         onProgress: (progress) {
           if (mounted) setState(() => _progress = progress);
         },
@@ -82,7 +79,7 @@ class _PremiumMediaUploadFieldState
       widget.onChanged?.call(url);
     } on Object {
       if (mounted) {
-        setState(() => _errorText = "Couldn't upload this file. Please try again.");
+        setState(() => _errorText = 'Upload interrupted. Choose the same file again to resume.');
       }
     } finally {
       if (mounted) setState(() => _isUploading = false);
