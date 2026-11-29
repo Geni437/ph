@@ -52,7 +52,8 @@ local process can't drive it. Control is localhost-only.
 - `{"type":"goLive","rtmpUrl":"rtmp://192.168.178.72:1935/live/<key>?sign=<exp>-<md5>"}`:
   the admin app signs the URL (see `server/README.md` "Publish authentication"). It
   re-signs on every reconnect, because the engine asks for a fresh URL with
-  `needRtmpUrl`.
+  `needRtmpUrl`. Only the most recent `goLive` URL is used; earlier ones are discarded,
+  even if they haven't expired.
 - `{"type":"stopLive"}`
 - `{"type":"pairDevice","name":"Camera 3"}`: creates a pairing token. The engine replies
   with a `paired` message.
@@ -64,7 +65,9 @@ local process can't drive it. Control is localhost-only.
 - `{"type":"paired","name":"Camera 3","token":"<token>","url":"ws://192.168.178.68:9000/camera?token=<token>"}`.
   The admin app shows `url` as a QR code for the camera app to scan.
 - `{"type":"needRtmpUrl"}`: the publish dropped; the admin replies with a fresh `goLive`.
-- `{"type":"state", ...}`: sent on every change and at least once a second:
+- `{"type":"hello","engine":"kingdom_mixer","version":"0.1.0"}`: the first message on
+  every control connection, immediately followed by a full `state`.
+- `{"type":"state", ...}`: sent on connect, on every change, and at least once a second:
   ```json
   {"type":"state",
    "cameras":[{"deviceId":"...","name":"Camera 1","connected":true,"tier":"low",
