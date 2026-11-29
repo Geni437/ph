@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- DEBUG BUILDS ONLY (src/debug). Cleartext is allowed solely for the media
+     relay on the church LAN and for an adb-reversed localhost test server,
+     so a LAN test build can bypass Cloudflare/the uplink, e.g.
+       flutter run ... dart-define MEDIA_LIVE_BASE_URL=http://192.168.178.72:8000
+     Every other host keeps the platform default (https only). -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">192.168.178.72</domain>
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
