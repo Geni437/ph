@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { mkdir, readdir, rm, stat } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -150,6 +150,10 @@ async function transcode(job: Job): Promise<void> {
 const OLD_RUN_GRACE_MS = 6 * 60 * 60 * 1000;
 
 async function pruneOldRuns(hlsRoot: string, keepRunId: string): Promise<void> {
+  // The grace runs from when the old runs were *replaced*, i.e. the keep run's
+  // creation (run ids are base-36 timestamps), not from their own age: a run
+  // re-encoded weeks after upload is old, yet may be mid-playback right now.
+  if (Date.now() - parseInt(keepRunId, 36) <= OLD_RUN_GRACE_MS) return;
   let entries: string[];
   try {
     entries = await readdir(hlsRoot);
@@ -157,16 +161,7 @@ async function pruneOldRuns(hlsRoot: string, keepRunId: string): Promise<void> {
     return;
   }
   for (const entry of entries) {
-    if (entry === keepRunId) continue;
-    const path = join(hlsRoot, entry);
-    // Run ids are base-36 timestamps; anything else (the original flat
-    // layout) is aged by its modification time.
-    const createdMs = /^[0-9a-z]{6,}$/.test(entry)
-      ? parseInt(entry, 36)
-      : await stat(path).then((s) => s.mtimeMs, () => 0);
-    if (Date.now() - createdMs > OLD_RUN_GRACE_MS) {
-      await rm(path, { recursive: true, force: true }).catch(() => {});
-    }
+    if (entry !== keepRunId) await rm(join(hlsRoot, entry), { recursive: true, force: true }).catch(() => {});
   }
 }
 
