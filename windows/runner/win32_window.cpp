@@ -150,7 +150,9 @@ bool Win32Window::Create(const std::wstring& title,
 }
 
 bool Win32Window::Show() {
-  return ShowWindow(window_handle_, SW_SHOWNORMAL);
+  // Maximized: the default 1280x720 is wider than a 1536px-wide laptop screen
+  // at 125% scaling, which cut off the right side of admin tables.
+  return ShowWindow(window_handle_, SW_SHOWMAXIMIZED);
 }
 
 // static

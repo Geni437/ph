@@ -265,35 +265,20 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
                   flex: 2,
                   child: _Panel(
                     title: 'Library',
-                    subtitle: 'Length appears once the channel has used a file.',
+                    subtitle: 'A file can be scheduled once it shows Ready.',
                     child: asyncLibrary.when(
                       data: (_) => AdminDataTable<MediaServerItem>(
                         rows: library,
                         rowId: (i) => i.id,
                         searchableText: (i) => i.title,
                         emptyMessage: 'No files yet. Upload filler or a programme.',
+                        // One column on purpose: in this narrow panel, extra
+                        // columns were cut off, hiding that uploads hadn't finished.
                         columns: [
                           DataTableColumnSpec<MediaServerItem>(
-                            label: 'Title',
+                            label: 'File',
                             comparator: (a, b) => a.title.compareTo(b.title),
-                            cellBuilder: (i) => Text(i.title),
-                          ),
-                          DataTableColumnSpec<MediaServerItem>(
-                            label: 'Type',
-                            comparator: (a, b) => a.contentType.compareTo(b.contentType),
-                            cellBuilder: (i) => Text(_typeLabel(i.contentType)),
-                          ),
-                          DataTableColumnSpec<MediaServerItem>(
-                            label: 'Length',
-                            cellBuilder: (i) => Text(_formatDuration(i.durationSeconds)),
-                          ),
-                          DataTableColumnSpec<MediaServerItem>(
-                            label: 'Status',
-                            cellBuilder: (i) => Text(switch (i.status) {
-                              'ready' => 'Ready',
-                              'failed' => 'Failed',
-                              _ => 'Uploading',
-                            }),
+                            cellBuilder: (i) => _LibraryCell(item: i),
                           ),
                         ],
                       ),
@@ -302,6 +287,43 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
                     ),
                   ),
                 ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _LibraryCell extends StatelessWidget {
+  const _LibraryCell({required this.item});
+
+  final MediaServerItem item;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final (String status, Color color) = switch (item.status) {
+      'ready' => ('Ready', scheme.primary),
+      'failed' => ('Failed, upload it again', scheme.error),
+      _ => ('Still uploading', scheme.tertiary),
+    };
+    final String length = item.durationSeconds == null ? '' : '  ·  ${_formatDuration(item.durationSeconds)}';
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(item.title, overflow: TextOverflow.ellipsis),
+          Text.rich(
+            TextSpan(
+              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              children: [
+                TextSpan(text: '${_typeLabel(item.contentType)}$length  ·  '),
+                TextSpan(text: status, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -409,8 +431,13 @@ class _ScheduleEntryFormState extends ConsumerState<_ScheduleEntryForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         DropdownButtonFormField<String>(
+          // Without this the button sizes to its longest title and overflows the dialog.
+          isExpanded: true,
           initialValue: _mediaItemId,
-          decoration: const InputDecoration(labelText: 'Programme'),
+          decoration: const InputDecoration(
+            labelText: 'Programme',
+            helperText: 'Only finished uploads can be scheduled.',
+          ),
           items: [
             for (final item in widget.library)
               DropdownMenuItem(
