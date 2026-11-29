@@ -66,7 +66,7 @@ local process can't drive it. Control is localhost-only.
   open socket, so the revoke takes effect at once, not on the camera's next reconnect.
 - `{"type":"previewFrames","fps":30}`: monitor frame rate (0 = off, at most 30). Program
   and Preview frames come at this rate; camera tiles at no more than 5 fps. The
-  engine releases monitor frames at their presentation time (about 0.6 s behind
+  engine releases monitor frames at their presentation time (about 0.4 s behind
   live), evenly spaced even when a camera's network delivers in bursts.
 
 **Engine → admin**

@@ -11,7 +11,7 @@ const [key, secondsArg, stallArg, size = '1280x720'] = process.argv.slice(2);
 const seconds = Number(secondsArg ?? 60);
 const stallMs = Number(stallArg ?? 0);
 
-const admin = new WebSocket(`ws://127.0.0.1:9001/control?key=${key}`);
+const admin = new WebSocket(`ws://127.0.0.1:${process.env.CONTROL_PORT ?? 9001}/control?key=${key}`);
 await new Promise((r, j) => { admin.on('open', r); admin.on('error', j); });
 const paired = await new Promise((r) => {
   admin.on('message', (d, bin) => {
@@ -23,7 +23,7 @@ const paired = await new Promise((r) => {
 });
 admin.close();
 
-const url = paired.url.replace(/ws:\/\/[^/]+/, 'ws://127.0.0.1:9000');
+const url = paired.url.replace(/ws:\/\/[^/]+/, `ws://127.0.0.1:${process.env.CAMERA_PORT ?? 9000}`);
 const ws = new WebSocket(url);
 await new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
 ws.send(JSON.stringify({ type: 'hello', deviceId: `fake-${paired.deviceId}`, name: 'FakeCam', model: 'node', app: 'test' }));
@@ -57,7 +57,7 @@ setTimeout(() => {
   ff.kill();
   ws.close();
   // Unpair so test cameras don't pile up in the device list.
-  const a = new WebSocket(`ws://127.0.0.1:9001/control?key=${key}`);
+  const a = new WebSocket(`ws://127.0.0.1:${process.env.CONTROL_PORT ?? 9001}/control?key=${key}`);
   a.on('open', () => {
     a.send(JSON.stringify({ type: 'revokeDevice', deviceId: paired.deviceId }));
     setTimeout(() => process.exit(0), 500);

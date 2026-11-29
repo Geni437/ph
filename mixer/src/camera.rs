@@ -30,7 +30,10 @@ pub fn build(engine: &Arc<Engine>, device_id: &str, conn_id: u64, cam_stats: Arc
         .build();
     appsrc.set_property_from_str("leaky-type", "downstream");
     let demux = make("tsdemux")?;
-    demux.set_property("latency", 300i32);
+    // Only reported upstream latency; the compositor and the monitors add it
+    // to their wait. With the 150 ms margin above, 100 ms here still rode out
+    // 400 ms network stalls without a repeated frame (tools/fakecam.mjs).
+    demux.set_property("latency", 100i32);
     bin.add_many([appsrc.upcast_ref::<gst::Element>(), &demux]).map_err(|e| e.to_string())?;
     appsrc.link(&demux).map_err(|e| e.to_string())?;
 

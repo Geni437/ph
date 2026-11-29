@@ -11,7 +11,7 @@ const [key, secondsArg, fpsArg, rtmpUrl] = process.argv.slice(2);
 const seconds = Number(secondsArg ?? 60);
 const fps = Number(fpsArg ?? 30);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const admin = new WebSocket(`ws://127.0.0.1:9001/control?key=${key}`);
+const admin = new WebSocket(`ws://127.0.0.1:${process.env.CONTROL_PORT ?? 9001}/control?key=${key}`);
 admin.binaryType = 'nodebuffer';
 let state;
 const frames = [[], [], []];
@@ -46,7 +46,7 @@ const summary = (ts) => {
   const gaps = ts.slice(1).map((t, i) => t - ts[i]);
   return { n: ts.length, maxGapMs: gaps.length ? Math.round(Math.max(...gaps)) : null };
 };
-const totals = { repeat: 0, fresh: 0, skipped: 0, mixFrames: 0, mon: [0, 0, 0], monGaps: [] };
+const totals = { samples: 0, repeat: 0, fresh: 0, skipped: 0, mixFrames: 0, mon: [0, 0, 0], monGaps: [] };
 const end = Date.now() + seconds * 1000;
 await sleep(3000);
 frames.forEach((f) => f.splice(0));
@@ -59,6 +59,7 @@ while (Date.now() < end) {
   totals.repeat += s.shownRepeat ?? 0;
   totals.fresh += s.shownNew ?? 0;
   totals.skipped += s.shownSkipped ?? 0;
+  totals.samples++;
   totals.mixFrames += mix.fps ?? 0;
   mon.forEach((m, i) => { totals.mon[i] += m.n; });
   totals.monGaps.push(mon[0].maxGapMs ?? 0);
@@ -70,8 +71,8 @@ console.log('TOTAL', JSON.stringify({
   programShownRepeat: totals.repeat,
   programShownSkipped: totals.skipped,
   repeatPct: +(100 * totals.repeat / Math.max(1, totals.fresh + totals.repeat)).toFixed(1),
-  mixFps: +(totals.mixFrames / seconds).toFixed(1),
-  monitorFps: totals.mon.map((n) => +(n / seconds).toFixed(1)),
+  mixFps: +(totals.mixFrames / totals.samples).toFixed(1),
+  monitorFps: totals.mon.map((n) => +(n / totals.samples).toFixed(1)),
   programMonitorWorstGapMs: Math.max(...totals.monGaps),
 }));
 if (rtmpUrl) { send({ type: 'stopLive' }); await sleep(2500); }
