@@ -29,8 +29,9 @@ const List<String> _dayNames = [
 enum _ServicePanel { chat, notes, info }
 
 /// Live Service — per design-handoff/DESIGN_SPEC.md §5.6, matching
-/// reference/screens/Live.html: the hero player + YouTube/Facebook
-/// links, a 4-up action grid, a Live chat / My notes / Service info
+/// reference/screens/Live.html: the hero player (in-app only; the old
+/// "Watch on YouTube"/"Facebook Live" buttons are gone on purpose, so
+/// viewers stay in the app), a 4-up action grid, a Live chat / My notes / Service info
 /// segmented panel, and a bottom composer. Chat/notes/save/share have
 /// no backend of their own (same as the reference prototype itself,
 /// which mocks all of this client-side) — this mirrors that, not a
@@ -196,13 +197,17 @@ class _PlayerHeader extends StatelessWidget {
 
     Widget player;
     if (streamUrl != null && streamUrl.isNotEmpty) {
-      player = HlsVideoPlayer(key: ValueKey(streamUrl), streamUrl: streamUrl);
+      player = HlsVideoPlayer(key: ValueKey(streamUrl), streamUrl: streamUrl, isLive: true);
     } else if (videoId != null && videoId.isNotEmpty) {
       onEnsureController(videoId);
       player = YoutubePlayer(controller: controller!);
     } else if (!isLive && tvChannelUrl != null) {
       // Between services, the 24/7 channel fills the player.
-      player = HlsVideoPlayer(key: ValueKey(tvChannelUrl), streamUrl: tvChannelUrl);
+      player = HlsVideoPlayer(
+        key: ValueKey(tvChannelUrl),
+        streamUrl: tvChannelUrl,
+        isLive: true,
+      );
     } else {
       player = HeroCard(
         logoAsset: 'assets/branding/awaken_logo_icon.png',
@@ -221,38 +226,6 @@ class _PlayerHeader extends StatelessWidget {
             top: 52,
             height: 220,
             child: player,
-          ),
-          Positioned(
-            left: 12,
-            right: 12,
-            bottom: 12,
-            child: Row(
-              children: [
-                Expanded(
-                  child: _PlayerLinkButton(
-                    label: 'Watch on YouTube',
-                    icon: LucideIcons.tv,
-                    gold: true,
-                    onTap: () => launchUrl(
-                      Uri.parse('https://www.youtube.com/@OfficialProphetlincolnchannel/live'),
-                      mode: LaunchMode.externalApplication,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: _PlayerLinkButton(
-                    label: 'Facebook Live',
-                    icon: LucideIcons.thumbsUp,
-                    gold: false,
-                    onTap: () => launchUrl(
-                      Uri.parse('https://www.facebook.com/ProphetLincolnMinistries/videos/'),
-                      mode: LaunchMode.externalApplication,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
           Positioned(
             left: 8,
@@ -285,53 +258,6 @@ class _PlayerHeader extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _PlayerLinkButton extends StatelessWidget {
-  const _PlayerLinkButton({
-    required this.label,
-    required this.icon,
-    required this.gold,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool gold;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    // Fixed dark styling regardless of app theme -- this overlays the
-    // video/hero player, not the page background.
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadii.thumbRadius,
-      child: Container(
-        height: 44,
-        decoration: BoxDecoration(
-          color: gold ? AppColors.gold : AppColors.navyBg.withValues(alpha: 0.78),
-          borderRadius: AppRadii.thumbRadius,
-          border: gold ? null : Border.all(color: AppColors.navyBorder),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 18, color: gold ? AppColors.onGold : Colors.white),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontWeight: gold ? FontWeight.w800 : FontWeight.w700,
-                fontSize: 14,
-                color: gold ? AppColors.onGold : Colors.white,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }
