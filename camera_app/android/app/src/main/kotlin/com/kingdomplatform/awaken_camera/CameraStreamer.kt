@@ -105,6 +105,8 @@ class CameraStreamer(
         // ~4s of high-tier video. Beyond this the link can't keep up: drop until the
         // next keyframe rather than let latency (and memory) grow without bound.
         private const val MAX_QUEUE_BYTES = 1_500_000L
+        /** Forced low quality / auto-stop when hot. Disabled for now; set true to restore. */
+        private const val THERMAL_PROTECTION = false
         private const val HOT_C = 42.0
         private const val CRITICAL_C = 45.0
         private const val COOL_C = 40.0
@@ -130,7 +132,7 @@ class CameraStreamer(
             thermalLocked = false
             reconnectDelayMs = MIN_BACKOFF_MS
             readSensors()
-            if (thermalLevel() >= 4) {
+            if (THERMAL_PROTECTION && thermalLevel() >= 4) {
                 running = false
                 lastError = "Phone is too hot to stream (${tempText()}). Let it cool down, then press Start."
                 publish("stopped")
@@ -580,6 +582,9 @@ class CameraStreamer(
     }
 
     private fun checkHeat() {
+        // Off for now, at the operator's request: on the A12 it kept forcing low quality
+        // and stopping the stream. Temperature and thermal status are still reported.
+        if (!THERMAL_PROTECTION) return
         val level = thermalLevel()
         if (level >= 4) {
             shutdown(
