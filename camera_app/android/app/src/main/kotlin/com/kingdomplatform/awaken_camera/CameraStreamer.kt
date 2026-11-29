@@ -15,6 +15,7 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.media.MediaRecorder
+import android.net.wifi.WifiManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
@@ -33,6 +34,9 @@ import okhttp3.WebSocketListener
 import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.net.InetAddress
+import java.net.Socket
+import javax.net.SocketFactory
 import java.util.concurrent.TimeUnit
 
 /**
@@ -95,6 +99,10 @@ class CameraStreamer(
     private var tempC: Double? = null
 
     private val http = OkHttpClient.Builder()
+        // Nagle off: with it on, the small segment that ends each frame waited for
+        // the laptop's delayed ACK (200 ms on Windows), so video arrived in bursts
+        // with ~240 ms gaps every second.
+        .socketFactory(NoDelaySocketFactory())
         .pingInterval(5, TimeUnit.SECONDS)
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
@@ -138,6 +146,7 @@ class CameraStreamer(
                 publish("stopped")
                 return@post
             }
+            acquireWifiLock()
             connect()
             openCamera()
             // Audio starts once the first encoded frame tells us which clock the
@@ -154,6 +163,7 @@ class CameraStreamer(
         if (!running) return
         running = false
         generation++
+        releaseWifiLock()
         handler.removeCallbacks(tick)
         handler.removeCallbacksAndMessages(RECONNECT_TOKEN)
         try { session?.close() } catch (_: Exception) {}
@@ -173,6 +183,31 @@ class CameraStreamer(
     }
 
     // --- Connection -------------------------------------------------------
+
+    private var wifiLock: WifiManager.WifiLock? = null
+
+    /** Keeps WiFi out of power-save while streaming, so frames leave as they're encoded. */
+    @Suppress("DEPRECATION")
+    private fun acquireWifiLock() {
+        if (wifiLock?.isHeld == true) return
+        val wifi = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+        } else {
+            WifiManager.WIFI_MODE_FULL_HIGH_PERF
+        }
+        wifiLock = try {
+            wifi.createWifiLock(mode, "awaken-camera").apply { setReferenceCounted(false); acquire() }
+        } catch (e: Exception) {
+            Log.w(tag, "no WiFi lock", e)
+            null
+        }
+    }
+
+    private fun releaseWifiLock() {
+        try { wifiLock?.release() } catch (_: Exception) {}
+        wifiLock = null
+    }
 
     private val RECONNECT_TOKEN = Any()
 
@@ -641,4 +676,17 @@ class CameraStreamer(
             ),
         )
     }
+}
+
+/** Plain sockets with TCP_NODELAY set before they connect. */
+private class NoDelaySocketFactory : SocketFactory() {
+    private val base: SocketFactory = getDefault()
+    private fun Socket.noDelay(): Socket = apply { tcpNoDelay = true }
+    override fun createSocket(): Socket = base.createSocket().noDelay()
+    override fun createSocket(host: String, port: Int): Socket = base.createSocket(host, port).noDelay()
+    override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
+        base.createSocket(host, port, localHost, localPort).noDelay()
+    override fun createSocket(host: InetAddress, port: Int): Socket = base.createSocket(host, port).noDelay()
+    override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress, localPort: Int): Socket =
+        base.createSocket(address, port, localAddress, localPort).noDelay()
 }
