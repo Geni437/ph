@@ -277,8 +277,9 @@ and writes it to `media_items.duration_seconds`.
 
 Every programme is re-encoded to one fixed format, 30fps H.264 (2s GOP) + AAC 48kHz
 stereo, so uploads can be any size or format. It defaults to 640x360 at 350k video plus
-64k audio, sized for the church's ~0.65 Mbit/s uplink (see "Delivery over a slow
-uplink" below). Set `TV_WIDTH`, `TV_HEIGHT`, `TV_VIDEO_KBPS` and `TV_AUDIO_KBPS` to
+64k audio, sized for the server's current temporary home connection (~0.65 Mbit/s up,
+see "Delivery over a slow uplink" below). Raise it once the server is on the church's
+fast network. Set `TV_WIDTH`, `TV_HEIGHT`, `TV_VIDEO_KBPS` and `TV_AUDIO_KBPS` to
 change it. It's one encode at a time (x264 `veryfast`). Transitions leave a gap of
 ~0.1-0.17s. See STATUS.md (Phase 5) for the measurements.
 
@@ -291,9 +292,11 @@ Config (`server\windows\start-tv.bat`):
 
 ## Delivery over a slow uplink
 
-Measured 2026-11-28: the church server can send only **~0.65 Mbit/s** to the internet
-(carrier-grade NAT, likely a wireless link). Everything members watch crosses that link
-at least once, so three things keep it usable:
+Measured 2026-11-28: on its current **temporary home connection**, the server can send
+only **~0.65 Mbit/s** to the internet (carrier-grade NAT, likely a wireless link). It
+moves to the church's network, which is fast. Everything members watch crosses the
+server's uplink at least once, and these three things keep that efficient on any
+connection:
 
 1. **Uploads are compressed automatically.** After an upload finishes, `server/api`
    re-encodes every video (except `radio_track` and `tv_filler`) into an adaptive HLS
@@ -321,11 +324,11 @@ at least once, so three things keep it usable:
    Playlists stay uncached on purpose: they're tiny, and live ones change every
    segment.
 
-Even with all three, **live video still needs one stream's bitrate up**, and uploading
-from the church LAN goes out and back through the same link (a 42MB upload took 610s).
-The real fixes are a connection with real upload capacity (10–20 Mbit/s+, ideally with a
-public IP), or pushing finished files and segments to cloud storage that serves them
-directly.
+Even with all three, **live video needs at least one stream's bitrate up** (more with
+Facebook/YouTube restreaming), and an admin uploading from the same LAN goes out and back
+through the link: a 42MB upload took 610s on the home connection. On the church's fast
+network, raise the TV bitrate (`TV_*` in `start-tv.bat`). The design stays fully
+self-hosted, with no paid third-party relays or storage.
 
 ## Publish authentication
 

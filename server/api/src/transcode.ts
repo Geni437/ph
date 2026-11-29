@@ -7,7 +7,7 @@ import { config, filesDir } from './config.js';
 import { pool } from './db/pool.js';
 
 // Uploads arrive as whatever the camera produced (the first real one: 4K,
-// 8.1 Mbit/s), but the church uplink carries ~0.65 Mbit/s. Each video is
+// 8.1 Mbit/s), far above what a modest uplink carries (~0.65 Mbit/s measured). Each video is
 // re-encoded once into an adaptive HLS ladder: the player picks the rung the
 // viewer's path can sustain, starts after one short segment, and seeks
 // segment by segment instead of needing a full-file cache fill. Segments are

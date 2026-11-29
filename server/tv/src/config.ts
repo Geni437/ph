@@ -23,7 +23,7 @@ export const config = {
   // for audio-only programmes. Unset = plain black.
   slateImage: process.env.TV_SLATE_IMAGE,
   statusPort: Number(process.env.TV_STATUS_PORT ?? 8004),
-  // The channel crosses the church uplink (measured ~0.65 Mbit/s) once per
+  // The channel crosses the server's uplink (~0.65 Mbit/s on the temporary home link) once per
   // Cloudflare edge, so the defaults stay well under it. Raise them only on
   // a connection with real upload capacity.
   width: Number(process.env.TV_WIDTH ?? 640),
