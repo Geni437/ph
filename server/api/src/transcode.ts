@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { mkdir, readdir, rm } from 'node:fs/promises';
+import { mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -135,15 +135,39 @@ async function transcode(job: Job): Promise<void> {
     return;
   }
   await setStatus(job.mediaItemId, 'ready', `files/${job.mediaItemId}/hls/${runId}/master.m3u8`);
-  for (const entry of await readdir(hlsRoot)) {
-    if (entry !== runId) await rm(join(hlsRoot, entry), { recursive: true, force: true }).catch(() => {});
-  }
+  await pruneOldRuns(hlsRoot, runId);
   await pool.query(
     `update media_items set duration_seconds = coalesce(duration_seconds, $2) where id = $1`,
     [job.mediaItemId, Math.round(info.duration)],
   );
   const seconds = ((Date.now() - started) / 1000).toFixed(0);
   console.log(`[transcode] ${job.mediaItemId} ready in ${seconds}s (${info.duration.toFixed(0)}s of ${info.height}p source)`);
+}
+
+// A viewer who started the previous run keeps fetching its segments, so a
+// superseded run stays until it's older than this; pruned after each job and at
+// startup.
+const OLD_RUN_GRACE_MS = 6 * 60 * 60 * 1000;
+
+async function pruneOldRuns(hlsRoot: string, keepRunId: string): Promise<void> {
+  let entries: string[];
+  try {
+    entries = await readdir(hlsRoot);
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    if (entry === keepRunId) continue;
+    const path = join(hlsRoot, entry);
+    // Run ids are base-36 timestamps; anything else (the original flat
+    // layout) is aged by its modification time.
+    const createdMs = /^[0-9a-z]{6,}$/.test(entry)
+      ? parseInt(entry, 36)
+      : await stat(path).then((s) => s.mtimeMs, () => 0);
+    if (Date.now() - createdMs > OLD_RUN_GRACE_MS) {
+      await rm(path, { recursive: true, force: true }).catch(() => {});
+    }
+  }
 }
 
 async function drain(): Promise<void> {
@@ -187,4 +211,12 @@ export async function resumeTranscodes(): Promise<void> {
     await enqueueTranscode(row.id, join(config.mediaStorageDir, row.file_path));
   }
   if (rows.length > 0) console.log(`[transcode] queued ${rows.length} existing upload(s)`);
+
+  const live = await pool.query<{ id: string; hls_path: string }>(
+    `select id, hls_path from media_items where hls_path is not null`,
+  );
+  for (const row of live.rows) {
+    const runId = /\/hls\/([^/]+)\/master\.m3u8$/.exec(row.hls_path)?.[1];
+    if (runId) await pruneOldRuns(join(filesDir, row.id, 'hls'), runId);
+  }
 }
