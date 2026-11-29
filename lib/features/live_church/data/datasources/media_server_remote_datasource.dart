@@ -298,6 +298,19 @@ class MediaServerRemoteDataSource {
     );
   }
 
+  /// A freshly signed RTMP publish URL for the live mixer, plus the public HLS
+  /// URL viewers watch. Signatures are short-lived, so this is fetched on every
+  /// (re)connect, never cached.
+  Future<({String rtmpUrl, String hlsUrl})> requestLivePublishUrl({String streamKey = 'main'}) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '$_baseUrl/api/live/publish-url',
+      data: {'streamKey': streamKey},
+      options: Options(headers: _authHeaders),
+    );
+    final data = response.data!;
+    return (rtmpUrl: data['rtmpUrl'] as String, hlsUrl: data['hlsUrl'] as String);
+  }
+
   // file_selector on Windows doesn't report a MIME type.
   static String _mimeFromName(String name) {
     final String ext = name.contains('.') ? name.split('.').last.toLowerCase() : '';

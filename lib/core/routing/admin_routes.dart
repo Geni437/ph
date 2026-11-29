@@ -19,6 +19,9 @@ abstract final class AdminRoutes {
   static String sermonEdit(String sermonId) => '/sermons/$sermonId';
 
   static const String liveStream = '/live-stream';
+
+  /// Desktop admin only: the live-production producer screen.
+  static const String studio = '/studio';
   static const String serviceTimeNew = '/live-stream/service-times/new';
   static String serviceTimeEdit(String id) =>
       '/live-stream/service-times/$id';

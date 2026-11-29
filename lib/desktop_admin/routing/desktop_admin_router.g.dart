@@ -65,4 +65,4 @@ final class DesktopAdminRouterProvider
 }
 
 String _$desktopAdminRouterHash() =>
-    r'b7b8509c74860ffbd9f728c0920e62a7a6c4d53c';
+    r'8d5105f3e8b5bf3ea99943b5b2d297ce578e3ebb';

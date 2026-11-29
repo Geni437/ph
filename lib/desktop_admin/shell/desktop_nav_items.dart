@@ -40,6 +40,11 @@ final List<DesktopNavItem> desktopNavItems = [
     route: AdminRoutes.liveStream,
   ),
   const DesktopNavItem(
+    label: 'Studio',
+    icon: Icons.videocam_outlined,
+    route: AdminRoutes.studio,
+  ),
+  const DesktopNavItem(
     label: 'Bible Study',
     icon: Icons.menu_book_outlined,
     route: AdminRoutes.bibleStudy,
