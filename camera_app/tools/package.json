@@ -1,0 +1,8 @@
+{
+  "name": "awaken-camera-test-receiver",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
