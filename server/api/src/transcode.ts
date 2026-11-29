@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdir, readdir, rm } from 'node:fs/promises';
 import { constants, setPriority } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -102,8 +102,12 @@ async function transcode(job: Job): Promise<void> {
     return;
   }
   await setStatus(job.mediaItemId, 'processing');
-  const outDir = join(filesDir, job.mediaItemId, 'hls');
-  await rm(outDir, { recursive: true, force: true });
+  // Each run gets its own directory: every file in it is served as immutable,
+  // so a re-run (restart mid-job, manual reset) must never rewrite a path a
+  // cache may already hold. Older runs are removed once this one is live.
+  const runId = Date.now().toString(36);
+  const hlsRoot = join(filesDir, job.mediaItemId, 'hls');
+  const outDir = join(hlsRoot, runId);
   await mkdir(outDir, { recursive: true });
 
   const started = Date.now();
@@ -126,10 +130,14 @@ async function transcode(job: Job): Promise<void> {
   const code: number | null = await new Promise((resolve) => ffmpeg.on('close', resolve));
   if (code !== 0) {
     console.error(`[transcode] ${job.mediaItemId} failed (code ${code}): ${errors.trim()}`);
+    await rm(outDir, { recursive: true, force: true }).catch(() => {});
     await setStatus(job.mediaItemId, 'failed');
     return;
   }
-  await setStatus(job.mediaItemId, 'ready', `files/${job.mediaItemId}/hls/master.m3u8`);
+  await setStatus(job.mediaItemId, 'ready', `files/${job.mediaItemId}/hls/${runId}/master.m3u8`);
+  for (const entry of await readdir(hlsRoot)) {
+    if (entry !== runId) await rm(join(hlsRoot, entry), { recursive: true, force: true }).catch(() => {});
+  }
   await pool.query(
     `update media_items set duration_seconds = coalesce(duration_seconds, $2) where id = $1`,
     [job.mediaItemId, Math.round(info.duration)],

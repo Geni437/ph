@@ -173,17 +173,22 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
                       ..invalidate(mediaServerItemsProvider)
                       ..invalidate(tvScheduleProvider),
                   ),
+                  // The app theme's buttons are full-width; inside a Wrap that
+                  // is infinite and blanked the whole tab, so size to content.
                   OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                     icon: const Icon(Icons.loop),
                     label: const Text('Upload filler'),
                     onPressed: busy ? null : () => _upload(filler: true),
                   ),
                   OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
                     icon: const Icon(Icons.upload_file_outlined),
                     label: const Text('Upload programme'),
                     onPressed: busy ? null : () => _upload(filler: false),
                   ),
                   FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
                     icon: const Icon(Icons.add),
                     label: const Text('Add to schedule'),
                     onPressed: schedulable.isEmpty ? null : () => _addToSchedule(schedulable),
