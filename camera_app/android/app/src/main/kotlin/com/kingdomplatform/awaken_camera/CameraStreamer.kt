@@ -122,6 +122,7 @@ class CameraStreamer(
             this.identity = identity
             running = true
             clockResolved = false
+            synchronized(sendLock) { muxer.resetTimestamps() }
             lastError = null
             requestedTier = Tier.LOW
             tier = Tier.LOW

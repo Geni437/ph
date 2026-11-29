@@ -43,6 +43,17 @@ class TsMuxer {
         return pts
     }
 
+    /**
+     * Forgets the last timestamps. Call on every Start: each streaming session restarts its
+     * clock near zero, and the old session's high-water mark would otherwise pin every new
+     * frame to last+1 until the clock caught up (seen on the A12 after Stop -> Start).
+     */
+    fun resetTimestamps() {
+        lastVideoPts = -1L
+        lastAudioPts = -1L
+        videoFramesSincePsi = Int.MAX_VALUE
+    }
+
     private fun monotonic(pts: Long, last: Long): Long = if (last >= 0 && pts <= last) last + 1 else pts
 
     private fun writePsi(out: ByteArrayOutputStream) {

@@ -77,7 +77,8 @@ class _PairingScreenState extends State<PairingScreen> {
                       ],
                     )
                   : Center(
-                      child: Padding(
+                      // Scrollable so the landscape keyboard can't overflow it.
+                      child: SingleChildScrollView(
                         padding: const EdgeInsets.all(24),
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
