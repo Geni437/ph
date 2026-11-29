@@ -75,11 +75,11 @@ class MixerEngineLauncher {
     final String key = _randomKey();
     final Process process;
     try {
-      process = await Process.start(path, [
-        '--control-port', '$controlPort',
-        '--camera-port', '$cameraPort',
-        '--launch-key', key,
-      ]);
+      process = await Process.start(
+        path,
+        ['--control-port', '$controlPort', '--camera-port', '$cameraPort', '--launch-key', key],
+        environment: _gstreamerEnvironment(),
+      );
     } on ProcessException catch (error) {
       throw MixerEngineFailedToStart('Could not start the mixer engine: ${error.message}');
     }
@@ -87,6 +87,25 @@ class MixerEngineLauncher {
       controlUri: Uri.parse('ws://127.0.0.1:$controlPort/control?key=$key'),
       process: process,
     );
+  }
+
+  /// The engine loads GStreamer's DLLs at start, so its `bin` folder must be on PATH.
+  /// The installer's root variable or the default per-user location is used when present.
+  static Map<String, String>? _gstreamerEnvironment() {
+    final Map<String, String> env = Platform.environment;
+    final List<String?> roots = [
+      env['GSTREAMER_1_0_ROOT_MSVC_X86_64'],
+      if (env['LOCALAPPDATA'] != null) '${env['LOCALAPPDATA']}\\Programs\\gstreamer\\1.0\\msvc_x86_64',
+      r'C:\Program Files\gstreamer\1.0\msvc_x86_64',
+    ];
+    for (final String? root in roots) {
+      if (root == null || root.isEmpty) continue;
+      final String bin = '${root.replaceAll(RegExp(r'[\\/]+$'), '')}\\bin';
+      if (File('$bin\\gstreamer-1.0-0.dll').existsSync()) {
+        return {'PATH': '$bin;${env['PATH'] ?? ''}'};
+      }
+    }
+    return null; // Rely on the system PATH.
   }
 
   static String _randomKey() {
