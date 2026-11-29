@@ -79,7 +79,7 @@ Future<MixerEngineEndpoint> Function() mixerEngineLauncher(Ref ref) {
 }
 
 /// Latest monitor JPEGs by key (`program`, `preview`, or a camera deviceId).
-/// Separate from [StudioController] so 5 fps of frames doesn't rebuild the
+/// Separate from [StudioController] so 30 fps of frames doesn't rebuild the
 /// whole producer screen.
 @Riverpod(keepAlive: true)
 class StudioFrames extends _$StudioFrames {
@@ -153,8 +153,9 @@ class StudioController extends _$StudioController {
     switch (event) {
       case MixerConnected():
         state = state.copyWith(engine: EngineStatus.connected);
-        // Monitors at 5 fps: enough to follow the action at a fraction of the cost.
-        previewFrames(5);
+        // Program and Preview as smooth video; the engine keeps the multiview
+        // tiles at 5 fps whatever this asks for.
+        previewFrames(30);
       case MixerDisconnected():
         state = state.copyWith(engine: EngineStatus.connecting);
       case MixerStateEvent(:final state):

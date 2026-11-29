@@ -63,19 +63,19 @@ String _$mixerEngineLauncherHash() =>
     r'e9a182cb26fdffb78edc8bdb79f52563ea39d1e2';
 
 /// Latest monitor JPEGs by key (`program`, `preview`, or a camera deviceId).
-/// Separate from [StudioController] so 5 fps of frames doesn't rebuild the
+/// Separate from [StudioController] so 30 fps of frames doesn't rebuild the
 /// whole producer screen.
 
 @ProviderFor(StudioFrames)
 final studioFramesProvider = StudioFramesProvider._();
 
 /// Latest monitor JPEGs by key (`program`, `preview`, or a camera deviceId).
-/// Separate from [StudioController] so 5 fps of frames doesn't rebuild the
+/// Separate from [StudioController] so 30 fps of frames doesn't rebuild the
 /// whole producer screen.
 final class StudioFramesProvider
     extends $NotifierProvider<StudioFrames, Map<String, Uint8List>> {
   /// Latest monitor JPEGs by key (`program`, `preview`, or a camera deviceId).
-  /// Separate from [StudioController] so 5 fps of frames doesn't rebuild the
+  /// Separate from [StudioController] so 30 fps of frames doesn't rebuild the
   /// whole producer screen.
   StudioFramesProvider._()
     : super(
@@ -107,7 +107,7 @@ final class StudioFramesProvider
 String _$studioFramesHash() => r'9c899c49d69dbff2af9d9260f0e2849b5a860004';
 
 /// Latest monitor JPEGs by key (`program`, `preview`, or a camera deviceId).
-/// Separate from [StudioController] so 5 fps of frames doesn't rebuild the
+/// Separate from [StudioController] so 30 fps of frames doesn't rebuild the
 /// whole producer screen.
 
 abstract class _$StudioFrames extends $Notifier<Map<String, Uint8List>> {

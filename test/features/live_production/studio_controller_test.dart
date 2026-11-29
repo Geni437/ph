@@ -53,7 +53,7 @@ void main() {
   test('connects with the launch key and asks for monitor frames', () async {
     await connected();
     expect(engine.lastKey, 'test-key');
-    expect((await engine.nthCommand('previewFrames'))['fps'], 5);
+    expect((await engine.nthCommand('previewFrames'))['fps'], 30);
   });
 
   test('renders engine state and decodes binary monitor frames', () async {
@@ -84,7 +84,7 @@ void main() {
       ..fadeToBlack(on: true)
       ..lowerThird(visible: true, title: 'Pastor', subtitle: 'Sunday')
       ..audio(source: 'none')
-      ..output(outputPresets[1].output)
+      ..output(outputPresets.firstWhere((p) => p.output.height == 720).output)
       ..pairDevice('Camera 3');
 
     await engine.nthCommand('pairDevice');

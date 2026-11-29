@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -317,21 +318,78 @@ class _Monitor extends ConsumerWidget {
   }
 }
 
-class _Picture extends StatelessWidget {
+/// A monitor: the engine's JPEG frames shown as video. Each frame is decoded
+/// straight to a [ui.Image] (no ImageCache churn at 30 fps); if frames arrive
+/// faster than they decode, only the newest waiting one is decoded next.
+class _Picture extends StatefulWidget {
   const _Picture({required this.jpeg});
 
   final Uint8List? jpeg;
 
   @override
+  State<_Picture> createState() => _PictureState();
+}
+
+class _PictureState extends State<_Picture> {
+  ui.Image? _image;
+  Uint8List? _pending;
+  bool _decoding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _queue(widget.jpeg);
+  }
+
+  @override
+  void didUpdateWidget(_Picture old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.jpeg, widget.jpeg)) _queue(widget.jpeg);
+  }
+
+  void _queue(Uint8List? bytes) {
+    if (bytes == null) return;
+    _pending = bytes;
+    if (!_decoding) unawaited(_drain());
+  }
+
+  Future<void> _drain() async {
+    _decoding = true;
+    while (_pending != null && mounted) {
+      final Uint8List bytes = _pending!;
+      _pending = null;
+      try {
+        final ui.Codec codec = await ui.instantiateImageCodec(bytes);
+        final ui.FrameInfo frame = await codec.getNextFrame();
+        codec.dispose();
+        if (!mounted) {
+          frame.image.dispose();
+          break;
+        }
+        final ui.Image? old = _image;
+        setState(() => _image = frame.image);
+        old?.dispose();
+      } on Exception {
+        // A corrupt frame: keep showing the last good one.
+      }
+    }
+    _decoding = false;
+  }
+
+  @override
+  void dispose() {
+    _image?.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final Uint8List? bytes = jpeg;
+    final ui.Image? image = _image;
     return ColoredBox(
       color: Colors.black,
-      child: bytes == null
+      child: image == null
           ? const Center(child: Text('No picture', style: TextStyle(color: Colors.white54)))
-          // gaplessPlayback keeps the last frame up while the next decodes, so
-          // the monitors don't flicker at 5 fps.
-          : Image.memory(bytes, gaplessPlayback: true, fit: BoxFit.contain),
+          : RawImage(image: image, fit: BoxFit.contain),
     );
   }
 }

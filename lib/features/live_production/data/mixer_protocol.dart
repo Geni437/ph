@@ -224,12 +224,19 @@ class OutputPreset {
 }
 
 const List<OutputPreset> outputPresets = [
+  // The home uplink measured 70-200 kbit/s publicly; 280k is the lightest
+  // that still looks clean for a mostly static scene (qsvh264enc, SSIM 0.976
+  // on A12 footage).
   OutputPreset(
-    'Home link 360p 400k',
-    MixerOutput(width: 640, height: 360, videoKbps: 400, audioKbps: 64, fps: 30),
+    'Home link 360p 280k',
+    MixerOutput(width: 640, height: 360, videoKbps: 280, audioKbps: 64, fps: 30),
   ),
   OutputPreset(
-    '720p 2.5M',
+    'Church network 360p 800k',
+    MixerOutput(width: 640, height: 360, videoKbps: 800, audioKbps: 96, fps: 30),
+  ),
+  OutputPreset(
+    'Church network 720p 2.5M',
     MixerOutput(width: 1280, height: 720, videoKbps: 2500, audioKbps: 128, fps: 30),
   ),
   OutputPreset(
