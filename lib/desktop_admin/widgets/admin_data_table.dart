@@ -114,115 +114,166 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+
+    // The table sits on its own card: white on the ivory page, hairline edge.
+    Widget card(Widget child) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: dark ? scheme.surfaceContainer : scheme.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: ClipRRect(borderRadius: BorderRadius.circular(12), child: child),
+        );
+
     if (widget.rows.isEmpty) {
-      return Center(child: Text(widget.emptyMessage));
+      return card(
+        SizedBox(
+          width: double.infinity,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xxl * 2, horizontal: AppSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.inbox_outlined, size: 36, color: scheme.onSurfaceVariant),
+                const SizedBox(height: AppSpacing.sm),
+                Text(widget.emptyMessage, textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              ],
+            ),
+          ),
+        ),
+      );
     }
 
     final List<T> visible = _visibleRows;
-    final int totalPages = visible.isEmpty
-        ? 1
-        : (visible.length / widget.rowsPerPage).ceil();
+    final int totalPages = visible.isEmpty ? 1 : (visible.length / widget.rowsPerPage).ceil();
     final int page = _page.clamp(0, totalPages - 1);
-    final List<T> pageRows = visible
-        .skip(page * widget.rowsPerPage)
-        .take(widget.rowsPerPage)
-        .toList();
+    final List<T> pageRows = visible.skip(page * widget.rowsPerPage).take(widget.rowsPerPage).toList();
+    final int first = visible.isEmpty ? 0 : page * widget.rowsPerPage + 1;
+    final int last = page * widget.rowsPerPage + pageRows.length;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (widget.searchableText != null)
+    return card(
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Toolbar: search on the left, count on the right.
           Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: SizedBox(
-              width: 320,
-              child: TextField(
-                decoration: InputDecoration(
-                  hintText: widget.searchHint,
-                  prefixIcon: const Icon(Icons.search),
-                  isDense: true,
-                  border: const OutlineInputBorder(),
-                ),
-                onChanged: (value) => setState(() {
-                  _query = value;
-                  _page = 0;
-                }),
-              ),
-            ),
-          ),
-        if (visible.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.xxl),
-            child: Text('No results for "$_query".'),
-          )
-        else
-          Expanded(
-            child: SingleChildScrollView(
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: DataTable(
-                  showCheckboxColumn: widget.selectable,
-                  sortColumnIndex: _sortColumnIndex,
-                  sortAscending: _sortAscending,
-                  columns: [
-                    for (final column in widget.columns)
-                      DataColumn(
-                        label: Text(column.label),
-                        onSort: column.comparator == null
-                            ? null
-                            : (columnIndex, _) => _toggleSort(columnIndex),
-                      ),
-                  ],
-                  rows: [
-                    for (final row in pageRows)
-                      DataRow(
-                        selected: widget.selectedIds.contains(
-                          widget.rowId(row),
-                        ),
-                        onSelectChanged:
-                            widget.selectable &&
-                                (widget.isRowSelectable?.call(row) ?? true)
-                            ? (selected) =>
-                                  _toggleRowSelection(widget.rowId(row), selected)
-                            : null,
-                        cells: [
-                          for (final column in widget.columns)
-                            DataCell(
-                              column.cellBuilder(row),
-                              onTap: widget.onRowTap == null
-                                  ? null
-                                  : () => widget.onRowTap!(row),
-                            ),
-                        ],
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        if (totalPages > 1)
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpacing.sm),
+            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Text('Page ${page + 1} of $totalPages'),
-                IconButton(
-                  icon: const Icon(Icons.chevron_left),
-                  onPressed: page > 0
-                      ? () => setState(() => _page = page - 1)
-                      : null,
-                ),
-                IconButton(
-                  icon: const Icon(Icons.chevron_right),
-                  onPressed: page < totalPages - 1
-                      ? () => setState(() => _page = page + 1)
-                      : null,
+                if (widget.searchableText != null)
+                  SizedBox(
+                    width: 320,
+                    child: TextField(
+                      decoration: InputDecoration(
+                        hintText: widget.searchHint,
+                        prefixIcon: const Icon(Icons.search, size: 20),
+                        isDense: true,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
+                      ),
+                      onChanged: (value) => setState(() {
+                        _query = value;
+                        _page = 0;
+                      }),
+                    ),
+                  ),
+                const Spacer(),
+                Text(
+                  _query.isEmpty ? '${widget.rows.length} items' : '${visible.length} of ${widget.rows.length} items',
+                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],
             ),
           ),
-      ],
+          Divider(height: 1, color: scheme.outlineVariant),
+          if (visible.isEmpty)
+            Padding(
+              padding: const EdgeInsets.all(AppSpacing.xxl),
+              child: Text('Nothing matches "$_query".', textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
+            )
+          else
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      // Fill the card's width instead of hugging the left edge.
+                      constraints: BoxConstraints(minWidth: constraints.maxWidth),
+                      child: DataTable(
+                        showCheckboxColumn: widget.selectable,
+                        sortColumnIndex: _sortColumnIndex,
+                        sortAscending: _sortAscending,
+                        headingRowHeight: 44,
+                        dataRowMinHeight: 52,
+                        dataRowMaxHeight: 64,
+                        horizontalMargin: AppSpacing.lg,
+                        columnSpacing: AppSpacing.xl,
+                        dividerThickness: 1,
+                        headingRowColor: WidgetStatePropertyAll(scheme.surfaceContainer.withValues(alpha: dark ? 1 : 0.6)),
+                        headingTextStyle: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700),
+                        dataTextStyle: text.bodyMedium,
+                        dataRowColor: WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.selected)) return scheme.primaryContainer.withValues(alpha: 0.5);
+                          if (states.contains(WidgetState.hovered)) return scheme.surfaceContainer.withValues(alpha: 0.5);
+                          return null;
+                        }),
+                        columns: [
+                          for (final column in widget.columns)
+                            DataColumn(
+                              label: Text(column.label),
+                              onSort: column.comparator == null ? null : (columnIndex, _) => _toggleSort(columnIndex),
+                            ),
+                        ],
+                        rows: [
+                          for (final row in pageRows)
+                            DataRow(
+                              selected: widget.selectedIds.contains(widget.rowId(row)),
+                              onSelectChanged: widget.selectable && (widget.isRowSelectable?.call(row) ?? true)
+                                  ? (selected) => _toggleRowSelection(widget.rowId(row), selected)
+                                  : null,
+                              cells: [
+                                for (final column in widget.columns)
+                                  DataCell(
+                                    column.cellBuilder(row),
+                                    onTap: widget.onRowTap == null ? null : () => widget.onRowTap!(row),
+                                  ),
+                              ],
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (totalPages > 1) ...[
+            Divider(height: 1, color: scheme.outlineVariant),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
+              child: Row(
+                children: [
+                  Text('Showing $first–$last of ${visible.length}', style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Previous page',
+                    icon: const Icon(Icons.chevron_left),
+                    onPressed: page > 0 ? () => setState(() => _page = page - 1) : null,
+                  ),
+                  Text('${page + 1} / $totalPages', style: text.bodySmall),
+                  IconButton(
+                    tooltip: 'Next page',
+                    icon: const Icon(Icons.chevron_right),
+                    onPressed: page < totalPages - 1 ? () => setState(() => _page = page + 1) : null,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
