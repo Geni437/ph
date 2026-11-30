@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../../../core/config/env.dart';
+import '../../../../core/error/result.dart';
 import '../../../../core/network/lan_media_source.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_colors.dart';
@@ -23,9 +24,18 @@ import '../../../church_hub/domain/entities/live_tv_segment.dart';
 import '../../../church_hub/domain/entities/service_time.dart';
 import '../../../church_hub/presentation/providers/live_tv_segments_provider.dart';
 import '../../../church_hub/presentation/providers/service_times_provider.dart';
+import '../../data/repositories/live_service_repository_impl.dart';
+import '../../domain/entities/live_chat_message.dart';
+import '../providers/live_service_providers.dart';
 
 const List<String> _dayNames = [
-  'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
 ];
 
 enum _ServicePanel { chat, notes, info }
@@ -34,10 +44,10 @@ enum _ServicePanel { chat, notes, info }
 /// reference/screens/Live.html: the hero player (in-app only; the old
 /// "Watch on YouTube"/"Facebook Live" buttons are gone on purpose, so
 /// viewers stay in the app), a 4-up action grid, a Live chat / My notes / Service info
-/// segmented panel, and a bottom composer. Chat/notes/save/share have
-/// no backend of their own (same as the reference prototype itself,
-/// which mocks all of this client-side) — this mirrors that, not a
-/// reduction from it.
+/// segmented panel, and a bottom composer. The chat and notes belong to the
+/// live broadcast (`live_tv_segments` row): chat is shared through Supabase
+/// Realtime and kept with the archived service; notes are the member's own
+/// and saved as they type (`service_notes`).
 class WatchLiveScreen extends ConsumerStatefulWidget {
   const WatchLiveScreen({super.key});
 
@@ -45,25 +55,18 @@ class WatchLiveScreen extends ConsumerStatefulWidget {
   ConsumerState<WatchLiveScreen> createState() => _WatchLiveScreenState();
 }
 
-class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen>
-    with YoutubeFullscreenOrientationMixin {
+class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> with YoutubeFullscreenOrientationMixin {
   YoutubePlayerController? _controller;
   String? _loadedVideoId;
   _ServicePanel _panel = _ServicePanel.chat;
   bool _saved = false;
-  final TextEditingController _notesController = TextEditingController();
   final TextEditingController _chatController = TextEditingController();
-  final List<({String initials, String name, String text})> _chat = [
-    (initials: 'TN', name: 'Tangeni', text: 'Watching from Ongwediva with the whole family!'),
-    (initials: 'MK', name: 'Maria K.', text: 'Receiving this word in Jesus’ name.'),
-    (initials: 'JS', name: 'Johannes', text: 'Amen! Praying for everyone joining online.'),
-  ];
+  bool _sending = false;
 
   @override
   void dispose() {
     unawaited(_controller?.close());
     _reprobe?.cancel();
-    _notesController.dispose();
     _chatController.dispose();
     restoreOrientation();
     super.dispose();
@@ -93,11 +96,13 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen>
       (url, const Duration(seconds: 8)),
     ]) {
       try {
-        final Response<void> response = await Dio(BaseOptions(
-          connectTimeout: timeout,
-          receiveTimeout: timeout,
-          validateStatus: (_) => true,
-        )).head<void>(target);
+        final Response<void> response = await Dio(
+          BaseOptions(
+            connectTimeout: timeout,
+            receiveTimeout: timeout,
+            validateStatus: (_) => true,
+          ),
+        ).head<void>(target);
         final int? status = response.statusCode;
         if (status == 404 || status == 200) {
           offAir = status == 404;
@@ -126,15 +131,30 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen>
     wireFullscreenOrientation(_controller!);
   }
 
-  void _sendAmen() {
-    final String text = _chatController.text.trim().isEmpty
-        ? 'Amen!'
-        : _chatController.text.trim();
+  /// Posts to the live service's chat. An empty box sends "Amen!".
+  Future<void> _send(LiveTvSegment? live) async {
+    if (_sending) return;
+    if (live == null) {
+      showPremiumToast(context, 'Chat opens when a service is live');
+      return;
+    }
+    if (ref.read(signedInUserIdProvider) == null) {
+      showPremiumToast(context, 'Sign in to join the chat');
+      unawaited(context.push(AppRoutes.login));
+      return;
+    }
+    final String text = _chatController.text.trim().isEmpty ? 'Amen!' : _chatController.text.trim();
     setState(() {
-      _chat.add((initials: 'ME', name: 'You', text: text));
-      _chatController.clear();
+      _sending = true;
       _panel = _ServicePanel.chat;
     });
+    final result = await ref.read(liveServiceRepositoryProvider).sendChatMessage(segmentId: live.id, body: text);
+    if (!mounted) return;
+    setState(() => _sending = false);
+    result.fold(
+      (failure) => showPremiumToast(context, "Couldn't send. Check your connection and try again."),
+      (_) => _chatController.clear(),
+    );
   }
 
   @override
@@ -217,8 +237,9 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen>
                 ),
                 const SizedBox(height: AppSpacing.md),
                 switch (_panel) {
-                  _ServicePanel.chat => _ChatPanel(messages: _chat),
-                  _ServicePanel.notes => _NotesPanel(controller: _notesController),
+                  _ServicePanel.chat => _ChatPanel(live: live),
+                  _ServicePanel.notes =>
+                    live == null ? const _PanelNote('Notes open when a service is live.') : _NotesPanel(live: live),
                   _ServicePanel.info => const _InfoPanel(),
                 },
                 const SizedBox(height: AppSpacing.md),
@@ -226,7 +247,12 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen>
             ),
           ),
         ),
-        _Composer(controller: _chatController, onSend: _sendAmen),
+        _Composer(
+          controller: _chatController,
+          enabled: live != null && !_sending,
+          hint: live == null ? 'Chat opens when a service is live' : 'Say where you’re watching from…',
+          onSend: () => _send(live),
+        ),
       ],
     );
   }
@@ -396,13 +422,13 @@ class _ActionTile extends StatelessWidget {
     final Color bg = gold
         ? scheme.primary
         : selected
-            ? scheme.tertiaryContainer
-            : scheme.surfaceContainer;
+        ? scheme.tertiaryContainer
+        : scheme.surfaceContainer;
     final Color fg = gold
         ? scheme.onPrimary
         : selected
-            ? scheme.tertiary
-            : scheme.onSurface;
+        ? scheme.tertiary
+        : scheme.onSurface;
 
     return InkWell(
       onTap: onTap,
@@ -412,9 +438,7 @@ class _ActionTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: AppRadii.inputRadius,
-          border: gold
-              ? null
-              : Border.all(color: selected ? scheme.primary : scheme.outlineVariant),
+          border: gold ? null : Border.all(color: selected ? scheme.primary : scheme.outlineVariant),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -436,96 +460,222 @@ class _ActionTile extends StatelessWidget {
   }
 }
 
-class _ChatPanel extends StatelessWidget {
-  const _ChatPanel({required this.messages});
+/// A one-line explanation in place of a panel that has nothing to show.
+class _PanelNote extends StatelessWidget {
+  const _PanelNote(this.message);
 
-  final List<({String initials, String name, String text})> messages;
+  final String message;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final visible = messages.length > 4 ? messages.sublist(messages.length - 4) : messages;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final message in visible)
-          Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.md),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 34,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: scheme.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    message.initials,
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: scheme.onPrimary,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        message.name,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13,
-                        ),
-                      ),
-                      Text(
-                        message.text,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
+      child: Text(
+        message,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      ),
     );
   }
 }
 
-class _NotesPanel extends StatelessWidget {
-  const _NotesPanel({required this.controller});
+/// The live service's chat: the latest messages, newest at the bottom.
+class _ChatPanel extends ConsumerWidget {
+  const _ChatPanel({required this.live});
 
-  final TextEditingController controller;
+  final LiveTvSegment? live;
+
+  static const int _shown = 30;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final LiveTvSegment? segment = live;
+    if (segment == null) {
+      return const _PanelNote('Chat opens when a service is live. Say hello and where you’re watching from.');
+    }
+    final String? me = ref.watch(signedInUserIdProvider);
+    return ref
+        .watch(liveChatProvider(segment.id))
+        .when(
+          data: (messages) {
+            if (messages.isEmpty) {
+              return const _PanelNote('No messages yet. Be the first to say where you’re watching from.');
+            }
+            final List<LiveChatMessage> visible = messages.length > _shown
+                ? messages.sublist(messages.length - _shown)
+                : messages;
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [for (final message in visible) _ChatBubble(message: message, mine: message.userId == me)],
+            );
+          },
+          loading: () => const Padding(
+            padding: EdgeInsets.all(AppSpacing.lg),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+          error: (error, stackTrace) => const _PanelNote("Couldn't load the chat. Check your connection."),
+        );
+  }
+}
+
+class _ChatBubble extends StatelessWidget {
+  const _ChatBubble({required this.message, required this.mine});
+
+  final LiveChatMessage message;
+  final bool mine;
+
+  String get _initials {
+    final List<String> parts = message.authorName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
+    if (parts.isEmpty) return '?';
+    final String first = parts.first.substring(0, 1);
+    final String last = parts.length > 1 ? parts.last.substring(0, 1) : '';
+    return (first + last).toUpperCase();
+  }
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TimeOfDay time = TimeOfDay.fromDateTime(message.createdAt.toLocal());
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: mine ? scheme.secondary : scheme.primary, shape: BoxShape.circle),
+            child: Text(
+              _initials,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: mine ? scheme.onSecondary : scheme.onPrimary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: mine ? 'You' : message.authorName),
+                      TextSpan(
+                        text: '  ${time.format(context)}',
+                        style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w500),
+                      ),
+                    ],
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 13),
+                ),
+                Text(
+                  message.body,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The member's own notes for this service, saved to their account as they
+/// type so they can come back to them later (My Sermons → Notes).
+class _NotesPanel extends ConsumerStatefulWidget {
+  const _NotesPanel({required this.live});
+
+  final LiveTvSegment live;
+
+  @override
+  ConsumerState<_NotesPanel> createState() => _NotesPanelState();
+}
+
+enum _SaveState { idle, saving, saved, failed }
+
+class _NotesPanelState extends ConsumerState<_NotesPanel> {
+  final TextEditingController _controller = TextEditingController();
+  Timer? _debounce;
+  bool _loaded = false;
+  String _lastSaved = '';
+  _SaveState _saveState = _SaveState.idle;
+
+  @override
+  void dispose() {
+    // Save anything typed in the last moment before leaving the screen.
+    if (_debounce?.isActive ?? false) {
+      _debounce!.cancel();
+      unawaited(_save());
+    }
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String _) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 1200), () => unawaited(_save()));
+  }
+
+  Future<void> _save() async {
+    final String? userId = ref.read(signedInUserIdProvider);
+    final String text = _controller.text;
+    if (userId == null || text == _lastSaved) return;
+    if (mounted) setState(() => _saveState = _SaveState.saving);
+    final result = await ref
+        .read(liveServiceRepositoryProvider)
+        .saveNoteForSegment(
+          userId: userId,
+          segmentId: widget.live.id,
+          title: widget.live.title?.trim().isNotEmpty == true ? widget.live.title!.trim() : 'Live service',
+          serviceDate: widget.live.startedAt,
+          noteText: text,
+        );
+    result.fold((_) {}, (_) => _lastSaved = text);
+    if (mounted) setState(() => _saveState = result.isSuccess ? _SaveState.saved : _SaveState.failed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool signedIn = ref.watch(signedInUserIdProvider) != null;
+    if (!signedIn) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _PanelNote('Sign in to take notes. They’re saved to your account so you can come back to them.'),
+          TextButton(onPressed: () => context.push(AppRoutes.login), child: const Text('Sign in')),
+        ],
+      );
+    }
+    final asyncNote = ref.watch(serviceNoteForSegmentProvider(widget.live.id));
+    if (!_loaded && asyncNote.hasValue) {
+      _loaded = true;
+      _lastSaved = asyncNote.value?.noteText ?? '';
+      _controller.text = _lastSaved;
+    }
+    final String status = switch (_saveState) {
+      _SaveState.saving => 'Saving…',
+      _SaveState.saved => 'Saved to your account',
+      _SaveState.failed => "Couldn't save. We'll try again when you keep typing.",
+      _SaveState.idle => 'Saved to your account as you type',
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          'MY SERMON NOTES',
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-            color: scheme.primary,
-          ),
-        ),
+        Text('MY SERMON NOTES', style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.primary)),
         const SizedBox(height: AppSpacing.sm),
         TextField(
-          controller: controller,
+          controller: _controller,
+          enabled: _loaded || asyncNote.hasError,
+          onChanged: _onChanged,
           maxLines: 6,
           style: Theme.of(context).textTheme.bodyMedium,
           decoration: InputDecoration(
-            hintText: 'Write what God is speaking to you…',
-            hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            hintText: _loaded || asyncNote.hasError ? 'Write what God is speaking to you…' : 'Loading your notes…',
+            hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             filled: true,
             fillColor: scheme.surfaceContainer,
             border: OutlineInputBorder(
@@ -540,9 +690,9 @@ class _NotesPanel extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         Text(
-          'Saved to your device · works offline',
+          status,
           style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: scheme.onSurfaceVariant,
+            color: _saveState == _SaveState.failed ? scheme.error : scheme.onSurfaceVariant,
           ),
         ),
       ],
@@ -564,7 +714,8 @@ class _InfoPanel extends ConsumerWidget {
             padding: const EdgeInsets.only(bottom: AppSpacing.sm),
             child: _InfoRow(
               label: time.label,
-              value: '${_dayNames[time.dayOfWeek].substring(0, 3)} '
+              value:
+                  '${_dayNames[time.dayOfWeek].substring(0, 3)} '
                   '${time.startTime.substring(0, 5)}',
             ),
           ),
@@ -619,9 +770,11 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _Composer extends StatelessWidget {
-  const _Composer({required this.controller, required this.onSend});
+  const _Composer({required this.controller, required this.enabled, required this.hint, required this.onSend});
 
   final TextEditingController controller;
+  final bool enabled;
+  final String hint;
   final VoidCallback onSend;
 
   @override
@@ -640,9 +793,14 @@ class _Composer extends StatelessWidget {
             Expanded(
               child: TextField(
                 controller: controller,
+                enabled: enabled,
+                maxLength: 500,
+                textInputAction: TextInputAction.send,
+                onSubmitted: (_) => onSend(),
                 style: Theme.of(context).textTheme.bodyMedium,
                 decoration: InputDecoration(
-                  hintText: 'Type Amen or a prayer request…',
+                  hintText: hint,
+                  counterText: '',
                   hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
@@ -662,16 +820,16 @@ class _Composer extends StatelessWidget {
             ),
             const SizedBox(width: AppSpacing.sm),
             InkWell(
-              onTap: onSend,
+              onTap: enabled ? onSend : null,
               customBorder: const CircleBorder(),
               child: Container(
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: scheme.primary,
+                  color: enabled ? scheme.primary : scheme.outlineVariant,
                   shape: BoxShape.circle,
                 ),
-                child: Icon(LucideIcons.send, size: 20, color: scheme.onPrimary),
+                child: Icon(LucideIcons.send, size: 20, color: scheme.onPrimary, semanticLabel: 'Send'),
               ),
             ),
           ],
