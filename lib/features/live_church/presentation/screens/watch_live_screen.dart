@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../../../core/config/env.dart';
+import '../../../../core/network/lan_media_source.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_radii.dart';
@@ -83,16 +84,28 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen>
   }
 
   Future<void> _probe(String url) async {
-    bool offAir = false;
-    try {
-      final Response<void> response = await Dio(BaseOptions(
-        connectTimeout: const Duration(seconds: 8),
-        receiveTimeout: const Duration(seconds: 8),
-        validateStatus: (_) => true,
-      )).head<void>(url);
-      offAir = response.statusCode == 404;
-    } on Object {
-      offAir = false; // Slow or unreachable is not proof it's off air.
+    // A slow or failed probe proves nothing either way: keep the last answer.
+    bool offAir = _offAirStreams.contains(url);
+    // Ask the LAN relay first (fast in the building), then the public address.
+    final String? lan = LanMediaSource.lanCandidate(url);
+    for (final (String target, Duration timeout) in [
+      if (lan != null) (lan, const Duration(milliseconds: 1500)),
+      (url, const Duration(seconds: 8)),
+    ]) {
+      try {
+        final Response<void> response = await Dio(BaseOptions(
+          connectTimeout: timeout,
+          receiveTimeout: timeout,
+          validateStatus: (_) => true,
+        )).head<void>(target);
+        final int? status = response.statusCode;
+        if (status == 404 || status == 200) {
+          offAir = status == 404;
+          break;
+        }
+      } on Object {
+        // Timeout or no network: try the next address, else keep the last answer.
+      }
     }
     if (!mounted || _probedStream != url) return;
     setState(() => offAir ? _offAirStreams.add(url) : _offAirStreams.remove(url));
