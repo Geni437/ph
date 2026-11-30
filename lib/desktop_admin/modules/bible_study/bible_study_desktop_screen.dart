@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/theming/app_colors.dart';
 import '../../../core/theming/app_spacing.dart';
 import '../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../features/admin_console/presentation/providers/admin_bible_study_provider.dart';
@@ -108,7 +109,7 @@ class _BibleStudyDesktopScreenState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          width: 320,
+          width: 340,
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
@@ -118,34 +119,40 @@ class _BibleStudyDesktopScreenState
                   children: [
                     Text(
                       'Courses',
-                      style: Theme.of(context).textTheme.titleMedium,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const Spacer(),
-                    IconButton(
-                      tooltip: 'Add Course',
-                      icon: const Icon(Icons.add),
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 36)),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('New course'),
                       onPressed: _openCourseForm,
                     ),
                   ],
                 ),
+                const SizedBox(height: AppSpacing.md),
                 Expanded(
                   child: asyncCourses.when(
                     data: (courses) {
                       if (courses.isEmpty) {
                         return const Center(child: Text('No courses yet.'));
                       }
+                      // Open the first course rather than an empty right side.
+                      if (_selectedCourseId == null) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted && _selectedCourseId == null) setState(() => _selectedCourseId = courses.first.id);
+                        });
+                      }
                       return ListView(
                         children: [
                           for (final course in courses)
-                            ListTile(
-                              title: Text(course.title),
-                              subtitle: Text(
-                                course.isPublished ? 'Published' : 'Draft',
-                              ),
+                            _CourseRow(
+                              title: course.title,
+                              published: course.isPublished,
                               selected: course.id == _selectedCourseId,
                               onTap: () =>
                                   setState(() => _selectedCourseId = course.id),
-                              trailing: PopupMenuButton<String>(
+                              menu: PopupMenuButton<String>(
                                 onSelected: (value) {
                                   if (value == 'edit') {
                                     unawaited(
@@ -183,7 +190,7 @@ class _BibleStudyDesktopScreenState
         const VerticalDivider(width: 1),
         Expanded(
           child: _selectedCourseId == null
-              ? const Center(child: Text('Select a course to see its days.'))
+              ? const Center(child: Text('Choose a course to see and edit its days.'))
               : _DaysPanel(
                   courseId: _selectedCourseId!,
                   onAddDay: _openLessonForm,
@@ -286,6 +293,79 @@ class _DaysPanel extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stackTrace) =>
             const Center(child: Text("Couldn't load days.")),
+      ),
+    );
+  }
+}
+
+
+/// One course in the list: title (two lines at most), a status chip, and the
+/// edit/delete menu. The selected course is a filled olive pill.
+class _CourseRow extends StatelessWidget {
+  const _CourseRow({
+    required this.title,
+    required this.published,
+    required this.selected,
+    required this.onTap,
+    required this.menu,
+  });
+
+  final String title;
+  final bool published;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget menu;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final Color chip = published
+        ? (dark ? AppColors.statusUpDark : AppColors.statusUpLight)
+        : (dark ? AppColors.statusWaitDark : AppColors.statusWaitLight);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Material(
+        color: selected ? scheme.primaryContainer : Colors.transparent,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, 0, AppSpacing.sm),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          color: selected ? scheme.onPrimaryContainer : null,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                        decoration: BoxDecoration(color: chip.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+                        child: Text(
+                          published ? 'Published' : 'Draft',
+                          style: text.labelSmall?.copyWith(color: chip, fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                menu,
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
