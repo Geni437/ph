@@ -53,6 +53,27 @@ abstract final class AppColors {
 
   static const Color verseHighlight = Color(0x29DAE897); // goldLight @ 16%
 
+  // --- System status (admin dashboard broadcast chain). Green "up" and amber
+  // "waiting" stay distinct from the brand olive so a status never reads as
+  // decoration; on-air is the broadcast tally red. ---
+  static const Color statusUpLight = Color(0xFF2F7D4F);
+  static const Color statusUpDark = Color(0xFF8FC49A);
+  static const Color statusWaitLight = Color(0xFF9A6A12);
+  static const Color statusWaitDark = Color(0xFFE3B25C);
+  static const Color onAirLight = Color(0xFFB3261E);
+  static const Color onAirDark = Color(0xFFE8776F);
+
+  // --- Desktop admin sidebar: a committed deep-olive rail (the cross's green
+  // taken dark), ivory ink, lime for the active marker. Dark mode drops it to
+  // charcoal so the rail never glows. ---
+  static const Color railOlive = Color(0xFF27310F);
+  static const Color railOliveDark = Color(0xFF15170F);
+  static const Color railInk = Color(0xFFF1ECE3);
+  static const Color railInkMuted = Color(0xFFB9BBA6);
+  static const Color railActive = Color(0x1FF1ECE3); // ivory @ 12%
+  static const Color railHover = Color(0x14F1ECE3); // ivory @ 8%
+  static const Color railAccent = Color(0xFFC2DD3B); // lime
+
   // --- Light (primary/default) palette — ivory surfaces with the olive/
   // teal brand family, straight from the original Awaken rebrand. ---
   static const Color lightBg = Color(0xFFFAF7F2);

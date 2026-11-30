@@ -13,7 +13,12 @@ class DesktopNavItem {
     required this.icon,
     this.route,
     this.children = const [],
+    this.section,
   });
+
+  /// The sidebar group heading this item starts (set on the first item of
+  /// each group only).
+  final String? section;
 
   final String label;
   final IconData icon;
@@ -26,23 +31,26 @@ class DesktopNavItem {
 final List<DesktopNavItem> desktopNavItems = [
   const DesktopNavItem(
     label: 'Dashboard',
-    icon: Icons.dashboard_outlined,
+    section: 'Overview',
+    icon: Icons.space_dashboard_outlined,
     route: AdminRoutes.home,
   ),
   const DesktopNavItem(
-    label: 'Sermons & Messages',
-    icon: Icons.mic_outlined,
-    route: AdminRoutes.sermons,
+    section: 'Broadcast',
+    label: 'Studio',
+    icon: Icons.videocam_outlined,
+    route: AdminRoutes.studio,
   ),
   const DesktopNavItem(
-    label: 'Live TV',
+    label: 'Live TV & 24/7',
     icon: Icons.live_tv_outlined,
     route: AdminRoutes.liveStream,
   ),
   const DesktopNavItem(
-    label: 'Studio',
-    icon: Icons.videocam_outlined,
-    route: AdminRoutes.studio,
+    section: 'Content',
+    label: 'Sermons & Messages',
+    icon: Icons.mic_outlined,
+    route: AdminRoutes.sermons,
   ),
   const DesktopNavItem(
     label: 'Bible Study',
@@ -55,19 +63,20 @@ final List<DesktopNavItem> desktopNavItems = [
     route: AdminRoutes.propheticSeed,
   ),
   const DesktopNavItem(
-    label: 'Giving',
-    icon: Icons.volunteer_activism_outlined,
-    route: AdminRoutes.giving,
+    label: 'Taxonomy',
+    icon: Icons.category_outlined,
+    route: AdminRoutes.taxonomy,
   ),
   const DesktopNavItem(
+    section: 'People & giving',
     label: 'Users',
     icon: Icons.people_outline,
     route: AdminRoutes.users,
   ),
   const DesktopNavItem(
-    label: 'Taxonomy',
-    icon: Icons.category_outlined,
-    route: AdminRoutes.taxonomy,
+    label: 'Giving',
+    icon: Icons.volunteer_activism_outlined,
+    route: AdminRoutes.giving,
   ),
   const DesktopNavItem(
     label: 'Reports',
@@ -75,6 +84,7 @@ final List<DesktopNavItem> desktopNavItems = [
     route: AdminRoutes.reports,
   ),
   const DesktopNavItem(
+    section: 'System',
     label: 'Settings',
     icon: Icons.settings_outlined,
     route: AdminRoutes.settings,
