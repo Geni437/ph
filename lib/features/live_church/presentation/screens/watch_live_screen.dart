@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -60,10 +61,46 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen>
   @override
   void dispose() {
     unawaited(_controller?.close());
+    _reprobe?.cancel();
     _notesController.dispose();
     _chatController.dispose();
     restoreOrientation();
     super.dispose();
+  }
+
+  /// Stream URLs whose playlist the relay says doesn't exist (404). A segment can
+  /// stay marked live after the Studio closes mid-stream without "Stop live"; then
+  /// the 24/7 channel should fill the player rather than a dead stream.
+  final Set<String> _offAirStreams = {};
+  String? _probedStream;
+  Timer? _reprobe;
+
+  void _checkStreamOnAir(String url) {
+    if (_probedStream == url) return;
+    _probedStream = url;
+    _reprobe?.cancel();
+    unawaited(_probe(url));
+  }
+
+  Future<void> _probe(String url) async {
+    bool offAir = false;
+    try {
+      final Response<void> response = await Dio(BaseOptions(
+        connectTimeout: const Duration(seconds: 8),
+        receiveTimeout: const Duration(seconds: 8),
+        validateStatus: (_) => true,
+      )).head<void>(url);
+      offAir = response.statusCode == 404;
+    } on Object {
+      offAir = false; // Slow or unreachable is not proof it's off air.
+    }
+    if (!mounted || _probedStream != url) return;
+    setState(() => offAir ? _offAirStreams.add(url) : _offAirStreams.remove(url));
+    // Keep checking, so a stream that starts (or stops) is picked up.
+    _reprobe = Timer(const Duration(seconds: 20), () {
+      _probedStream = null;
+      if (mounted) _checkStreamOnAir(url);
+    });
   }
 
   void _ensureController(String videoId) {
@@ -113,7 +150,12 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen>
 
   Widget _buildBody(BuildContext context, List<LiveTvSegment> segments) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final LiveTvSegment? live = segments.where((s) => s.isLive).firstOrNull;
+    LiveTvSegment? live = segments.where((s) => s.isLive).firstOrNull;
+    final String? liveUrl = live?.streamUrl;
+    if (liveUrl != null && liveUrl.isNotEmpty) {
+      _checkStreamOnAir(liveUrl);
+      if (_offAirStreams.contains(liveUrl)) live = null;
+    }
     final bool showingTvChannel = live == null && Env.tvChannelHlsUrl != null;
 
     return Column(
