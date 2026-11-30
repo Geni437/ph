@@ -28,8 +28,21 @@ export async function liveRoutes(app: FastifyInstance) {
       const sign = createHash('md5').update(`${path}-${exp}-${config.rtmpPublishSecret}`).digest('hex');
       query = `?sign=${exp}-${sign}`;
     }
+    // Same signature, for publishing over a WebSocket through this API's own
+    // public host when the mixer can't reach the relay's RTMP port (another
+    // network). Only offered when publishes are signed.
+    const host = request.headers['x-forwarded-host'] ?? request.headers.host;
+    // Behind the Cloudflare Tunnel the request arrives as plain http but the
+    // client used https; only a direct local request gets ws://.
+    const forwardedProto = String(request.headers['x-forwarded-proto'] ?? '');
+    const viaHttps = forwardedProto.includes('https') || String(request.headers['cf-visitor'] ?? '').includes('https');
+    const proto = viaHttps || request.protocol === 'https' ? 'wss' : 'ws';
+    const wsUrl = config.rtmpPublishSecret && typeof host === 'string'
+      ? `${proto}://${host}/api/live/ingest/${streamKey}${query}`
+      : null;
     return {
       rtmpUrl: `${config.liveRtmpBase}${path}${query}`,
+      wsUrl,
       hlsUrl: `${config.liveHlsBase}/hls${path}/index.m3u8`,
     };
   });

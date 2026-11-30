@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -127,6 +128,31 @@ void main() {
     engine.sendJson({'type': 'needRtmpUrl'});
     await Future<void>.delayed(const Duration(milliseconds: 300));
     expect(mediaServer.publishUrlCalls, 2);
+  });
+
+  test('Go Live publishes over RTMP when the relay is reachable', () async {
+    final ServerSocket relay = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(relay.close);
+    relay.listen((s) => s.destroy());
+    mediaServer
+      ..rtmpBase = 'rtmp://127.0.0.1:${relay.port}'
+      ..wsUrl = 'wss://media-api.example/api/live/ingest/main';
+    final controller = await connected();
+    await controller.goLive();
+    expect((await engine.nthCommand('goLive'))['rtmpUrl'], startsWith('rtmp://127.0.0.1:${relay.port}/live/main'));
+  });
+
+  test("Go Live falls back to the WebSocket route when the relay's RTMP port is unreachable", () async {
+    // A port nothing listens on: the office/other-network case.
+    final ServerSocket closed = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final int deadPort = closed.port;
+    await closed.close();
+    mediaServer
+      ..rtmpBase = 'rtmp://127.0.0.1:$deadPort'
+      ..wsUrl = 'wss://media-api.example/api/live/ingest/main';
+    final controller = await connected();
+    await controller.goLive();
+    expect((await engine.nthCommand('goLive'))['rtmpUrl'], 'wss://media-api.example/api/live/ingest/main?sign=1');
   });
 
   test('a server that is not set up for live (503) gives a clear message and no push', () async {

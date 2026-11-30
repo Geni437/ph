@@ -100,8 +100,12 @@ class FakeMediaServer extends MediaServerRemoteDataSource {
   int publishUrlCalls = 0;
   int? failWithStatus;
 
+  /// Set to offer the WebSocket route; [rtmpBase] decides whether RTMP is reachable.
+  String? wsUrl;
+  String rtmpBase = 'rtmp://relay';
+
   @override
-  Future<({String rtmpUrl, String hlsUrl})> requestLivePublishUrl({String streamKey = 'main'}) async {
+  Future<({String rtmpUrl, String? wsUrl, String hlsUrl})> requestLivePublishUrl({String streamKey = 'main'}) async {
     publishUrlCalls++;
     final int? status = failWithStatus;
     if (status != null) {
@@ -113,7 +117,8 @@ class FakeMediaServer extends MediaServerRemoteDataSource {
       );
     }
     return (
-      rtmpUrl: 'rtmp://relay/live/main?sign=$publishUrlCalls',
+      rtmpUrl: '$rtmpBase/live/main?sign=$publishUrlCalls',
+      wsUrl: wsUrl == null ? null : '$wsUrl?sign=$publishUrlCalls',
       hlsUrl: 'https://media-live.example/hls/live/main/index.m3u8',
     );
   }

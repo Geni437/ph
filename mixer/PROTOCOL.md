@@ -59,6 +59,10 @@ local process can't drive it. Control is localhost-only.
   re-signs on every reconnect, because the engine asks for a fresh URL with
   `needRtmpUrl`. Only the most recent `goLive` URL is used; earlier ones are discarded,
   even if they haven't expired.
+  `rtmpUrl` may also be `wss://<api host>/api/live/ingest/<key>?sign=...` (same
+  signature). The engine then sends the same FLV stream over a WebSocket to the API,
+  which republishes it to the relay. The Studio uses this when the relay's RTMP port
+  isn't reachable, i.e. from any network other than the server's.
 - `{"type":"stopLive"}`
 - `{"type":"pairDevice","name":"Camera 3"}`: creates a pairing token. The engine replies
   with a `paired` message.

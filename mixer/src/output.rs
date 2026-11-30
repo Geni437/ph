@@ -165,8 +165,8 @@ fn push(target: &Arc<Mutex<Target>>, bytes: &AtomicU64, sample: &gst::Sample, vi
 
 /// goLive: start (or restart) publishing to `url`.
 pub fn go_live(engine: &Arc<Engine>, url: &str) -> Result<(), String> {
-    if !url.starts_with("rtmp://") && !url.starts_with("rtmps://") {
-        return Err("rtmpUrl must be rtmp:// or rtmps://".into());
+    if !["rtmp://", "rtmps://", "ws://", "wss://"].iter().any(|s| url.starts_with(s)) {
+        return Err("rtmpUrl must be rtmp://, rtmps://, ws:// or wss://".into());
     }
     let mut guard = engine.output.lock().unwrap();
     if guard.is_none() {
@@ -254,9 +254,20 @@ fn start_publish(engine: &Arc<Engine>, target: &Arc<Mutex<Target>>, vsink: &gstr
     let aparse = make("aacparse")?;
     let mux = make("flvmux")?;
     mux.set_property("streamable", true);
-    let sink = make("rtmp2sink")?;
-    sink.set_property("location", url);
-    sink.set_property("sync", false);
+    // RTMP straight to the relay on the LAN; from any other network the same FLV
+    // bytes go over a WebSocket to the server's API, which republishes them
+    // (the tunnel carries WebSockets, not RTMP).
+    let over_ws = url.starts_with("ws://") || url.starts_with("wss://");
+    let sink = if over_ws {
+        let s = make("appsink")?;
+        s.set_property("sync", false);
+        s
+    } else {
+        let s = make("rtmp2sink")?;
+        s.set_property("location", url);
+        s.set_property("sync", false);
+        s
+    };
     pipeline
         .add_many([vsrc.upcast_ref::<gst::Element>(), asrc.upcast_ref(), &vparse, &aparse, &mux, &sink])
         .map_err(|e| e.to_string())?;
@@ -280,6 +291,10 @@ fn start_publish(engine: &Arc<Engine>, target: &Arc<Mutex<Target>>, vsink: &gstr
     };
     if let Some(old) = old {
         let _ = old.set_state(gst::State::Null);
+    }
+    if over_ws {
+        let appsink = sink.clone().dynamic_cast::<gstreamer_app::AppSink>().map_err(|_| "appsink cast")?;
+        ws_publish(engine, &appsink, url, generation);
     }
     if let Err(e) = pipeline.set_state(gst::State::Playing) {
         target.lock().unwrap().pipeline = None;
@@ -312,6 +327,99 @@ fn start_publish(engine: &Arc<Engine>, target: &Arc<Mutex<Target>>, vsink: &gstr
         }
     });
     Ok(())
+}
+
+/// More than this much programme waiting to be sent means the uplink can't keep
+/// up (about 90 s at the home-link preset). Reconnect instead of growing forever.
+const WS_MAX_BACKLOG: u64 = 4 * 1024 * 1024;
+
+/// Sends the publish pipeline's FLV bytes to `url` over a WebSocket. A refused
+/// or dropped connection reports `publish_failed` like an RTMP error would, so
+/// the admin gets `needRtmpUrl` and re-signs.
+fn ws_publish(engine: &Arc<Engine>, appsink: &gstreamer_app::AppSink, url: &str, generation: u64) {
+    use futures_util::{SinkExt, StreamExt};
+    use tokio_tungstenite::tungstenite::Message;
+
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel::<Vec<u8>>();
+    let backlog = Arc::new(AtomicU64::new(0));
+    let tx = Arc::new(Mutex::new(Some(tx)));
+    {
+        let tx_sample = tx.clone();
+        let tx_eos = tx.clone();
+        let backlog = backlog.clone();
+        appsink.set_callbacks(
+            gstreamer_app::AppSinkCallbacks::builder()
+                .new_sample(move |s| {
+                    let sample = s.pull_sample().map_err(|_| gst::FlowError::Eos)?;
+                    let Some(buf) = sample.buffer() else { return Ok(gst::FlowSuccess::Ok) };
+                    let map = buf.map_readable().map_err(|_| gst::FlowError::Error)?;
+                    backlog.fetch_add(map.len() as u64, Ordering::Relaxed);
+                    if let Some(tx) = tx_sample.lock().unwrap().as_ref() {
+                        let _ = tx.send(map.to_vec());
+                    }
+                    Ok(gst::FlowSuccess::Ok)
+                })
+                // stopLive: everything flushed, so close the socket cleanly.
+                .eos(move |_| {
+                    tx_eos.lock().unwrap().take();
+                })
+                .build(),
+        );
+    }
+
+    let weak = Arc::downgrade(engine);
+    let url = url.to_string();
+    engine.rt.spawn(async move {
+        let fail = |why: String| {
+            eprintln!("[mixer] publish over WebSocket failed: {why}");
+            if let Some(engine) = weak.upgrade() {
+                publish_failed(&engine, generation);
+            }
+        };
+        let connect = tokio::time::timeout(std::time::Duration::from_secs(15), tokio_tungstenite::connect_async(url.as_str()));
+        let (ws, _) = match connect.await {
+            Ok(Ok(c)) => c,
+            Ok(Err(e)) => return fail(redact(&e.to_string())),
+            Err(_) => return fail("connect timed out".into()),
+        };
+        let (mut write, mut read) = ws.split();
+        loop {
+            tokio::select! {
+                chunk = rx.recv() => match chunk {
+                    Some(bytes) => {
+                        let n = bytes.len() as u64;
+                        if let Err(e) = write.send(Message::Binary(bytes.into())).await {
+                            return fail(redact(&e.to_string()));
+                        }
+                        if backlog.fetch_sub(n, Ordering::Relaxed) - n > WS_MAX_BACKLOG {
+                            return fail("uplink too slow: programme backlog over 4 MB".into());
+                        }
+                    }
+                    None => {
+                        // stopLive (or a newer publish replaced this one).
+                        let _ = write.send(Message::Close(None)).await;
+                        return;
+                    }
+                },
+                incoming = read.next() => match incoming {
+                    Some(Ok(Message::Close(frame))) => {
+                        return fail(format!("server closed: {}", frame.map(|f| f.reason.to_string()).unwrap_or_default()));
+                    }
+                    Some(Ok(_)) => {}
+                    Some(Err(e)) => return fail(redact(&e.to_string())),
+                    None => return fail("connection closed".into()),
+                },
+            }
+        }
+    });
+}
+
+/// Keeps a signed URL's `sign=` out of logs.
+fn redact(text: &str) -> String {
+    match text.find("sign=") {
+        Some(i) => format!("{}sign=<redacted>", &text[..i]),
+        None => text.to_string(),
+    }
 }
 
 fn publish_failed(engine: &Arc<Engine>, generation: u64) {

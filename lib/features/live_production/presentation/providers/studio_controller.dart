@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -233,7 +234,8 @@ class StudioController extends _$StudioController {
     state = state.copyWith(requestingLive: true, clearNotice: true);
     try {
       final urls = await ref.read(mediaServerRemoteDataSourceProvider).requestLivePublishUrl();
-      if (!_send({'type': 'goLive', 'rtmpUrl': urls.rtmpUrl})) {
+      final String publishUrl = await _choosePublishRoute(urls.rtmpUrl, urls.wsUrl);
+      if (!_send({'type': 'goLive', 'rtmpUrl': publishUrl})) {
         state = state.copyWith(notice: 'The mixer engine is not connected.');
         return null;
       }
@@ -244,6 +246,26 @@ class StudioController extends _$StudioController {
       return null;
     } finally {
       state = state.copyWith(requestingLive: false);
+    }
+  }
+
+  /// RTMP straight to the relay when this laptop can reach it (the server's own
+  /// network); otherwise the WebSocket route through the API's public host,
+  /// which works from any network. Checked on every (re)connect, so moving
+  /// between networks mid-service picks the right route on the next reconnect.
+  static Future<String> _choosePublishRoute(String rtmpUrl, String? wsUrl) async {
+    if (wsUrl == null) return rtmpUrl;
+    final Uri rtmp = Uri.parse(rtmpUrl);
+    try {
+      final Socket socket = await Socket.connect(
+        rtmp.host,
+        rtmp.hasPort ? rtmp.port : 1935,
+        timeout: const Duration(milliseconds: 1500),
+      );
+      socket.destroy();
+      return rtmpUrl;
+    } on Object {
+      return wsUrl;
     }
   }
 

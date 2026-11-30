@@ -34,6 +34,9 @@ export const config = {
   liveRtmpBase: process.env.LIVE_RTMP_BASE,
   liveHlsBase: process.env.LIVE_HLS_BASE,
   rtmpPublishSecret: process.env.RTMP_PUBLISH_SECRET,
+  // Remote live ingest (wss://<api host>/api/live/ingest/<key>) republishes to
+  // the relay on this same box. Defaults to the local RTMP port.
+  liveRtmpLocal: process.env.LIVE_RTMP_LOCAL ?? 'rtmp://127.0.0.1:1935',
 };
 
 // start-api.bat ships with the placeholder uncommented so a copied-unedited

@@ -6,6 +6,7 @@ import { mediaRoutes } from './routes/media.js';
 import { sweepAbandonedUploads, uploadRoutes } from './routes/uploads.js';
 import { tvRoutes } from './routes/tv.js';
 import { liveRoutes } from './routes/live.js';
+import { attachLiveIngest } from './live_ingest.js';
 import { pool } from './db/pool.js';
 import { resumeTranscodes } from './transcode.js';
 
@@ -40,6 +41,8 @@ app.get('/health', async () => {
   await pool.query('select 1');
   return { status: 'ok' };
 });
+
+attachLiveIngest(app.server, app.log);
 
 app.listen({ port: config.port, host: '0.0.0.0' }, (err) => {
   if (err) {
