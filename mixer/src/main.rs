@@ -58,6 +58,9 @@ async fn main() {
             std::process::exit(64);
         }
     };
+    // rustls panics on the first TLS connect unless a crypto provider is chosen;
+    // without this the wss:// publish task died silently (Studio showed LIVE).
+    let _ = rustls::crypto::ring::default_provider().install_default();
     if let Err(e) = gst::init() {
         eprintln!("kingdom_mixer: GStreamer failed to start: {e}");
         std::process::exit(3);

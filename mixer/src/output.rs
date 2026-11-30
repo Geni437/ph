@@ -17,6 +17,10 @@ struct Target {
     base: Option<gst::ClockTime>,
     caps_set: (bool, bool),
     asked_keyframe: bool,
+    /// The publish transport is accepting data: always for RTMP (rtmp2sink
+    /// errors if it can't connect), only once the server accepted the socket
+    /// for a WebSocket publish. Live is never shown before this.
+    transport_ready: bool,
 }
 
 pub struct Session {
@@ -188,6 +192,7 @@ pub fn go_live(engine: &Arc<Engine>, url: &str) -> Result<(), String> {
             base: None,
             caps_set: (false, false),
             asked_keyframe: false,
+            transport_ready: false,
         }));
         let bytes = Arc::new(AtomicU64::new(0));
         let weak: Weak<Engine> = Arc::downgrade(engine);
@@ -200,7 +205,7 @@ pub fn go_live(engine: &Arc<Engine>, url: &str) -> Result<(), String> {
                 gstreamer_app::AppSinkCallbacks::builder()
                     .new_sample(move |s| {
                         let sample = s.pull_sample().map_err(|_| gst::FlowError::Eos)?;
-                        if push(&target, &bytes, &sample, video, &vsink2) && video {
+                        if push(&target, &bytes, &sample, video, &vsink2) && video && target.lock().unwrap().transport_ready {
                             if let Some(engine) = weak.upgrade() {
                                 if engine.inner.lock().unwrap().live == LiveState::Connecting {
                                     engine.set_live(LiveState::Live);
@@ -285,6 +290,7 @@ fn start_publish(engine: &Arc<Engine>, target: &Arc<Mutex<Target>>, vsink: &gstr
         t.base = None;
         t.caps_set = (false, false);
         t.asked_keyframe = false;
+        t.transport_ready = !over_ws;
         t.vsrc = Some(vsrc);
         t.asrc = Some(asrc);
         t.pipeline.replace(pipeline.clone())
@@ -294,7 +300,7 @@ fn start_publish(engine: &Arc<Engine>, target: &Arc<Mutex<Target>>, vsink: &gstr
     }
     if over_ws {
         let appsink = sink.clone().dynamic_cast::<gstreamer_app::AppSink>().map_err(|_| "appsink cast")?;
-        ws_publish(engine, &appsink, url, generation);
+        ws_publish(engine, target, &appsink, url, generation);
     }
     if let Err(e) = pipeline.set_state(gst::State::Playing) {
         target.lock().unwrap().pipeline = None;
@@ -336,7 +342,7 @@ const WS_MAX_BACKLOG: u64 = 4 * 1024 * 1024;
 /// Sends the publish pipeline's FLV bytes to `url` over a WebSocket. A refused
 /// or dropped connection reports `publish_failed` like an RTMP error would, so
 /// the admin gets `needRtmpUrl` and re-signs.
-fn ws_publish(engine: &Arc<Engine>, appsink: &gstreamer_app::AppSink, url: &str, generation: u64) {
+fn ws_publish(engine: &Arc<Engine>, target: &Arc<Mutex<Target>>, appsink: &gstreamer_app::AppSink, url: &str, generation: u64) {
     use futures_util::{SinkExt, StreamExt};
     use tokio_tungstenite::tungstenite::Message;
 
@@ -369,7 +375,8 @@ fn ws_publish(engine: &Arc<Engine>, appsink: &gstreamer_app::AppSink, url: &str,
 
     let weak = Arc::downgrade(engine);
     let url = url.to_string();
-    engine.rt.spawn(async move {
+    let target = target.clone();
+    let task = engine.rt.spawn(async move {
         let fail = |why: String| {
             eprintln!("[mixer] publish over WebSocket failed: {why}");
             if let Some(engine) = weak.upgrade() {
@@ -382,6 +389,22 @@ fn ws_publish(engine: &Arc<Engine>, appsink: &gstreamer_app::AppSink, url: &str,
             Ok(Err(e)) => return fail(redact(&e.to_string())),
             Err(_) => return fail("connect timed out".into()),
         };
+        // Accepted: only now is the stream really going out.
+        {
+            let mut t = target.lock().unwrap();
+            if t.generation != generation {
+                return;
+            }
+            t.transport_ready = true;
+        }
+        if let Some(engine) = weak.upgrade() {
+            if engine.inner.lock().unwrap().live == LiveState::Connecting {
+                engine.set_live(LiveState::Live);
+                if let Some(s) = engine.output.lock().unwrap().as_mut() {
+                    s.failures = 0;
+                }
+            }
+        }
         let (mut write, mut read) = ws.split();
         loop {
             tokio::select! {
@@ -409,6 +432,19 @@ fn ws_publish(engine: &Arc<Engine>, appsink: &gstreamer_app::AppSink, url: &str,
                     Some(Err(e)) => return fail(redact(&e.to_string())),
                     None => return fail("connection closed".into()),
                 },
+            }
+        }
+    });
+    // A panic inside the task must still count as a failed publish, or the
+    // Studio would wait forever on a stream that isn't going anywhere.
+    let weak = Arc::downgrade(engine);
+    engine.rt.spawn(async move {
+        if let Err(e) = task.await {
+            if e.is_panic() {
+                eprintln!("[mixer] publish over WebSocket crashed");
+                if let Some(engine) = weak.upgrade() {
+                    publish_failed(&engine, generation);
+                }
             }
         }
     });

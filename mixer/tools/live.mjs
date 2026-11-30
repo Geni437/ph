@@ -5,7 +5,7 @@ import WebSocket from 'ws';
 
 const [key, rtmpUrl, secondsArg, camsArg] = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const admin = new WebSocket(`ws://127.0.0.1:9001/control?key=${key}`);
+const admin = new WebSocket(`ws://127.0.0.1:${process.env.CONTROL_PORT ?? 9001}/control?key=${key}`);
 let seq = 0;
 let state;
 const waiters = [];
@@ -27,7 +27,7 @@ for (const L of letters) {
   admin.send(JSON.stringify({ type: 'pairDevice', name: `Cam ${L}`, id: String(++seq) }));
   const paired = await p;
   first ??= paired.deviceId;
-  const ws = new WebSocket(paired.url.replace(/ws:\/\/[^/]+/, 'ws://127.0.0.1:9000'));
+  const ws = new WebSocket(paired.url.replace(/ws:\/\/[^/]+/, `ws://127.0.0.1:${process.env.CAMERA_PORT ?? 9000}`));
   ws.on('open', () => {
     const f = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-re', '-stream_loop', '-1', '-i', `media/cam${L}.ts`, '-c', 'copy', '-f', 'mpegts', 'pipe:1']);
     f.stdout.on('data', (c) => ws.readyState === 1 && ws.send(c));
