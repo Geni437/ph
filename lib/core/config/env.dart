@@ -28,9 +28,32 @@ abstract final class Env {
     'MEDIA_LIVE_BASE_URL',
   );
 
+  /// Optional LAN address of the same relay (e.g. http://192.168.178.72:8000).
+  /// When set, players try it first and fall back to [mediaLiveBaseUrl]; see
+  /// `LanMediaSource`. Plain http needs a cleartext exception for that host
+  /// (debug builds only today: android/app/src/debug/res/xml).
+  static const String mediaLiveLanBaseUrl = String.fromEnvironment(
+    'MEDIA_LIVE_LAN_BASE_URL',
+  );
+
+  /// Optional LAN address of the media API ([mediaServerBaseUrl]), used the
+  /// same way for uploaded programmes' HLS.
+  static const String mediaServerLanBaseUrl = String.fromEnvironment(
+    'MEDIA_SERVER_LAN_BASE_URL',
+  );
+
   /// The 24/7 TV channel (`server/tv`), or null when not configured.
   static String? get tvChannelHlsUrl =>
       mediaLiveBaseUrl.isEmpty ? null : '$mediaLiveBaseUrl/hls/tv/channel/index.m3u8';
+
+  /// Debug builds only: when set, every HLS player in the app plays this URL
+  /// instead (e.g. the relay's LAN address,
+  /// http://192.168.178.72:8000/hls/tv/channel/index.m3u8), so playback can
+  /// be tested on the real player widgets without Cloudflare/the uplink.
+  /// Ignored in release builds.
+  static const String debugHlsUrlOverride = String.fromEnvironment(
+    'DEBUG_HLS_URL_OVERRIDE',
+  );
 
   /// Write-access token for the media server's upload routes
   /// (`API_AUTH_TOKEN` in `server/`). Comes from `env/admin.json`, which only

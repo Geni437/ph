@@ -7,6 +7,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
+import '../config/env.dart';
+import '../network/lan_media_source.dart';
+
 /// Plays an HLS (`.m3u8`) stream: the live service, the 24/7 TV channel
 /// ([isLive] true) and hosted programmes (VOD ladders, [isLive] false).
 /// Chewie owns fullscreen here (orientation lock + system UI handled
@@ -76,6 +79,10 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
   int _generation = 0;
   DateTime? _bufferingSince;
 
+  /// The current open is playing from the LAN relay, not the public URL.
+  bool _onLan = false;
+  bool _stallProbeRunning = false;
+
   @override
   void initState() {
     super.initState();
@@ -104,7 +111,20 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
 
   Future<void> _open() async {
     final int generation = ++_generation;
-    final video = _TrackedVideoController(Uri.parse(widget.streamUrl));
+    // LAN-first: use the LAN relay when it's known to answer; otherwise
+    // start on the public URL straight away and probe the LAN alongside,
+    // switching over only if it answers. Off-network, nothing waits on it.
+    final String? lan = _lanUrl;
+    final bool? lanKnown = lan == null ? null : LanMediaSource.cachedProbe(lan);
+    _onLan = lanKnown ?? false;
+    final String url = _onLan ? lan! : _publicUrl;
+    if (lan != null && lanKnown == null) {
+      unawaited(LanMediaSource.probe(lan).then((ok) {
+        if (ok && _isCurrent(generation) && !_onLan) _switchToLan();
+      }));
+    }
+    _log('open ${_onLan ? 'LAN' : 'public'}');
+    final video = _TrackedVideoController(Uri.parse(url));
     _video = video;
     video.addListener(_onValue);
     try {
@@ -139,6 +159,21 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
       if (!_isCurrent(generation)) return;
       _scheduleReopen();
     }
+  }
+
+  String get _publicUrl => kDebugMode && Env.debugHlsUrlOverride.isNotEmpty
+      ? Env.debugHlsUrlOverride
+      : widget.streamUrl;
+
+  String? get _lanUrl => LanMediaSource.lanCandidate(_publicUrl);
+
+  /// Drop the public connection and reopen from the LAN (already probed OK).
+  void _switchToLan() {
+    _log('LAN reachable, switching');
+    ++_generation;
+    _teardown();
+    setState(() => _connecting = true);
+    unawaited(_open());
   }
 
   bool _isCurrent(int generation) => mounted && generation == _generation;
@@ -210,6 +245,10 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
     final VideoPlayerValue value = video.value;
     if (value.hasError) {
       _log('error: ${value.errorDescription}');
+      // Left the church network mid-stream: forget the LAN so the reopen
+      // goes public instead of retrying an unreachable host.
+      final String? lan = _lanUrl;
+      if (_onLan && lan != null) LanMediaSource.markFailed(lan);
       _scheduleReopen();
       return;
     }
@@ -221,6 +260,7 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
     }
     if (value.isBuffering) {
       _bufferingSince ??= DateTime.now();
+      _probeLanOnStall();
       if (widget.isLive &&
           DateTime.now().difference(_bufferingSince!) > _stuckBufferingLive) {
         _log('stuck buffering, rejoining');
@@ -234,6 +274,19 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
       _log('resuming after unrequested pause');
       unawaited(video.play());
     }
+  }
+
+  /// Stalling on the public path: if the LAN relay answers now (the phone
+  /// joined the church Wi-Fi), move over to it.
+  void _probeLanOnStall() {
+    final String? lan = _lanUrl;
+    if (_onLan || lan == null || _stallProbeRunning) return;
+    _stallProbeRunning = true;
+    final int generation = _generation;
+    unawaited(LanMediaSource.probe(lan).then((ok) {
+      _stallProbeRunning = false;
+      if (ok && _isCurrent(generation) && !_onLan) _switchToLan();
+    }));
   }
 
   // Debug-only playback event log (pause/resume/buffering transitions).
