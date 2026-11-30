@@ -48,7 +48,11 @@ export function attachLiveIngest(server: Server, log: { info: (o: object, m: str
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const url = new URL(req.url ?? '/', 'http://x');
     const match = PATH_RE.exec(url.pathname);
-    if (!match) return; // Not ours; leave it for any other upgrade handler.
+    if (!match) {
+      // Nothing else in this API accepts upgrades; don't leave the socket hanging.
+      refuse(socket, 404, 'Not Found');
+      return;
+    }
     // A client resetting the connection must never crash the API: an
     // unhandled socket 'error' is fatal in Node.
     socket.on('error', () => socket.destroy());
@@ -62,16 +66,33 @@ export function attachLiveIngest(server: Server, log: { info: (o: object, m: str
       refuse(socket, 401, 'Unauthorized');
       return;
     }
-    wss.handleUpgrade(req, socket, head, (ws) => startIngest(ws, key, log));
+    wss.handleUpgrade(req, socket, head, (ws) => void startIngest(ws, key, log));
   });
 }
 
-function startIngest(ws: WebSocket, key: string, log: { info: (o: object, m: string) => void; warn: (o: object, m: string) => void }) {
+/** Resolves when `child` has exited, or after `ms` regardless. */
+function exited(child: ChildProcess, ms: number): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    child.once('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+async function startIngest(ws: WebSocket, key: string, log: { info: (o: object, m: string) => void; warn: (o: object, m: string) => void }) {
   ws.on('error', () => {}); // Also surfaces as 'close'; must not be unhandled.
   const previous = active.get(key);
   if (previous) {
+    // The relay refuses a second publisher on the same key, so the old one
+    // must be gone before the new FFmpeg connects (else both drop and flap).
+    active.delete(key);
     previous.ws.close(4000, 'replaced by a newer publish');
     previous.ffmpeg.kill();
+    await exited(previous.ffmpeg, 3000);
+    if (ws.readyState !== ws.OPEN) return; // Gave up while we waited.
   }
   const target = `${config.liveRtmpLocal}/live/${key}?sign=${signPublish(`/live/${key}`, 120)}`;
   // Stream copy, small probe: the FLV header and codec configs arrive first.
