@@ -181,7 +181,9 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
                   ),
                 const Spacer(),
                 Text(
-                  _query.isEmpty ? '${widget.rows.length} items' : '${visible.length} of ${widget.rows.length} items',
+                  _query.isEmpty
+                      ? '${widget.rows.length} ${widget.rows.length == 1 ? 'item' : 'items'}'
+                      : '${visible.length} of ${widget.rows.length}',
                   style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ],

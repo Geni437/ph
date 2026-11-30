@@ -11,13 +11,13 @@ class AdminUsersRemoteDataSource {
 
   final SupabaseClient _client;
 
+  /// Reads through the `admin_list_users()` database function (migration
+  /// 00073), which returns the same rows the `admin-list-users` Edge Function
+  /// did, admin-only. The Edge Function was never deployed, so the Users page
+  /// waited forever.
   Future<List<Map<String, dynamic>>> getUserRows() async {
-    final response = await _client.functions.invoke(
-      'admin-list-users',
-      method: HttpMethod.get,
-    );
-    final data = response.data as Map<String, dynamic>;
-    return List<Map<String, dynamic>>.from(data['users'] as List);
+    final Object? data = await _client.rpc<Object?>('admin_list_users').timeout(const Duration(seconds: 20));
+    return List<Map<String, dynamic>>.from((data as List?) ?? const []);
   }
 
   Future<void> updateUserRole({

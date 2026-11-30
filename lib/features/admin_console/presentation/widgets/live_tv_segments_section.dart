@@ -291,3 +291,8 @@ class _SegmentTile extends ConsumerWidget {
     );
   }
 }
+
+/// Opens the "Go live from a link" dialog (YouTube video id or stream URL)
+/// from anywhere, e.g. the desktop Live Stream tab.
+Future<void> showGoLiveWithLinkDialog(BuildContext context) =>
+    showDialog<void>(context: context, builder: (context) => const _GoLiveDialog());
