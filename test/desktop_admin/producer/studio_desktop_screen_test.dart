@@ -64,9 +64,9 @@ void main() {
     expect(studio.calls, contains('start'));
     expect(find.text('Pulpit'), findsWidgets);
     expect(find.text('Wide shot'), findsWidgets);
-    expect(find.text('PREVIEW'), findsOneWidget);
-    expect(find.text('PROGRAM'), findsOneWidget);
-    expect(find.text('GO LIVE'), findsOneWidget);
+    expect(find.text('PVW'), findsOneWidget);
+    expect(find.text('PGM'), findsOneWidget);
+    expect(find.text('Go live'), findsOneWidget);
     expect(find.textContaining('80%'), findsNWidgets(2));
   });
 
@@ -75,8 +75,8 @@ void main() {
     await tester.tap(find.text('Wide shot').last);
     await tester.tap(find.text('CUT'));
     await tester.tap(find.text('AUTO'));
-    await tester.tap(find.text('FADE TO BLACK'));
-    await tester.tap(find.text('GO LIVE'));
+    await tester.tap(find.text('FTB'));
+    await tester.tap(find.text('Go live'));
     await tester.pump();
     expect(studio.calls, containsAllInOrder(['setPreview:cam-b', 'cut', 'auto:800', 'fadeToBlack:true', 'goLive']));
   });
@@ -93,8 +93,8 @@ void main() {
 
   testWidgets('typing a lower-third does not trigger shortcuts', (tester) async {
     final studio = await pump(tester, _connected(cameras: twoCameras));
-    await tester.tap(find.widgetWithText(TextField, 'Title, e.g. Pastor John'));
-    await tester.enterText(find.widgetWithText(TextField, 'Title, e.g. Pastor John'), 'Pastor 2');
+    await tester.tap(find.widgetWithText(TextField, 'Name, e.g. Pastor John'));
+    await tester.enterText(find.widgetWithText(TextField, 'Name, e.g. Pastor John'), 'Pastor 2');
     await tester.sendKeyEvent(LogicalKeyboardKey.space);
     expect(studio.calls.where((c) => c == 'cut' || c.startsWith('setPreview')), isEmpty);
   });
@@ -110,7 +110,7 @@ void main() {
       tester,
       const StudioSession(engine: EngineStatus.notInstalled, engineMessage: r'Looked in: C:\x\kingdom_mixer.exe'),
     );
-    expect(find.text('Mixer engine not installed'), findsOneWidget);
+    expect(find.text('The mixer engine isn’t installed'), findsOneWidget);
     await tester.tap(find.text('Try again'));
     expect(studio.calls.where((c) => c == 'start'), hasLength(2));
   });

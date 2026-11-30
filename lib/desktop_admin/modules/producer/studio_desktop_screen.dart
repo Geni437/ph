@@ -6,30 +6,93 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../core/theming/app_colors.dart';
 import '../../../core/theming/app_spacing.dart';
 import '../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../features/live_production/data/mixer_protocol.dart';
 import '../../../features/live_production/presentation/providers/studio_controller.dart';
 
 final Map<LogicalKeyboardKey, int> _digitKeys = {
-  LogicalKeyboardKey.digit1: 1, LogicalKeyboardKey.numpad1: 1,
-  LogicalKeyboardKey.digit2: 2, LogicalKeyboardKey.numpad2: 2,
-  LogicalKeyboardKey.digit3: 3, LogicalKeyboardKey.numpad3: 3,
-  LogicalKeyboardKey.digit4: 4, LogicalKeyboardKey.numpad4: 4,
-  LogicalKeyboardKey.digit5: 5, LogicalKeyboardKey.numpad5: 5,
-  LogicalKeyboardKey.digit6: 6, LogicalKeyboardKey.numpad6: 6,
-  LogicalKeyboardKey.digit7: 7, LogicalKeyboardKey.numpad7: 7,
-  LogicalKeyboardKey.digit8: 8, LogicalKeyboardKey.numpad8: 8,
-  LogicalKeyboardKey.digit9: 9, LogicalKeyboardKey.numpad9: 9,
+  LogicalKeyboardKey.digit1: 1,
+  LogicalKeyboardKey.numpad1: 1,
+  LogicalKeyboardKey.digit2: 2,
+  LogicalKeyboardKey.numpad2: 2,
+  LogicalKeyboardKey.digit3: 3,
+  LogicalKeyboardKey.numpad3: 3,
+  LogicalKeyboardKey.digit4: 4,
+  LogicalKeyboardKey.numpad4: 4,
+  LogicalKeyboardKey.digit5: 5,
+  LogicalKeyboardKey.numpad5: 5,
+  LogicalKeyboardKey.digit6: 6,
+  LogicalKeyboardKey.numpad6: 6,
+  LogicalKeyboardKey.digit7: 7,
+  LogicalKeyboardKey.numpad7: 7,
+  LogicalKeyboardKey.digit8: 8,
+  LogicalKeyboardKey.numpad8: 8,
+  LogicalKeyboardKey.digit9: 9,
+  LogicalKeyboardKey.numpad9: 9,
 };
 
-const Color _programRed = Color(0xFFD32F2F);
-const Color _previewGreen = Color(0xFF2E7D32);
+const Color _pgm = AppColors.tallyProgram;
+const Color _pvw = AppColors.tallyPreview;
 
-/// The producer's desk for live services: camera multiview, Preview/Program
-/// monitors, transitions, lower-third, audio and Go Live. The video work
-/// happens in `kingdom_mixer`; this screen only renders its `state` and sends
-/// commands (mixer/PROTOCOL.md §2).
+/// The control room is always dark, whatever the app theme: it's used in a
+/// dim booth during the service, where a bright screen glares and pictures
+/// are judged against black.
+ThemeData _controlRoomTheme(ThemeData base) {
+  final ColorScheme scheme = base.colorScheme.copyWith(
+    brightness: Brightness.dark,
+    surface: AppColors.studioPanel,
+    onSurface: AppColors.studioInk,
+    onSurfaceVariant: AppColors.studioMuted,
+    surfaceContainerLowest: AppColors.studioGround,
+    surfaceContainerLow: AppColors.studioPanel,
+    surfaceContainer: AppColors.studioPanel,
+    surfaceContainerHigh: AppColors.studioRaised,
+    surfaceContainerHighest: AppColors.studioRaised,
+    outline: AppColors.studioMuted,
+    outlineVariant: AppColors.studioLine,
+    primary: AppColors.railAccent,
+    onPrimary: AppColors.studioGround,
+    secondary: AppColors.studioInk,
+    error: _pgm,
+  );
+  return base.copyWith(
+    brightness: Brightness.dark,
+    colorScheme: scheme,
+    scaffoldBackgroundColor: AppColors.studioGround,
+    textTheme: base.textTheme.apply(
+      bodyColor: AppColors.studioInk,
+      displayColor: AppColors.studioInk,
+    ),
+    iconTheme: const IconThemeData(color: AppColors.studioMuted),
+    dividerColor: AppColors.studioLine,
+    inputDecorationTheme: const InputDecorationTheme(
+      isDense: true,
+      filled: true,
+      fillColor: AppColors.studioRaised,
+      labelStyle: TextStyle(color: AppColors.studioMuted),
+      hintStyle: TextStyle(color: AppColors.studioMuted),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(8)),
+        borderSide: BorderSide(color: AppColors.studioLine),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(8)),
+        borderSide: BorderSide(color: AppColors.studioLine),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(8)),
+        borderSide: BorderSide(color: AppColors.railAccent, width: 1.5),
+      ),
+    ),
+  );
+}
+
+/// The producer's control room for live services: status bar with Go Live,
+/// Preview / transitions / Program, the camera multiview, and the console
+/// (lower third, audio, output). Video work happens in `kingdom_mixer`; this
+/// screen renders its `state` and sends commands (mixer/PROTOCOL.md §2).
 class StudioDesktopScreen extends ConsumerStatefulWidget {
   const StudioDesktopScreen({super.key});
 
@@ -59,8 +122,6 @@ class _StudioDesktopScreenState extends ConsumerState<StudioDesktopScreen> {
   /// operator is typing (e.g. a lower-third), so a space stays a space.
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    // The focused context inside a text field is EditableText's own Focus, so
-    // look up the tree too.
     final BuildContext? focused = FocusManager.instance.primaryFocus?.context;
     if (focused != null &&
         (focused.widget is EditableText || focused.findAncestorWidgetOfExactType<EditableText>() != null)) {
@@ -95,7 +156,9 @@ class _StudioDesktopScreenState extends ConsumerState<StudioDesktopScreen> {
     ref
       ..listen(studioControllerProvider.select((s) => s.notice), (_, notice) {
         if (notice == null) return;
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(content: Text(notice)));
+        ScaffoldMessenger.maybeOf(
+          context,
+        )?.showSnackBar(SnackBar(content: Text(notice)));
         ref.read(studioControllerProvider.notifier).clearNotice();
       })
       ..listen(studioControllerProvider.select((s) => s.pairing), (_, pairing) {
@@ -104,32 +167,38 @@ class _StudioDesktopScreenState extends ConsumerState<StudioDesktopScreen> {
 
     final Widget body = switch (session.engine) {
       EngineStatus.notInstalled => _EngineProblem(
-          title: 'Mixer engine not installed',
-          message: session.engineMessage ?? '',
-          onRetry: () => ref.read(studioControllerProvider.notifier).start(),
-        ),
+        title: 'The mixer engine isn’t installed',
+        message: session.engineMessage ?? '',
+        onRetry: () => ref.read(studioControllerProvider.notifier).start(),
+      ),
       EngineStatus.failed => _EngineProblem(
-          title: 'Mixer engine stopped',
-          message: session.engineMessage ?? '',
-          onRetry: () => ref.read(studioControllerProvider.notifier).start(),
-        ),
+        title: 'The mixer engine stopped',
+        message: session.engineMessage ?? '',
+        onRetry: () => ref.read(studioControllerProvider.notifier).start(),
+      ),
       _ when session.mixer == null => const _Starting(),
-      _ => _Desk(
-          session: session,
-          autoMs: _autoMs,
-          onAutoMsChanged: (ms) => setState(() => _autoMs = ms),
-        ),
+      _ => _ControlRoom(
+        session: session,
+        autoMs: _autoMs,
+        onAutoMsChanged: (ms) => setState(() => _autoMs = ms),
+      ),
     };
 
-    return Focus(
-      focusNode: _focus,
-      autofocus: true,
-      onKeyEvent: _onKey,
-      child: GestureDetector(
-        // Clicking empty space returns focus here, so the shortcuts work again.
-        onTap: _focus.requestFocus,
-        behavior: HitTestBehavior.translucent,
-        child: Padding(padding: const EdgeInsets.all(AppSpacing.lg), child: body),
+    return Theme(
+      data: _controlRoomTheme(Theme.of(context)),
+      child: ColoredBox(
+        color: AppColors.studioGround,
+        child: Focus(
+          focusNode: _focus,
+          autofocus: true,
+          onKeyEvent: _onKey,
+          child: GestureDetector(
+            // Clicking empty space returns focus here, so the shortcuts work again.
+            onTap: _focus.requestFocus,
+            behavior: HitTestBehavior.translucent,
+            child: body,
+          ),
+        ),
       ),
     );
   }
@@ -148,13 +217,22 @@ class _Starting extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircularProgressIndicator(),
-          SizedBox(height: AppSpacing.md),
-          Text('Starting the mixer engine…'),
+          const SizedBox.square(
+            dimension: 28,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: AppColors.railAccent,
+            ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Text(
+            'Starting the mixer engine…',
+            style: Theme.of(context).textTheme.bodyLarge,
+          ),
         ],
       ),
     );
@@ -162,7 +240,11 @@ class _Starting extends StatelessWidget {
 }
 
 class _EngineProblem extends StatelessWidget {
-  const _EngineProblem({required this.title, required this.message, required this.onRetry});
+  const _EngineProblem({
+    required this.title,
+    required this.message,
+    required this.onRetry,
+  });
 
   final String title;
   final String message;
@@ -174,146 +256,527 @@ class _EngineProblem extends StatelessWidget {
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: text.titleLarge),
-            const SizedBox(height: AppSpacing.sm),
-            SelectableText(message, style: text.bodyMedium),
-            const SizedBox(height: AppSpacing.lg),
-            FilledButton.icon(
-              style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-              icon: const Icon(Icons.refresh),
-              label: const Text('Try again'),
-              onPressed: onRetry,
-            ),
-          ],
+        child: _Panel(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(
+                    Icons.warning_amber_rounded,
+                    color: AppColors.studioWarn,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              SelectableText(
+                message,
+                style: text.bodyMedium?.copyWith(color: AppColors.studioMuted),
+              ),
+              const SizedBox(height: AppSpacing.lg),
+              _ConsoleButton(
+                label: 'Try again',
+                icon: Icons.refresh,
+                onPressed: onRetry,
+                filled: true,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _Desk extends ConsumerWidget {
-  const _Desk({required this.session, required this.autoMs, required this.onAutoMsChanged});
+// ---------------------------------------------------------------------------
+// Layout
+
+class _ControlRoom extends StatelessWidget {
+  const _ControlRoom({
+    required this.session,
+    required this.autoMs,
+    required this.onAutoMsChanged,
+  });
 
   final StudioSession session;
   final int autoMs;
   final ValueChanged<int> onAutoMsChanged;
 
+  static String cameraName(MixerState mixer, String? deviceId) {
+    if (deviceId == null) return 'No camera selected';
+    return mixer.cameras.where((c) => c.deviceId == deviceId).firstOrNull?.name ?? 'No camera selected';
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final MixerState mixer = session.mixer!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (session.engine != EngineStatus.connected)
-          const _Banner('Reconnecting to the mixer engine…'),
+        _StatusBar(session: session),
+        if (session.engine != EngineStatus.connected) const _Notice('Reconnecting to the mixer engine…'),
         Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _Monitor(
-                            label: 'PREVIEW',
-                            frameKey: 'preview',
-                            color: _previewGreen,
-                            caption: _cameraName(mixer, mixer.preview),
-                          ),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.md,
+              AppSpacing.lg,
+              AppSpacing.lg,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // Preview | transitions | Program: the biggest things on screen.
+                Expanded(
+                  flex: 7,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        child: _Monitor(
+                          tally: 'PVW',
+                          color: _pvw,
+                          frameKey: 'preview',
+                          caption: cameraName(mixer, mixer.preview),
+                          live: false,
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        _Transitions(
-                          fadeToBlack: mixer.fadeToBlack,
-                          autoMs: autoMs,
-                          onAutoMsChanged: onAutoMsChanged,
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      _TransitionColumn(
+                        fadeToBlack: mixer.fadeToBlack,
+                        autoMs: autoMs,
+                        onAutoMsChanged: onAutoMsChanged,
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: _Monitor(
+                          tally: 'PGM',
+                          color: _pgm,
+                          frameKey: 'program',
+                          caption: mixer.fadeToBlack ? 'Faded to black' : cameraName(mixer, mixer.program),
+                          live: !mixer.live.isOff,
+                          lowerThird: mixer.lowerThirdVisible
+                              ? (mixer.lowerThirdTitle, mixer.lowerThirdSubtitle)
+                              : null,
                         ),
-                        const SizedBox(width: AppSpacing.md),
-                        Expanded(
-                          child: _Monitor(
-                            label: mixer.live.isOff ? 'PROGRAM' : 'PROGRAM · ON AIR',
-                            frameKey: 'program',
-                            color: _programRed,
-                            caption: mixer.fadeToBlack ? 'Faded to black' : _cameraName(mixer, mixer.program),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Expanded(child: _Multiview(mixer: mixer)),
-                  ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.lg),
-              SizedBox(width: 320, child: _SidePanel(session: session)),
-            ],
+                const SizedBox(height: AppSpacing.md),
+                Expanded(flex: 3, child: _Multiview(mixer: mixer)),
+                const SizedBox(height: AppSpacing.md),
+                SizedBox(height: 184, child: _Console(session: session)),
+              ],
+            ),
           ),
         ),
       ],
     );
   }
+}
 
-  static String _cameraName(MixerState mixer, String? deviceId) {
-    if (deviceId == null) return 'No camera';
-    return mixer.cameras.where((c) => c.deviceId == deviceId).firstOrNull?.name ?? 'No camera';
+class _Panel extends StatelessWidget {
+  const _Panel({required this.child, this.title, this.trailing});
+
+  final Widget child;
+  final String? title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: AppColors.studioPanel,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.studioLine),
+      ),
+      child: title == null
+          ? child
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      title!,
+                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: AppColors.studioMuted,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const Spacer(),
+                    ?trailing,
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Expanded(child: child),
+              ],
+            ),
+    );
   }
 }
 
-class _Banner extends StatelessWidget {
-  const _Banner(this.message);
+class _Notice extends StatelessWidget {
+  const _Notice(this.message);
 
   final String message;
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
     return Container(
-      margin: const EdgeInsets.only(bottom: AppSpacing.md),
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      color: scheme.tertiaryContainer,
-      child: Text(message, style: TextStyle(color: scheme.onTertiaryContainer)),
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.lg,
+        vertical: AppSpacing.sm,
+      ),
+      color: AppColors.studioWarn.withValues(alpha: 0.14),
+      child: Row(
+        children: [
+          const Icon(Icons.sync, size: 16, color: AppColors.studioWarn),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            message,
+            style: const TextStyle(
+              color: AppColors.studioWarn,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
 
-class _Monitor extends ConsumerWidget {
-  const _Monitor({required this.label, required this.frameKey, required this.color, required this.caption});
+// ---------------------------------------------------------------------------
+// Status bar: on-air timecode, stream health, engine, and the main action.
 
-  final String label;
-  final String frameKey;
-  final Color color;
-  final String caption;
+class _StatusBar extends ConsumerWidget {
+  const _StatusBar({required this.session});
+
+  final StudioSession session;
+
+  static String _timecode(int ms) {
+    final Duration d = Duration(milliseconds: ms);
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
+  }
+
+  Future<void> _stop(BuildContext context, WidgetRef ref) async {
+    final bool confirmed = await showAdminConfirmDialog(
+      context,
+      title: 'Stop the live stream?',
+      message: 'Members, Facebook and YouTube will stop receiving the programme.',
+      confirmLabel: 'Stop',
+      isDestructive: true,
+    );
+    if (confirmed) await ref.read(studioControllerProvider.notifier).stopLive();
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final Uint8List? jpeg = ref.watch(studioFramesProvider.select((frames) => frames[frameKey]));
+    final MixerState mixer = session.mixer!;
+    final MixerLive live = mixer.live;
     final TextTheme text = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              color: color,
-              child: Text(label, style: text.labelMedium?.copyWith(color: Colors.white, fontWeight: FontWeight.w800)),
+    final bool isLive = live.state == 'live';
+    final bool connecting = live.state == 'connecting' || live.state == 'reconnecting';
+    final Color stateColor = isLive ? _pgm : (connecting ? AppColors.studioWarn : AppColors.studioMuted);
+    final String stateLabel = isLive
+        ? 'ON AIR'
+        : (connecting ? (live.state == 'connecting' ? 'CONNECTING' : 'RECONNECTING') : 'OFF AIR');
+    const TextStyle tabular = TextStyle(
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+
+    return Container(
+      height: 72,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+      decoration: const BoxDecoration(
+        color: AppColors.studioPanel,
+        border: Border(bottom: BorderSide(color: AppColors.studioLine)),
+      ),
+      child: Row(
+        children: [
+          // The tally lamp and timecode: the one thing readable from across the booth.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: isLive ? _pgm : Colors.transparent,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: stateColor, width: 1.5),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(child: Text(caption, style: text.bodyMedium, overflow: TextOverflow.ellipsis)),
-          ],
-        ),
-        const SizedBox(height: 4),
-        DecoratedBox(
-          decoration: BoxDecoration(border: Border.all(color: color, width: 3)),
-          child: AspectRatio(aspectRatio: 16 / 9, child: _Picture(jpeg: jpeg)),
-        ),
-      ],
+            child: Row(
+              children: [
+                Icon(
+                  Icons.circle,
+                  size: 10,
+                  color: isLive ? Colors.white : stateColor,
+                ),
+                const SizedBox(width: 8),
+                Text(
+                  stateLabel,
+                  style: text.labelLarge?.copyWith(
+                    color: isLive ? Colors.white : stateColor,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Text(
+            _timecode(isLive ? live.sinceMs : 0),
+            style: text.headlineSmall
+                ?.merge(tabular)
+                .copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: isLive ? AppColors.studioInk : AppColors.studioMuted,
+                ),
+          ),
+          const SizedBox(width: AppSpacing.xl),
+          // Stream health; scrolls sideways rather than squeezing Go Live on narrow windows.
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _Stat(
+                    label: 'Bitrate',
+                    value: isLive ? '${live.kbps} kbps' : '—',
+                  ),
+                  _Stat(
+                    label: 'Dropped',
+                    value: isLive ? '${live.droppedFrames}' : '—',
+                    warn: live.droppedFrames > 0,
+                  ),
+                  _Stat(
+                    label: 'Output',
+                    value: '${mixer.output.height}p · ${mixer.output.videoKbps}k',
+                  ),
+                  _Stat(
+                    label: 'Engine',
+                    value:
+                        '${(mixer.encoder ?? '?').toUpperCase()}${mixer.cpuPct == null ? '' : ' · ${mixer.cpuPct!.toStringAsFixed(0)}% CPU'}',
+                  ),
+                  _Stat(
+                    label: 'Cameras',
+                    value: '${mixer.cameras.where((c) => c.connected).length} of ${mixer.cameras.length}',
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          SizedBox(
+            height: 48,
+            width: 168,
+            child: live.isOff
+                ? FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _pgm,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      textStyle: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                      ),
+                    ),
+                    icon: session.requestingLive
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Icon(Icons.sensors),
+                    label: const Text('Go live'),
+                    onPressed: session.requestingLive ? null : ref.read(studioControllerProvider.notifier).goLive,
+                  )
+                : OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _pgm,
+                      side: const BorderSide(color: _pgm, width: 1.5),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      textStyle: text.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    icon: const Icon(Icons.stop_circle_outlined),
+                    label: const Text('Stop stream'),
+                    onPressed: () => _stop(context, ref),
+                  ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat({required this.label, required this.value, this.warn = false});
+
+  final String label;
+  final String value;
+  final bool warn;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(right: AppSpacing.xl),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: text.bodySmall?.copyWith(color: AppColors.studioMuted),
+          ),
+          Text(
+            value,
+            style: text.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: warn ? AppColors.studioWarn : AppColors.studioInk,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Monitors
+
+class _Monitor extends ConsumerWidget {
+  const _Monitor({
+    required this.tally,
+    required this.color,
+    required this.frameKey,
+    required this.caption,
+    required this.live,
+    this.lowerThird,
+  });
+
+  final String tally;
+  final Color color;
+  final String frameKey;
+  final String caption;
+  final bool live;
+  final (String, String)? lowerThird;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final Uint8List? jpeg = ref.watch(
+      studioFramesProvider.select((frames) => frames[frameKey]),
+    );
+    final TextTheme text = Theme.of(context).textTheme;
+    return LayoutBuilder(
+      builder: (context, c) {
+        const double captionH = 36;
+        final double w = (c.maxHeight - captionH) * 16 / 9 < c.maxWidth
+            ? (c.maxHeight - captionH) * 16 / 9
+            : c.maxWidth;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: w,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: AspectRatio(
+                      aspectRatio: 16 / 9,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: color, width: 3),
+                          // The tally glow: the program monitor visibly "burns" while on air.
+                          boxShadow: live
+                              ? [
+                                  BoxShadow(
+                                    color: color.withValues(alpha: 0.45),
+                                    blurRadius: 18,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(5),
+                          child: _Picture(jpeg: jpeg),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        tally,
+                        style: text.labelMedium?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AppSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        caption,
+                        style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (lowerThird != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.railAccent),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          'Lower third on',
+                          style: text.labelSmall?.copyWith(
+                            color: AppColors.railAccent,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -322,9 +785,12 @@ class _Monitor extends ConsumerWidget {
 /// straight to a [ui.Image] (no ImageCache churn at 30 fps); if frames arrive
 /// faster than they decode, only the newest waiting one is decoded next.
 class _Picture extends StatefulWidget {
-  const _Picture({required this.jpeg});
+  const _Picture({required this.jpeg, this.compact = false});
 
   final Uint8List? jpeg;
+
+  /// Small tiles show only the icon; their own label says what's wrong.
+  final bool compact;
 
   @override
   State<_Picture> createState() => _PictureState();
@@ -388,14 +854,32 @@ class _PictureState extends State<_Picture> {
     return ColoredBox(
       color: Colors.black,
       child: image == null
-          ? const Center(child: Text('No picture', style: TextStyle(color: Colors.white54)))
+          ? Center(
+              child: widget.compact
+                  ? const Icon(Icons.videocam_off_outlined, color: AppColors.studioLine, size: 22)
+                  : const Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.videocam_off_outlined, color: AppColors.studioLine, size: 28),
+                        SizedBox(height: 6),
+                        Text('No signal', style: TextStyle(color: AppColors.studioMuted)),
+                      ],
+                    ),
+            )
           : RawImage(image: image, fit: BoxFit.contain),
     );
   }
 }
 
-class _Transitions extends ConsumerWidget {
-  const _Transitions({required this.fadeToBlack, required this.autoMs, required this.onAutoMsChanged});
+// ---------------------------------------------------------------------------
+// Transitions: the column between the monitors, like a switcher's T-bar area.
+
+class _TransitionColumn extends ConsumerWidget {
+  const _TransitionColumn({
+    required this.fadeToBlack,
+    required this.autoMs,
+    required this.onAutoMsChanged,
+  });
 
   final bool fadeToBlack;
   final int autoMs;
@@ -406,49 +890,145 @@ class _Transitions extends ConsumerWidget {
     final controller = ref.read(studioControllerProvider.notifier);
     final TextTheme text = Theme.of(context).textTheme;
     return SizedBox(
-      width: 132,
+      width: 148,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
         children: [
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: _programRed, minimumSize: const Size(0, 52)),
+          _SwitcherKey(
+            label: 'CUT',
+            hint: 'Space',
+            color: _pgm,
             onPressed: controller.cut,
-            child: const Text('CUT'),
+            tall: true,
           ),
           const SizedBox(height: AppSpacing.sm),
-          FilledButton.tonal(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 52)),
+          _SwitcherKey(
+            label: 'AUTO',
+            hint: 'Enter',
+            color: AppColors.railAccent,
             onPressed: () => controller.auto(durationMs: autoMs),
-            child: const Text('AUTO'),
-          ),
-          DropdownButton<int>(
-            value: autoMs,
-            isExpanded: true,
-            items: const [
-              DropdownMenuItem(value: 300, child: Text('0.3 s fade')),
-              DropdownMenuItem(value: 800, child: Text('0.8 s fade')),
-              DropdownMenuItem(value: 1500, child: Text('1.5 s fade')),
-            ],
-            onChanged: (ms) => onAutoMsChanged(ms!),
+            tall: true,
           ),
           const SizedBox(height: AppSpacing.sm),
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              backgroundColor: fadeToBlack ? Colors.black : null,
-              foregroundColor: fadeToBlack ? Colors.white : null,
+          Text(
+            'Fade length',
+            style: text.bodySmall?.copyWith(color: AppColors.studioMuted),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 4),
+          SegmentedButton<int>(
+            showSelectedIcon: false,
+            style: SegmentedButton.styleFrom(
+              backgroundColor: AppColors.studioRaised,
+              foregroundColor: AppColors.studioMuted,
+              selectedBackgroundColor: AppColors.railAccent,
+              selectedForegroundColor: AppColors.studioGround,
+              side: const BorderSide(color: AppColors.studioLine),
+              visualDensity: VisualDensity.compact,
+              padding: EdgeInsets.zero,
             ),
+            segments: const [
+              ButtonSegment(value: 300, label: Text('0.3')),
+              ButtonSegment(value: 800, label: Text('0.8')),
+              ButtonSegment(value: 1500, label: Text('1.5')),
+            ],
+            selected: {autoMs},
+            onSelectionChanged: (s) => onAutoMsChanged(s.first),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          _SwitcherKey(
+            label: fadeToBlack ? 'UNFADE' : 'FTB',
+            hint: 'Fade to black',
+            color: fadeToBlack ? AppColors.studioWarn : AppColors.studioMuted,
+            active: fadeToBlack,
             onPressed: () => controller.fadeToBlack(on: !fadeToBlack),
-            child: Text(fadeToBlack ? 'UN-FADE' : 'FADE TO BLACK', textAlign: TextAlign.center),
           ),
           const SizedBox(height: AppSpacing.sm),
-          Text('Space: CUT\nEnter: AUTO\n1–9: preview', style: text.bodySmall, textAlign: TextAlign.center),
+          Text(
+            '1–9 picks Preview',
+            style: text.bodySmall?.copyWith(color: AppColors.studioMuted),
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );
   }
 }
+
+/// A hardware-switcher style key: dark cap, coloured legend, lit when active.
+class _SwitcherKey extends StatefulWidget {
+  const _SwitcherKey({
+    required this.label,
+    required this.hint,
+    required this.color,
+    required this.onPressed,
+    this.tall = false,
+    this.active = false,
+  });
+
+  final String label;
+  final String hint;
+  final Color color;
+  final VoidCallback onPressed;
+  final bool tall;
+  final bool active;
+
+  @override
+  State<_SwitcherKey> createState() => _SwitcherKeyState();
+}
+
+class _SwitcherKeyState extends State<_SwitcherKey> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool lit = widget.active || _down;
+    return Tooltip(
+      message: widget.hint,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        child: GestureDetector(
+          onTapDown: (_) => setState(() => _down = true),
+          onTapCancel: () => setState(() => _down = false),
+          onTapUp: (_) {
+            setState(() => _down = false);
+            widget.onPressed();
+          },
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 90),
+            height: widget.tall ? 56 : 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: lit ? widget.color : AppColors.studioRaised,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: widget.color, width: 1.5),
+              boxShadow: lit
+                  ? [
+                      BoxShadow(
+                        color: widget.color.withValues(alpha: 0.4),
+                        blurRadius: 12,
+                        offset: const Offset(0, 2),
+                      ),
+                    ]
+                  : null,
+            ),
+            child: Text(
+              widget.label,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+                color: lit ? AppColors.studioGround : widget.color,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Multiview
 
 class _Multiview extends ConsumerWidget {
   const _Multiview({required this.mixer});
@@ -457,38 +1037,64 @@ class _Multiview extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final TextTheme text = Theme.of(context).textTheme;
     if (mixer.cameras.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('No cameras yet', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: AppSpacing.xs),
-            const Text('Use "Add camera" and scan the code with the Awaken Camera app on a phone.'),
-          ],
+      return _Panel(
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.phone_android,
+                color: AppColors.studioMuted,
+                size: 32,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'No cameras yet',
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Choose “Add camera” below and scan the code with the Awaken Camera app.',
+                style: text.bodyMedium?.copyWith(color: AppColors.studioMuted),
+              ),
+            ],
+          ),
         ),
       );
     }
-    return GridView.builder(
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 260,
-        mainAxisSpacing: AppSpacing.md,
-        crossAxisSpacing: AppSpacing.md,
-        childAspectRatio: 1.15,
-      ),
-      itemCount: mixer.cameras.length,
-      itemBuilder: (context, index) => _CameraTile(
-        number: index + 1,
-        camera: mixer.cameras[index],
-        isProgram: mixer.cameras[index].deviceId == mixer.program,
-        isPreview: mixer.cameras[index].deviceId == mixer.preview,
-      ),
+    return LayoutBuilder(
+      builder: (context, c) {
+        // One row of tiles sized to the height available; scroll sideways past ~6.
+        final double tileH = c.maxHeight;
+        final double tileW = (tileH - 44) * 16 / 9;
+        return ListView.separated(
+          scrollDirection: Axis.horizontal,
+          itemCount: mixer.cameras.length,
+          separatorBuilder: (context, index) => const SizedBox(width: AppSpacing.md),
+          itemBuilder: (context, index) => SizedBox(
+            width: tileW.clamp(160, 420),
+            child: _CameraTile(
+              number: index + 1,
+              camera: mixer.cameras[index],
+              isProgram: mixer.cameras[index].deviceId == mixer.program,
+              isPreview: mixer.cameras[index].deviceId == mixer.preview,
+            ),
+          ),
+        );
+      },
     );
   }
 }
 
 class _CameraTile extends ConsumerWidget {
-  const _CameraTile({required this.number, required this.camera, required this.isProgram, required this.isPreview});
+  const _CameraTile({
+    required this.number,
+    required this.camera,
+    required this.isProgram,
+    required this.isPreview,
+  });
 
   final int number;
   final MixerCamera camera;
@@ -497,29 +1103,30 @@ class _CameraTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final Uint8List? jpeg = ref.watch(studioFramesProvider.select((frames) => frames[camera.deviceId]));
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Uint8List? jpeg = ref.watch(
+      studioFramesProvider.select((frames) => frames[camera.deviceId]),
+    );
     final TextTheme text = Theme.of(context).textTheme;
-    final Color border = isProgram
-        ? _programRed
-        : isPreview
-            ? _previewGreen
-            : scheme.outlineVariant;
-    final String details = [
-      if (!camera.connected) 'Disconnected',
-      if (camera.batteryPct != null) '${camera.batteryPct}%',
-      if (camera.tempC != null) '${camera.tempC!.toStringAsFixed(0)}°C',
-      if (camera.tier == 'high') 'HQ' else 'LQ',
-    ].join(' · ');
+    final Color edge = isProgram ? _pgm : (isPreview ? _pvw : AppColors.studioLine);
+    final bool hot = (camera.tempC ?? 0) >= 42;
+    final bool lowBattery = (camera.batteryPct ?? 100) <= 15;
     // -60 dB (silence) .. 0 dB (full scale).
     final double level = (((camera.audioLevelDb ?? -60) + 60) / 60).clamp(0, 1);
 
     return Opacity(
-      opacity: camera.connected ? 1 : 0.5,
-      child: InkWell(
-        onTap: () => ref.read(studioControllerProvider.notifier).setPreview(camera.deviceId),
-        child: DecoratedBox(
-          decoration: BoxDecoration(border: Border.all(color: border, width: isProgram || isPreview ? 3 : 1)),
+      opacity: camera.connected ? 1 : 0.55,
+      child: Material(
+        color: AppColors.studioPanel,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(8),
+          side: BorderSide(
+            color: edge,
+            width: isProgram || isPreview ? 2.5 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => ref.read(studioControllerProvider.notifier).setPreview(camera.deviceId),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -527,28 +1134,95 @@ class _CameraTile extends ConsumerWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    _Picture(jpeg: jpeg),
+                    _Picture(jpeg: jpeg, compact: true),
                     Positioned(
                       left: 6,
                       top: 6,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        color: Colors.black54,
-                        child: Text('$number', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                        width: 24,
+                        height: 24,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: isProgram || isPreview ? edge : Colors.black54,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                        child: Text(
+                          '$number',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                       ),
+                    ),
+                    if (!camera.connected)
+                      const Center(
+                        child: Text(
+                          'Disconnected',
+                          style: TextStyle(
+                            color: AppColors.studioWarn,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    // Audio meter on the right edge: green, amber near clipping.
+                    Positioned(
+                      right: 4,
+                      top: 6,
+                      bottom: 6,
+                      width: 5,
+                      child: _Meter(level: level),
                     ),
                   ],
                 ),
               ),
-              LinearProgressIndicator(value: level, minHeight: 4),
-              Padding(
-                padding: const EdgeInsets.all(6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(camera.name, style: text.bodyMedium, overflow: TextOverflow.ellipsis),
-                    Text(details, style: text.bodySmall, overflow: TextOverflow.ellipsis),
-                  ],
+              SizedBox(
+                height: 40,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          camera.name,
+                          style: text.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      if (camera.batteryPct != null) ...[
+                        Icon(
+                          lowBattery ? Icons.battery_alert : Icons.battery_std,
+                          size: 14,
+                          color: lowBattery ? AppColors.studioWarn : AppColors.studioMuted,
+                        ),
+                        Text(
+                          '${camera.batteryPct}%',
+                          style: text.bodySmall?.copyWith(
+                            color: lowBattery ? AppColors.studioWarn : AppColors.studioMuted,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      if (camera.tempC != null) ...[
+                        Text(
+                          '${camera.tempC!.toStringAsFixed(0)}°',
+                          style: text.bodySmall?.copyWith(
+                            color: hot ? AppColors.studioWarn : AppColors.studioMuted,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(
+                        camera.tier == 'high' ? 'HQ' : 'LQ',
+                        style: text.labelSmall?.copyWith(
+                          color: camera.tier == 'high' ? AppColors.railAccent : AppColors.studioMuted,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
@@ -559,16 +1233,43 @@ class _CameraTile extends ConsumerWidget {
   }
 }
 
-class _SidePanel extends ConsumerStatefulWidget {
-  const _SidePanel({required this.session});
+class _Meter extends StatelessWidget {
+  const _Meter({required this.level});
+
+  final double level;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(3),
+      child: ColoredBox(
+        color: Colors.black54,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: FractionallySizedBox(
+            heightFactor: level,
+            widthFactor: 1,
+            child: ColoredBox(color: level > 0.9 ? AppColors.studioWarn : _pvw),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Console: lower third, audio, output, cameras.
+
+class _Console extends ConsumerStatefulWidget {
+  const _Console({required this.session});
 
   final StudioSession session;
 
   @override
-  ConsumerState<_SidePanel> createState() => _SidePanelState();
+  ConsumerState<_Console> createState() => _ConsoleState();
 }
 
-class _SidePanelState extends ConsumerState<_SidePanel> {
+class _ConsoleState extends ConsumerState<_Console> {
   final TextEditingController _title = TextEditingController();
   final TextEditingController _subtitle = TextEditingController();
 
@@ -584,15 +1285,20 @@ class _SidePanelState extends ConsumerState<_SidePanel> {
     final String? name = await showDialog<String>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Add camera'),
+        title: const Text('Add a camera'),
         content: TextField(
           controller: controller,
           autofocus: true,
-          decoration: const InputDecoration(labelText: 'Camera name'),
+          decoration: const InputDecoration(
+            labelText: 'Camera name, e.g. Pulpit or Wide',
+          ),
           onSubmitted: (value) => Navigator.of(context).pop(value),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
             onPressed: () => Navigator.of(context).pop(controller.text),
@@ -607,169 +1313,248 @@ class _SidePanelState extends ConsumerState<_SidePanel> {
     }
   }
 
-  Future<void> _stop() async {
-    final bool confirmed = await showAdminConfirmDialog(
-      context,
-      title: 'Stop the live stream?',
-      message: 'Members, Facebook and YouTube will stop receiving the programme.',
-      confirmLabel: 'Stop',
-      isDestructive: true,
-    );
-    if (confirmed) await ref.read(studioControllerProvider.notifier).stopLive();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final StudioSession session = widget.session;
-    final MixerState mixer = session.mixer!;
+    final MixerState mixer = widget.session.mixer!;
     final controller = ref.read(studioControllerProvider.notifier);
-    final TextTheme text = Theme.of(context).textTheme;
     final bool live = !mixer.live.isOff;
-    final int presetIndex = outputPresets.indexWhere((p) => p.output.sameAs(mixer.output));
+    final int presetIndex = outputPresets.indexWhere(
+      (p) => p.output.sameAs(mixer.output),
+    );
+    final TextTheme text = Theme.of(context).textTheme;
 
-    return ListView(
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _GoLiveCard(
-          live: mixer.live,
-          requesting: session.requestingLive,
-          onGoLive: controller.goLive,
-          onStop: _stop,
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Text('Output quality', style: text.titleSmall),
-        DropdownButtonFormField<int>(
-          isExpanded: true,
-          initialValue: presetIndex < 0 ? null : presetIndex,
-          hint: Text('${mixer.output.width}x${mixer.output.height} · ${mixer.output.videoKbps}k'),
-          decoration: InputDecoration(
-            helperText: live ? 'Stop the stream to change quality.' : 'Use the home-link preset until the server moves to church.',
-          ),
-          items: [
-            for (int i = 0; i < outputPresets.length; i++)
-              DropdownMenuItem(value: i, child: Text(outputPresets[i].label)),
-          ],
-          onChanged: live ? null : (i) => controller.output(outputPresets[i!].output),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Text('Audio', style: text.titleSmall),
-        DropdownButtonFormField<String>(
-          isExpanded: true,
-          initialValue: mixer.audioSource,
-          items: [
-            const DropdownMenuItem(value: 'program', child: Text('Follow the program camera')),
-            for (final camera in mixer.cameras)
-              DropdownMenuItem(value: camera.deviceId, child: Text('Always ${camera.name}')),
-            const DropdownMenuItem(value: 'none', child: Text('Muted')),
-          ],
-          onChanged: (source) => controller.audio(source: source!),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Text('Lower third', style: text.titleSmall),
-        TextField(controller: _title, decoration: const InputDecoration(labelText: 'Title, e.g. Pastor John')),
-        TextField(controller: _subtitle, decoration: const InputDecoration(labelText: 'Subtitle, e.g. Sunday Service')),
-        const SizedBox(height: AppSpacing.sm),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton.tonal(
-                style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                onPressed: () => controller.lowerThird(
-                  visible: true,
-                  title: _title.text.trim(),
-                  subtitle: _subtitle.text.trim(),
+        Expanded(
+          flex: 5,
+          child: _Panel(
+            title: 'Lower third',
+            trailing: mixer.lowerThirdVisible
+                ? Text(
+                    'On air',
+                    style: text.labelMedium?.copyWith(
+                      color: AppColors.railAccent,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  )
+                : null,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    children: [
+                      TextField(
+                        style: Theme.of(context).textTheme.bodyMedium,
+                        controller: _title,
+                        decoration: const InputDecoration(
+                          hintText: 'Name, e.g. Pastor John',
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      TextField(
+                        style: Theme.of(context).textTheme.bodyMedium,
+                        controller: _subtitle,
+                        decoration: const InputDecoration(
+                          hintText: 'Line two, e.g. Sunday Service',
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Text(mixer.lowerThirdVisible ? 'Update' : 'Show'),
-              ),
+                const SizedBox(width: AppSpacing.sm),
+                SizedBox(
+                  width: 104,
+                  child: Column(
+                    children: [
+                      _ConsoleButton(
+                        label: mixer.lowerThirdVisible ? 'Update' : 'Show',
+                        filled: true,
+                        onPressed: () => controller.lowerThird(
+                          visible: true,
+                          title: _title.text.trim(),
+                          subtitle: _subtitle.text.trim(),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      _ConsoleButton(
+                        label: 'Hide',
+                        onPressed: mixer.lowerThirdVisible
+                            ? () => controller.lowerThird(
+                                visible: false,
+                                title: mixer.lowerThirdTitle,
+                                subtitle: mixer.lowerThirdSubtitle,
+                              )
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
-                onPressed: mixer.lowerThirdVisible
-                    ? () => controller.lowerThird(
-                          visible: false,
-                          title: mixer.lowerThirdTitle,
-                          subtitle: mixer.lowerThirdSubtitle,
-                        )
-                    : null,
-                child: const Text('Hide'),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Text('Cameras', style: text.titleSmall),
-        const SizedBox(height: AppSpacing.xs),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
-          icon: const Icon(Icons.qr_code_2),
-          label: const Text('Add camera'),
-          onPressed: () => _addCamera(mixer.cameras.length),
-        ),
-        if (mixer.encoder != null || mixer.cpuPct != null) ...[
-          const SizedBox(height: AppSpacing.lg),
-          Text(
-            'Engine: ${mixer.encoder ?? '?'} encoder'
-            '${mixer.cpuPct == null ? '' : ' · CPU ${mixer.cpuPct!.toStringAsFixed(0)}%'}',
-            style: text.bodySmall,
           ),
-        ],
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          flex: 3,
+          child: _Panel(
+            title: 'Audio',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<String>(
+                  isExpanded: true,
+                  dropdownColor: AppColors.studioRaised,
+                  initialValue: mixer.audioSource,
+                  items: [
+                    const DropdownMenuItem(
+                      value: 'program',
+                      child: Text('Follow the Program camera'),
+                    ),
+                    for (final camera in mixer.cameras)
+                      DropdownMenuItem(
+                        value: camera.deviceId,
+                        child: Text('Always ${camera.name}'),
+                      ),
+                    const DropdownMenuItem(value: 'none', child: Text('Muted')),
+                  ],
+                  onChanged: (source) => controller.audio(source: source!),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  mixer.audioSource == 'none' ? 'The stream is silent.' : 'The camera’s microphone feeds the stream.',
+                  style: text.bodySmall?.copyWith(
+                    color: mixer.audioSource == 'none' ? AppColors.studioWarn : AppColors.studioMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        Expanded(
+          flex: 3,
+          child: _Panel(
+            title: 'Output quality',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                DropdownButtonFormField<int>(
+                  isExpanded: true,
+                  dropdownColor: AppColors.studioRaised,
+                  initialValue: presetIndex < 0 ? null : presetIndex,
+                  hint: Text(
+                    '${mixer.output.width}x${mixer.output.height} · ${mixer.output.videoKbps}k',
+                  ),
+                  items: [
+                    for (int i = 0; i < outputPresets.length; i++)
+                      DropdownMenuItem(
+                        value: i,
+                        child: Text(outputPresets[i].label),
+                      ),
+                  ],
+                  onChanged: live ? null : (i) => controller.output(outputPresets[i!].output),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Text(
+                  live
+                      ? 'Stop the stream to change quality.'
+                      : 'Use a Home link preset until the server moves to church.',
+                  style: text.bodySmall?.copyWith(color: AppColors.studioMuted),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: AppSpacing.md),
+        SizedBox(
+          width: 190,
+          child: _Panel(
+            title: 'Cameras',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _ConsoleButton(
+                  label: 'Add camera',
+                  icon: Icons.qr_code_2,
+                  filled: true,
+                  onPressed: () => _addCamera(mixer.cameras.length),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                Flexible(
+                  child: Text(
+                    'Phones on the same Wi-Fi scan the code in Awaken Camera.',
+                    overflow: TextOverflow.fade,
+                    style: text.bodySmall?.copyWith(
+                      color: AppColors.studioMuted,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ],
     );
   }
 }
 
-class _GoLiveCard extends StatelessWidget {
-  const _GoLiveCard({required this.live, required this.requesting, required this.onGoLive, required this.onStop});
+class _ConsoleButton extends StatelessWidget {
+  const _ConsoleButton({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.filled = false,
+  });
 
-  final MixerLive live;
-  final bool requesting;
-  final VoidCallback onGoLive;
-  final VoidCallback onStop;
-
-  static String _elapsed(int ms) {
-    final Duration d = Duration(milliseconds: ms);
-    String two(int n) => n.toString().padLeft(2, '0');
-    return '${two(d.inHours)}:${two(d.inMinutes % 60)}:${two(d.inSeconds % 60)}';
-  }
+  final String label;
+  final IconData? icon;
+  final VoidCallback? onPressed;
+  final bool filled;
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme text = Theme.of(context).textTheme;
-    final String status = switch (live.state) {
-      'live' => 'LIVE · ${_elapsed(live.sinceMs)} · ${live.kbps} kbps'
-          '${live.droppedFrames > 0 ? ' · ${live.droppedFrames} dropped' : ''}',
-      'connecting' => 'Connecting to the server…',
-      'reconnecting' => 'Reconnecting to the server…',
-      _ => 'Not live',
-    };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (live.isOff)
-          FilledButton.icon(
-            style: FilledButton.styleFrom(backgroundColor: _programRed, minimumSize: const Size(0, 64)),
-            icon: requesting
-                ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.sensors),
-            label: const Text('GO LIVE'),
-            onPressed: requesting ? null : onGoLive,
-          )
-        else
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 64),
-              foregroundColor: _programRed,
-              side: const BorderSide(color: _programRed, width: 2),
+    final ButtonStyle style = filled
+        ? FilledButton.styleFrom(
+            backgroundColor: AppColors.railAccent,
+            foregroundColor: AppColors.studioGround,
+            disabledBackgroundColor: AppColors.studioRaised,
+            minimumSize: const Size(0, 40),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
             ),
-            icon: const Icon(Icons.stop_circle_outlined),
-            label: const Text('STOP'),
-            onPressed: onStop,
-          ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(status, style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w700), textAlign: TextAlign.center),
-      ],
-    );
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          )
+        : OutlinedButton.styleFrom(
+            foregroundColor: AppColors.studioInk,
+            side: const BorderSide(color: AppColors.studioLine),
+            minimumSize: const Size(0, 40),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+            ),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          );
+    final Widget child = icon == null
+        ? Text(label, maxLines: 1, overflow: TextOverflow.ellipsis)
+        : Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 18),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          );
+    return filled
+        ? FilledButton(style: style, onPressed: onPressed, child: child)
+        : OutlinedButton(style: style, onPressed: onPressed, child: child);
   }
 }
 
@@ -781,28 +1566,38 @@ class _PairingDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Pair "${pairing.name}"'),
+      title: Text('Pair “${pairing.name}”'),
       content: SizedBox(
-        width: 360,
+        width: 380,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ColoredBox(
-              color: Colors.white,
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: QrImageView(data: pairing.url, size: 240),
             ),
             const SizedBox(height: AppSpacing.md),
             const Text(
-              'On the phone, open Awaken Camera, tap "Scan pairing code" and point it at this code. '
+              'On the phone, open Awaken Camera, tap Scan QR code and point it at this code. '
               'The phone must be on the same Wi-Fi as this computer.',
             ),
             const SizedBox(height: AppSpacing.sm),
-            SelectableText(pairing.url, style: Theme.of(context).textTheme.bodySmall),
+            SelectableText(
+              pairing.url,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           ],
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Done'),
+        ),
       ],
     );
   }

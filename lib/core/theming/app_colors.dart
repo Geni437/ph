@@ -74,6 +74,19 @@ abstract final class AppColors {
   static const Color railHover = Color(0x14F1ECE3); // ivory @ 8%
   static const Color railAccent = Color(0xFFC2DD3B); // lime
 
+  // --- Studio control room: always dark (operators work in a dim booth during
+  // the service), tinted from the brand olive rather than neutral black.
+  // Tally colours follow broadcast convention: red = program, green = preview.
+  static const Color studioGround = Color(0xFF0F120E);
+  static const Color studioPanel = Color(0xFF171B15);
+  static const Color studioRaised = Color(0xFF20251C);
+  static const Color studioLine = Color(0xFF2E3529);
+  static const Color studioInk = Color(0xFFE9EBE3);
+  static const Color studioMuted = Color(0xFF9AA190);
+  static const Color tallyProgram = Color(0xFFE5484D);
+  static const Color tallyPreview = Color(0xFF3DB26B);
+  static const Color studioWarn = Color(0xFFE3B25C);
+
   // --- Light (primary/default) palette — ivory surfaces with the olive/
   // teal brand family, straight from the original Awaken rebrand. ---
   static const Color lightBg = Color(0xFFFAF7F2);
