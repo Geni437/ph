@@ -39,8 +39,14 @@ function refuse(socket: Duplex, status: number, text: string) {
   setTimeout(() => socket.destroy(), 1000).unref();
 }
 
-/** Only the newest connection per stream key publishes; an older one is closed. */
-const active = new Map<string, { ws: WebSocket; ffmpeg: ChildProcess }>();
+/**
+ * Only the newest connection per stream key publishes; an older one is closed.
+ * `gone` resolves once that connection has fully let go of the relay (its
+ * FFmpeg exited, or it gave up before spawning one), so a replacement can wait
+ * for it. Waiting on the previous entry's `gone` chains A -> B -> C correctly.
+ */
+type Entry = { ws: WebSocket; ffmpeg: ChildProcess | null; gone: Promise<void> };
+const active = new Map<string, Entry>();
 
 export function attachLiveIngest(server: Server, log: { info: (o: object, m: string) => void; warn: (o: object, m: string) => void }) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
@@ -70,29 +76,30 @@ export function attachLiveIngest(server: Server, log: { info: (o: object, m: str
   });
 }
 
-/** Resolves when `child` has exited, or after `ms` regardless. */
-function exited(child: ChildProcess, ms: number): Promise<void> {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
-  return new Promise((resolve) => {
-    const timer = setTimeout(resolve, ms);
-    child.once('exit', () => {
-      clearTimeout(timer);
-      resolve();
-    });
-  });
-}
-
 async function startIngest(ws: WebSocket, key: string, log: { info: (o: object, m: string) => void; warn: (o: object, m: string) => void }) {
   ws.on('error', () => {}); // Also surfaces as 'close'; must not be unhandled.
+  // Created at once so frames that arrive while we wait (the FLV header and
+  // codec configs come first) are held, with back-pressure, not dropped.
+  const stream = createWebSocketStream(ws);
+  stream.on('error', () => {});
+
+  let markGone!: () => void;
+  const entry: Entry = { ws, ffmpeg: null, gone: new Promise<void>((r) => (markGone = r)) };
   const previous = active.get(key);
+  active.set(key, entry);
   if (previous) {
     // The relay refuses a second publisher on the same key, so the old one
     // must be gone before the new FFmpeg connects (else both drop and flap).
-    active.delete(key);
     previous.ws.close(4000, 'replaced by a newer publish');
-    previous.ffmpeg.kill();
-    await exited(previous.ffmpeg, 3000);
-    if (ws.readyState !== ws.OPEN) return; // Gave up while we waited.
+    previous.ffmpeg?.kill();
+    await Promise.race([previous.gone, new Promise((r) => setTimeout(r, 3000))]);
+  }
+  if (active.get(key) !== entry || ws.readyState !== ws.OPEN) {
+    // Replaced or closed while waiting.
+    if (active.get(key) === entry) active.delete(key);
+    stream.destroy();
+    markGone();
+    return;
   }
   const target = `${config.liveRtmpLocal}/live/${key}?sign=${signPublish(`/live/${key}`, 120)}`;
   // Stream copy, small probe: the FLV header and codec configs arrive first.
@@ -106,8 +113,7 @@ async function startIngest(ws: WebSocket, key: string, log: { info: (o: object, 
     ],
     { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true },
   );
-  const entry = { ws, ffmpeg };
-  active.set(key, entry);
+  entry.ffmpeg = ffmpeg;
   log.info({ key }, 'live ingest started');
 
   let stderr = '';
@@ -116,7 +122,6 @@ async function startIngest(ws: WebSocket, key: string, log: { info: (o: object, 
   });
 
   // The WebSocket stream respects back-pressure from FFmpeg's stdin.
-  const stream = createWebSocketStream(ws);
   stream.pipe(ffmpeg.stdin!);
   stream.on('error', () => ffmpeg.stdin?.end());
   ffmpeg.stdin?.on('error', () => {}); // EPIPE when FFmpeg exits first.
@@ -131,6 +136,7 @@ async function startIngest(ws: WebSocket, key: string, log: { info: (o: object, 
   ffmpeg.on('exit', (code) => {
     clearInterval(watchdog);
     if (active.get(key) === entry) active.delete(key);
+    markGone();
     if (ws.readyState === ws.OPEN) ws.close(1011, 'relay publish ended');
     log.info({ key, code, stderr: stderr.replace(/sign=[^\s&]+/g, 'sign=<redacted>') }, 'live ingest ended');
   });
