@@ -77,7 +77,19 @@ class MixerEngineLauncher {
     try {
       process = await Process.start(
         path,
-        ['--control-port', '$controlPort', '--camera-port', '$cameraPort', '--launch-key', key],
+        // --parent-pid: the engine quits when this app's process ends, so a
+        // closed or crashed admin app never leaves an orphan holding the
+        // camera/control ports.
+        [
+          '--control-port',
+          '$controlPort',
+          '--camera-port',
+          '$cameraPort',
+          '--launch-key',
+          key,
+          '--parent-pid',
+          '$pid',
+        ],
         environment: _gstreamerEnvironment(),
       );
     } on ProcessException catch (error) {

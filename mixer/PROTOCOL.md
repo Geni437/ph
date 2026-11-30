@@ -40,8 +40,11 @@ The engine rejects an unknown or revoked token with HTTP 401 before the upgrade.
 ## 2. Admin app ↔ engine (`ws://127.0.0.1:9001/control?key=<launch key>`)
 
 The admin app starts `kingdom_mixer.exe --control-port 9001 --camera-port 9000
---launch-key <random>`. Only the app that launched the engine knows the key, so another
-local process can't drive it. Control is localhost-only.
+--launch-key <random> --parent-pid <app pid>`. Only the app that launched the engine knows the key, so
+another local process can't drive it. Control is localhost-only. With `--parent-pid` the
+engine waits on that process and exits when it ends for any reason (quit, crash, killed), so
+a closed or crashed admin app never leaves an orphan holding the ports. (Stdin EOF can't be
+used for this: the engine inherits the app's end of its own stdin pipe, so EOF never comes.)
 
 **Admin → engine (commands).** Every command may carry `"id"`, which is echoed in an
 `ack`.
