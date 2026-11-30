@@ -1,16 +1,19 @@
 import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/config/env.dart';
+import '../../../core/theming/app_colors.dart';
 import '../../../core/theming/app_spacing.dart';
 import '../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../core/widgets/premium_toast.dart';
 import '../../../features/live_church/domain/entities/tv_channel.dart';
 import '../../../features/live_church/presentation/providers/media_server_provider.dart';
-import '../../widgets/admin_data_table.dart';
 import '../../widgets/admin_form_dialog.dart';
+import '../dashboard/broadcast_status.dart';
+import '../dashboard/dashboard_desktop_screen.dart' show airingAt, nextAiring, occurrencesBetween, relativeDay;
 
 const List<String> _weekdays = [
   'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
@@ -36,29 +39,6 @@ const List<String> _months = [
 String _format12h(int hour, int minute) {
   final int h = hour % 12 == 0 ? 12 : hour % 12;
   return '$h:${minute.toString().padLeft(2, '0')} ${hour < 12 ? 'AM' : 'PM'}';
-}
-
-/// When [entry] next airs, by this computer's clock (which should be on church
-/// time). Makes a wrong day or AM/PM obvious right after saving.
-String _nextAiring(TvScheduleEntry entry) {
-  final DateTime now = DateTime.now();
-  final int hour = int.parse(entry.startTime.substring(0, 2));
-  final int minute = int.parse(entry.startTime.substring(3, 5));
-  DateTime at;
-  if (entry.airDate != null) {
-    final DateTime d = DateTime.parse(entry.airDate!);
-    at = DateTime(d.year, d.month, d.day, hour, minute);
-    if (at.isBefore(now)) return 'Already aired';
-  } else {
-    at = DateTime(now.year, now.month, now.day, hour, minute);
-    // DateTime.weekday is Mon=1..Sun=7; dayOfWeek is Sun=0..Sat=6.
-    while (at.weekday % 7 != entry.dayOfWeek || !at.isAfter(now)) {
-      at = at.add(const Duration(days: 1));
-    }
-  }
-  final bool today = DateUtils.isSameDay(at, now);
-  final String day = today ? 'Today' : '${_weekdays[at.weekday % 7].substring(0, 3)} ${at.day} ${_months[at.month - 1]}';
-  return '$day, ${_format12h(hour, minute)}';
 }
 
 String _typeLabel(String contentType) => switch (contentType) {
@@ -123,20 +103,6 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
     }
   }
 
-  Future<void> _addToSchedule(List<MediaServerItem> library) {
-    return showAdminFormDialog(
-      context: context,
-      title: 'Add to schedule',
-      child: _ScheduleEntryForm(
-        library: library,
-        onSaved: () {
-          ref.invalidate(tvScheduleProvider);
-          Navigator.of(context).pop();
-        },
-      ),
-    );
-  }
-
   Future<void> _delete(TvScheduleEntry entry) async {
     final bool confirmed = await showAdminConfirmDialog(
       context,
@@ -152,6 +118,24 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
     } on Object catch (error) {
       if (mounted) showPremiumToast(context, _errorMessage(error));
     }
+  }
+
+  /// 0 = this week; the guide pages forward to see one-off airings.
+  int _weekOffset = 0;
+
+  Future<void> _schedule(List<MediaServerItem> library, {String? itemId}) {
+    return showAdminFormDialog(
+      context: context,
+      title: 'Add to schedule',
+      child: _ScheduleEntryForm(
+        library: library,
+        initialItemId: itemId,
+        onSaved: () {
+          ref.invalidate(tvScheduleProvider);
+          Navigator.of(context).pop();
+        },
+      ),
+    );
   }
 
   @override
@@ -172,62 +156,14 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
         .toList();
     final List<MediaServerItem> schedulable = library.where((item) => item.isReady).toList();
     final bool busy = _uploadingTitle != null;
+    final List<TvScheduleEntry> entries = asyncSchedule.value ?? const [];
 
     return Padding(
-      padding: const EdgeInsets.all(AppSpacing.xl),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.lg, AppSpacing.xl, AppSpacing.lg),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Awaken TV · 24/7', style: text.titleMedium),
-                    const SizedBox(height: AppSpacing.xs),
-                    SelectableText(
-                      Env.tvChannelHlsUrl ?? 'Channel address not configured (MEDIA_LIVE_BASE_URL).',
-                      style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              Wrap(
-                spacing: AppSpacing.sm,
-                children: [
-                  IconButton(
-                    tooltip: 'Refresh',
-                    icon: const Icon(Icons.refresh),
-                    onPressed: () => ref
-                      ..invalidate(mediaServerItemsProvider)
-                      ..invalidate(tvScheduleProvider),
-                  ),
-                  // The app theme's buttons are full-width; inside a Wrap that
-                  // is infinite and blanked the whole tab, so size to content.
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
-                    icon: const Icon(Icons.loop),
-                    label: const Text('Upload filler'),
-                    onPressed: busy ? null : () => _upload(filler: true),
-                  ),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size(0, 44)),
-                    icon: const Icon(Icons.upload_file_outlined),
-                    label: const Text('Upload programme'),
-                    onPressed: busy ? null : () => _upload(filler: false),
-                  ),
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add to schedule'),
-                    onPressed: schedulable.isEmpty ? null : () => _addToSchedule(schedulable),
-                  ),
-                ],
-              ),
-            ],
-          ),
+          _OnAirStrip(entries: entries, loading: asyncSchedule.isLoading),
           if (Env.mediaServerAdminToken.isEmpty) ...[
             const SizedBox(height: AppSpacing.md),
             Text(
@@ -244,82 +180,66 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
           const SizedBox(height: AppSpacing.lg),
           Expanded(
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  flex: 3,
-                  child: _Panel(
-                    title: 'Schedule',
-                    subtitle: "Times are the church's local time. Filler plays whenever nothing is scheduled.",
-                    child: asyncSchedule.when(
-                      data: (entries) => AdminDataTable<TvScheduleEntry>(
-                        rows: entries,
-                        rowId: (e) => e.id,
-                        emptyMessage: 'Nothing scheduled. The channel is showing filler, or "Off air" if there is none.',
-                        columns: [
-                          DataTableColumnSpec<TvScheduleEntry>(
-                            label: 'When',
-                            cellBuilder: (e) => Text(
-                              e.airDate != null ? 'Once, ${e.airDate}' : 'Every ${_weekdays[e.dayOfWeek!]}',
-                            ),
-                          ),
-                          DataTableColumnSpec<TvScheduleEntry>(
-                            label: 'Starts',
-                            comparator: (a, b) => a.startTime.compareTo(b.startTime),
-                            cellBuilder: (e) => Text(_format12h(
-                              int.parse(e.startTime.substring(0, 2)),
-                              int.parse(e.startTime.substring(3, 5)),
-                            )),
-                          ),
-                          DataTableColumnSpec<TvScheduleEntry>(
-                            label: 'Next airing',
-                            cellBuilder: (e) => Text(_nextAiring(e)),
-                          ),
-                          DataTableColumnSpec<TvScheduleEntry>(
-                            label: 'Programme',
-                            comparator: (a, b) => a.title.compareTo(b.title),
-                            cellBuilder: (e) => Text(e.title),
-                          ),
-                          DataTableColumnSpec<TvScheduleEntry>(
-                            label: 'Length',
-                            cellBuilder: (e) => Text(_formatDuration(e.durationSeconds)),
-                          ),
-                          DataTableColumnSpec<TvScheduleEntry>(
-                            label: '',
-                            cellBuilder: (e) => IconButton(
-                              tooltip: 'Remove from schedule',
-                              icon: Icon(Icons.delete_outline, color: scheme.error),
-                              onPressed: () => _delete(e),
-                            ),
-                          ),
-                        ],
+                  child: _Card(
+                    title: 'Programme guide',
+                    toolbar: [
+                      IconButton(
+                        tooltip: 'Previous week',
+                        icon: const Icon(Icons.chevron_left),
+                        onPressed: _weekOffset > 0 ? () => setState(() => _weekOffset--) : null,
                       ),
+                      Text(_weekLabel(_weekOffset), style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+                      IconButton(
+                        tooltip: 'Next week',
+                        icon: const Icon(Icons.chevron_right),
+                        onPressed: _weekOffset < 8 ? () => setState(() => _weekOffset++) : null,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                        icon: const Icon(Icons.add),
+                        label: const Text('Schedule a programme'),
+                        onPressed: schedulable.isEmpty ? null : () => _schedule(schedulable),
+                      ),
+                    ],
+                    child: asyncSchedule.when(
+                      data: (entries) => _ProgrammeGuide(entries: entries, weekOffset: _weekOffset, onRemove: _delete),
                       loading: () => const Center(child: CircularProgressIndicator()),
                       error: (error, _) => Center(child: Text("Couldn't load the schedule. ${_errorMessage(error)}")),
                     ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.xl),
-                Expanded(
-                  flex: 2,
-                  child: _Panel(
+                const SizedBox(width: AppSpacing.lg),
+                SizedBox(
+                  width: 360,
+                  child: _Card(
                     title: 'Library',
-                    subtitle: 'A file can be scheduled once it shows Ready.',
-                    child: asyncLibrary.when(
-                      data: (_) => AdminDataTable<MediaServerItem>(
-                        rows: library,
-                        rowId: (i) => i.id,
-                        searchableText: (i) => i.title,
-                        emptyMessage: 'No files yet. Upload filler or a programme.',
-                        // One column on purpose: in this narrow panel, extra
-                        // columns were cut off, hiding that uploads hadn't finished.
-                        columns: [
-                          DataTableColumnSpec<MediaServerItem>(
-                            label: 'File',
-                            comparator: (a, b) => a.title.compareTo(b.title),
-                            cellBuilder: (i) => _LibraryCell(item: i),
-                          ),
+                    toolbar: [
+                      IconButton(
+                        tooltip: 'Refresh',
+                        icon: const Icon(Icons.refresh),
+                        onPressed: () => ref
+                          ..invalidate(mediaServerItemsProvider)
+                          ..invalidate(tvScheduleProvider),
+                      ),
+                      PopupMenuButton<bool>(
+                        tooltip: 'Upload',
+                        enabled: !busy,
+                        icon: const Icon(Icons.upload_outlined),
+                        onSelected: (filler) => _upload(filler: filler),
+                        itemBuilder: (context) => const [
+                          PopupMenuItem(value: false, child: Text('Upload a programme')),
+                          PopupMenuItem(value: true, child: Text('Upload filler (loops between programmes)')),
                         ],
+                      ),
+                    ],
+                    child: asyncLibrary.when(
+                      data: (_) => _LibraryRail(
+                        items: library,
+                        onSchedule: (item) => _schedule(schedulable, itemId: item.id),
                       ),
                       loading: () => const Center(child: CircularProgressIndicator()),
                       error: (error, _) => Center(child: Text("Couldn't load the library. ${_errorMessage(error)}")),
@@ -335,69 +255,581 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
   }
 }
 
-class _LibraryCell extends StatelessWidget {
-  const _LibraryCell({required this.item});
+String _weekLabel(int offset) {
+  final DateTime sunday = _weekStart(offset);
+  final DateTime saturday = sunday.add(const Duration(days: 6));
+  final String range = sunday.month == saturday.month
+      ? '${sunday.day}–${saturday.day} ${_months[saturday.month - 1]}'
+      : '${sunday.day} ${_months[sunday.month - 1]} – ${saturday.day} ${_months[saturday.month - 1]}';
+  return offset == 0 ? 'This week, $range' : range;
+}
 
-  final MediaServerItem item;
+/// The Sunday that starts the guide's week (the channel's week runs Sun–Sat).
+DateTime _weekStart(int offset) {
+  final DateTime today = DateUtils.dateOnly(DateTime.now());
+  return today.subtract(Duration(days: today.weekday % 7)).add(Duration(days: 7 * offset));
+}
+
+String _hhmm(DateTime d) => '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+
+/// A flat card: title row with its own toolbar, then the content.
+class _Card extends StatelessWidget {
+  const _Card({required this.title, required this.child, this.toolbar = const []});
+
+  final String title;
+  final Widget child;
+  final List<Widget> toolbar;
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme text = Theme.of(context).textTheme;
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final (String status, Color color) = switch (item.status) {
-      'ready' => ('Ready', scheme.primary),
-      'failed' => ('Failed, upload it again', scheme.error),
-      _ => ('Still uploading', scheme.tertiary),
-    };
-    final String length = item.durationSeconds == null ? '' : '  ·  ${_formatDuration(item.durationSeconds)}';
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark ? scheme.surfaceContainer : scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.sm, AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 48,
+              child: Row(
+                children: [
+                  Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                  const Spacer(),
+                  ...toolbar,
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            Expanded(child: Padding(padding: const EdgeInsets.only(right: AppSpacing.sm), child: child)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// What's on the channel right now and what's next, on the brand's olive rail
+/// colour: the channel's own broadcast strip.
+class _OnAirStrip extends ConsumerWidget {
+  const _OnAirStrip({required this.entries, required this.loading});
+
+  final List<TvScheduleEntry> entries;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final Signal? channel = ref.watch(tvChannelSignalProvider).value;
+    final DateTime now = DateTime.now();
+    final onNow = airingAt(entries, now);
+    final next = nextAiring(entries, now);
+    const Color ink = AppColors.railInk;
+    const Color muted = AppColors.railInkMuted;
+
+    final String nowTitle = loading ? '…' : (onNow?.entry.title ?? 'Filler loop');
+    double? progress;
+    String nowTime = 'Plays until the next programme';
+    if (onNow != null && (onNow.entry.durationSeconds ?? 0) > 0) {
+      final int total = onNow.entry.durationSeconds!;
+      final int done = now.difference(onNow.at).inSeconds;
+      progress = (done / total).clamp(0, 1);
+      final DateTime end = onNow.at.add(Duration(seconds: total));
+      nowTime = '${_hhmm(onNow.at)} – ${_hhmm(end)}, ${((total - done) / 60).ceil()} min left';
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark ? AppColors.railOliveDark : AppColors.railOlive,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
         children: [
-          Text(item.title, overflow: TextOverflow.ellipsis),
-          Text.rich(
-            TextSpan(
-              style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          _ChannelLamp(signal: channel),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+            flex: 3,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                TextSpan(text: '${_typeLabel(item.contentType)}$length  ·  '),
-                TextSpan(text: status, style: TextStyle(color: color, fontWeight: FontWeight.w700)),
+                Text('Now on Awaken TV', style: text.bodySmall?.copyWith(color: muted)),
+                const SizedBox(height: 2),
+                Text(nowTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleLarge?.copyWith(color: ink, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    if (progress != null) ...[
+                      SizedBox(
+                        width: 160,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(2),
+                          child: LinearProgressIndicator(
+                            value: progress,
+                            minHeight: 4,
+                            color: AppColors.railAccent,
+                            backgroundColor: AppColors.railActive,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                    ],
+                    Flexible(child: Text(nowTime, style: text.bodySmall?.copyWith(color: muted), overflow: TextOverflow.ellipsis)),
+                  ],
+                ),
               ],
             ),
           ),
+          Container(width: 1, height: 56, color: AppColors.railActive),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+            flex: 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Up next', style: text.bodySmall?.copyWith(color: muted)),
+                const SizedBox(height: 2),
+                Text(
+                  loading ? '…' : (next?.entry.title ?? 'Nothing scheduled'),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleMedium?.copyWith(color: ink, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  next == null ? 'Filler keeps the channel on air' : '${relativeDay(next.at, now)} at ${_hhmm(next.at)}',
+                  style: text.bodySmall?.copyWith(color: muted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppSpacing.lg),
+          if (Env.tvChannelHlsUrl != null)
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 40),
+                foregroundColor: ink,
+                side: const BorderSide(color: AppColors.railInkMuted),
+              ),
+              icon: const Icon(Icons.link, size: 18),
+              label: const Text('Copy channel link'),
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: Env.tvChannelHlsUrl!));
+                if (context.mounted) showPremiumToast(context, 'Channel link copied');
+              },
+            ),
         ],
       ),
     );
   }
 }
 
-class _Panel extends StatelessWidget {
-  const _Panel({required this.title, required this.subtitle, required this.child});
+class _ChannelLamp extends StatelessWidget {
+  const _ChannelLamp({required this.signal});
 
-  final String title;
-  final String subtitle;
-  final Widget child;
+  final Signal? signal;
 
   @override
   Widget build(BuildContext context) {
+    final bool up = signal == Signal.up;
+    final bool checking = signal == null;
+    final Color c = up ? AppColors.statusUpDark : (checking ? AppColors.statusWaitDark : AppColors.onAirDark);
+    final String label = up ? 'On air' : (checking ? 'Checking' : 'Off air');
+    return SizedBox(
+      width: 56,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 14,
+            height: 14,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: c,
+              boxShadow: up ? [BoxShadow(color: c.withValues(alpha: 0.6), blurRadius: 10, offset: const Offset(0, 1))] : null,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c, fontWeight: FontWeight.w800)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The week as a TV guide: one row per day, a 24-hour timeline across, each
+/// airing drawn as a block in its slot. Empty time plays filler. A red line
+/// marks now on today's row.
+class _ProgrammeGuide extends StatefulWidget {
+  const _ProgrammeGuide({required this.entries, required this.weekOffset, required this.onRemove});
+
+  final List<TvScheduleEntry> entries;
+  final int weekOffset;
+  final Future<void> Function(TvScheduleEntry) onRemove;
+
+  @override
+  State<_ProgrammeGuide> createState() => _ProgrammeGuideState();
+}
+
+class _ProgrammeGuideState extends State<_ProgrammeGuide> {
+  static const double _hourW = 72;
+  static const double _labelW = 92;
+  static const double _rowH = 58;
+  static const double _headerH = 28;
+  final ScrollController _h = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    // Open on the current part of the day (an hour before now).
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_h.hasClients) return;
+      final double target = (DateTime.now().hour - 1).clamp(0, 23) * _hourW;
+      _h.jumpTo(target.clamp(0, _h.position.maxScrollExtent));
+    });
+  }
+
+  @override
+  void dispose() {
+    _h.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
+    final DateTime sunday = _weekStart(widget.weekOffset);
+    final DateTime now = DateTime.now();
+    final List<DateTime> days = [for (int i = 0; i < 7; i++) sunday.add(Duration(days: i))];
+
+    if (widget.entries.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.live_tv_outlined, size: 36, color: scheme.onSurfaceVariant),
+            const SizedBox(height: AppSpacing.sm),
+            Text('Nothing scheduled yet', style: text.titleMedium),
+            const SizedBox(height: 4),
+            Text(
+              'The channel plays filler around the clock. Schedule a programme from the library.',
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return SingleChildScrollView(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Day labels stay put while the timeline scrolls sideways.
+          SizedBox(
+            width: _labelW,
+            child: Column(
+              children: [
+                const SizedBox(height: _headerH),
+                for (final d in days)
+                  Container(
+                    height: _rowH,
+                    alignment: Alignment.centerLeft,
+                    decoration: BoxDecoration(border: Border(top: BorderSide(color: scheme.outlineVariant))),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _weekdays[d.weekday % 7].substring(0, 3),
+                          style: text.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: DateUtils.isSameDay(d, now) ? scheme.primary : null,
+                          ),
+                        ),
+                        Text('${d.day} ${_months[d.month - 1]}', style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Expanded(
+            child: Scrollbar(
+              controller: _h,
+              child: SingleChildScrollView(
+                controller: _h,
+                scrollDirection: Axis.horizontal,
+                child: SizedBox(
+                  width: 24 * _hourW,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      SizedBox(
+                        height: _headerH,
+                        child: Stack(
+                          children: [
+                            for (int h = 0; h < 24; h++)
+                              Positioned(
+                                left: h * _hourW + 4,
+                                top: 4,
+                                child: Text(
+                                  '${h.toString().padLeft(2, '0')}:00',
+                                  style: text.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                    fontFeatures: const [FontFeature.tabularFigures()],
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      for (final d in days) _dayRow(context, d, now),
+                      const SizedBox(height: AppSpacing.md),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _dayRow(BuildContext context, DateTime day, DateTime now) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final DateTime end = day.add(const Duration(days: 1));
+    final bool today = DateUtils.isSameDay(day, now);
+    final List<({TvScheduleEntry entry, DateTime at})> airings = [
+      for (final e in widget.entries)
+        for (final at in occurrencesBetween(e, day, end)) (entry: e, at: at),
+    ];
+    final Color onAir = Theme.of(context).brightness == Brightness.dark ? AppColors.onAirDark : AppColors.onAirLight;
+
+    return Container(
+      height: _rowH,
+      decoration: BoxDecoration(
+        color: today ? scheme.primaryContainer.withValues(alpha: 0.35) : null,
+        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+      ),
+      child: Stack(
+        children: [
+          for (int h = 1; h < 24; h++)
+            Positioned(
+              left: h * _hourW,
+              top: 0,
+              bottom: 0,
+              child: Container(width: 1, color: scheme.outlineVariant.withValues(alpha: 0.5)),
+            ),
+          for (final a in airings) _block(context, a.entry, a.at, now),
+          if (today)
+            Positioned(
+              left: (now.hour + now.minute / 60) * _hourW - 1,
+              top: 0,
+              bottom: 0,
+              child: Container(width: 2, color: onAir),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _block(BuildContext context, TvScheduleEntry entry, DateTime at, DateTime now) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    final int seconds = entry.durationSeconds ?? 1800;
+    final double left = (at.hour + at.minute / 60) * _hourW;
+    final double width = (seconds / 3600 * _hourW).clamp(6, 24 * _hourW - left).toDouble();
+    final DateTime endAt = at.add(Duration(seconds: seconds));
+    final bool airing = !now.isBefore(at) && now.isBefore(endAt);
+    final bool once = entry.airDate != null;
+    final Color fill = airing ? scheme.primary : (once ? scheme.secondaryContainer : scheme.primaryContainer);
+    final Color ink = airing ? scheme.onPrimary : (once ? scheme.onSecondaryContainer : scheme.onPrimaryContainer);
+    final String when = once ? 'Once, ${entry.airDate}' : 'Every ${_weekdays[entry.dayOfWeek!]}';
+
+    return Positioned(
+      left: left + 1,
+      top: 6,
+      bottom: 6,
+      width: width - 2,
+      child: Tooltip(
+        message: '${entry.title}\n${_hhmm(at)} – ${_hhmm(endAt)}, $when',
+        child: Material(
+          color: fill,
+          borderRadius: BorderRadius.circular(6),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(6),
+            onTap: () => _showEntry(context, entry, at, endAt, when),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              child: width < 56
+                  ? const SizedBox.shrink()
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Text(
+                          entry.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: text.labelMedium?.copyWith(color: ink, fontWeight: FontWeight.w700),
+                        ),
+                        Text(_hhmm(at), maxLines: 1, style: text.labelSmall?.copyWith(color: ink.withValues(alpha: 0.8))),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showEntry(BuildContext context, TvScheduleEntry entry, DateTime at, DateTime endAt, String when) async {
+    final bool? remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(entry.title),
+        content: Text('${_hhmm(at)} – ${_hhmm(endAt)} (${_formatDuration(entry.durationSeconds)})\n$when'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Remove from schedule', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (remove ?? false) await widget.onRemove(entry);
+  }
+}
+
+/// The library as a rail: search, then each file with its status and a
+/// Schedule action once it's ready.
+class _LibraryRail extends StatefulWidget {
+  const _LibraryRail({required this.items, required this.onSchedule});
+
+  final List<MediaServerItem> items;
+  final void Function(MediaServerItem) onSchedule;
+
+  @override
+  State<_LibraryRail> createState() => _LibraryRailState();
+}
+
+class _LibraryRailState extends State<_LibraryRail> {
+  String _query = '';
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    int rank(MediaServerItem i) => i.status == 'failed' ? 0 : (i.isReady ? (i.isFiller ? 3 : 2) : 1);
+    final List<MediaServerItem> shown = widget.items
+        .where((i) => _query.isEmpty || i.title.toLowerCase().contains(_query.toLowerCase()))
+        .toList()
+      // Problems first, then work in progress, programmes, filler.
+      ..sort((a, b) => rank(a).compareTo(rank(b)));
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(title, style: text.titleSmall),
-        Text(subtitle, style: text.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        TextField(
+          decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 20), hintText: 'Search the library'),
+          onChanged: (q) => setState(() => _query = q),
+        ),
         const SizedBox(height: AppSpacing.sm),
-        Expanded(child: child),
+        Expanded(
+          child: shown.isEmpty
+              ? Center(
+                  child: Text(
+                    widget.items.isEmpty ? 'No files yet. Use the upload button above.' : 'Nothing matches "$_query".',
+                    style: TextStyle(color: scheme.onSurfaceVariant),
+                  ),
+                )
+              : ListView.separated(
+                  itemCount: shown.length,
+                  separatorBuilder: (context, index) => Divider(height: 1, color: scheme.outlineVariant),
+                  itemBuilder: (context, i) => _LibraryCell(item: shown[i], onSchedule: widget.onSchedule),
+                ),
+        ),
       ],
     );
   }
 }
 
+class _LibraryCell extends StatelessWidget {
+  const _LibraryCell({required this.item, required this.onSchedule});
+
+  final MediaServerItem item;
+  final void Function(MediaServerItem) onSchedule;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final (String status, Color color) = switch (item.status) {
+      'ready' => ('Ready', dark ? AppColors.statusUpDark : AppColors.statusUpLight),
+      'failed' => ('Failed', scheme.error),
+      _ => ('Processing', dark ? AppColors.statusWaitDark : AppColors.statusWaitLight),
+    };
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+      child: Row(
+        children: [
+          Icon(item.isFiller ? Icons.loop : Icons.movie_outlined, size: 20, color: scheme.onSurfaceVariant),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+                      child: Text(status, style: text.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700)),
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        '${_typeLabel(item.contentType)}${item.durationSeconds == null ? '' : ', ${_formatDuration(item.durationSeconds)}'}',
+                        style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                if (item.status == 'failed')
+                  Text('Upload the file again to retry.', style: text.bodySmall?.copyWith(color: scheme.error)),
+              ],
+            ),
+          ),
+          if (item.isReady) TextButton(onPressed: () => onSchedule(item), child: const Text('Schedule')),
+        ],
+      ),
+    );
+  }
+}
+
 class _ScheduleEntryForm extends ConsumerStatefulWidget {
-  const _ScheduleEntryForm({required this.library, required this.onSaved});
+  const _ScheduleEntryForm({required this.library, required this.onSaved, this.initialItemId});
 
   final List<MediaServerItem> library;
+  final String? initialItemId;
   final VoidCallback onSaved;
 
   @override
@@ -405,7 +837,7 @@ class _ScheduleEntryForm extends ConsumerStatefulWidget {
 }
 
 class _ScheduleEntryFormState extends ConsumerState<_ScheduleEntryForm> {
-  late String _mediaItemId = widget.library.first.id;
+  late String _mediaItemId = widget.initialItemId ?? widget.library.first.id;
   bool _weekly = true;
   int _dayOfWeek = DateTime.now().weekday % 7;
   DateTime _airDate = DateTime.now();
