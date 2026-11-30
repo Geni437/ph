@@ -69,8 +69,7 @@ class _SermonAdminFormState extends ConsumerState<SermonAdminForm> {
 
   late String? _categoryId = widget.existingSermon?.categoryId;
   late bool _isFeatured = widget.existingSermon?.isFeatured ?? false;
-  late DateTime _publishedAt =
-      widget.existingSermon?.publishedAt ?? DateTime.now();
+  late DateTime _publishedAt = widget.existingSermon?.publishedAt ?? DateTime.now();
   String? _errorText;
 
   @override
@@ -111,18 +110,12 @@ class _SermonAdminFormState extends ConsumerState<SermonAdminForm> {
       'speaker': _speaker.text.trim().isEmpty ? null : _speaker.text.trim(),
       'series': _series.text.trim().isEmpty ? null : _series.text.trim(),
       'category_id': _categoryId,
-      'thumbnail_url': _thumbnailUrl.text.trim().isEmpty
-          ? null
-          : _thumbnailUrl.text.trim(),
-      'description': _description.text.trim().isEmpty
-          ? null
-          : _description.text.trim(),
+      'thumbnail_url': _thumbnailUrl.text.trim().isEmpty ? null : _thumbnailUrl.text.trim(),
+      'description': _description.text.trim().isEmpty ? null : _description.text.trim(),
       'video_url': videoUrl.isEmpty ? null : videoUrl,
       'hosted_video_url': hostedVideoUrl.isEmpty ? null : hostedVideoUrl,
       'audio_url': audioUrl.isEmpty ? null : audioUrl,
-      'duration_seconds': durationMinutes == null
-          ? null
-          : durationMinutes * 60,
+      'duration_seconds': durationMinutes == null ? null : durationMinutes * 60,
       'is_featured': _isFeatured,
       'published_at': _publishedAt.toIso8601String(),
     };
@@ -134,9 +127,7 @@ class _SermonAdminFormState extends ConsumerState<SermonAdminForm> {
     final state = ref.read(sermonFormViewModelProvider);
     if (state.hasError) {
       final Object error = state.error!;
-      final String failureText = error is Failure
-          ? failureMessage(error)
-          : 'Something went wrong. Please try again.';
+      final String failureText = error is Failure ? failureMessage(error) : 'Something went wrong. Please try again.';
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(failureText)));
@@ -151,8 +142,7 @@ class _SermonAdminFormState extends ConsumerState<SermonAdminForm> {
     final bool confirmed = await showAdminConfirmDialog(
       context,
       title: 'Delete this sermon?',
-      message:
-          'This removes it from the app for every member. This cannot be undone.',
+      message: 'This removes it from the app for every member. This cannot be undone.',
       confirmLabel: 'Delete',
       isDestructive: true,
     );
@@ -206,8 +196,7 @@ class _SermonAdminFormState extends ConsumerState<SermonAdminForm> {
             onChanged: (value) => setState(() => _categoryId = value),
           ),
           loading: () => const LinearProgressIndicator(),
-          error: (error, stackTrace) =>
-              const Text('Could not load categories.'),
+          error: (error, stackTrace) => const Text('Could not load categories.'),
         ),
         const SizedBox(height: AppSpacing.lg),
         PremiumImagePickerField(
@@ -225,8 +214,7 @@ class _SermonAdminFormState extends ConsumerState<SermonAdminForm> {
         PremiumYoutubeField(label: 'Video URL (optional)', controller: _videoUrl),
         const SizedBox(height: AppSpacing.lg),
         PremiumTextField(
-          label:
-              'Self-hosted video URL (optional) — takes priority over the YouTube URL above',
+          label: 'Self-hosted video URL (optional) — takes priority over the YouTube URL above',
           controller: _hostedVideoUrl,
           hint: 'https://...',
           keyboardType: TextInputType.url,

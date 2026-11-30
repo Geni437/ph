@@ -19,12 +19,10 @@ class PropheticSeedCampaignCard extends ConsumerStatefulWidget {
   final PropheticSeedCampaign campaign;
 
   @override
-  ConsumerState<PropheticSeedCampaignCard> createState() =>
-      _PropheticSeedCampaignCardState();
+  ConsumerState<PropheticSeedCampaignCard> createState() => _PropheticSeedCampaignCardState();
 }
 
-class _PropheticSeedCampaignCardState
-    extends ConsumerState<PropheticSeedCampaignCard> {
+class _PropheticSeedCampaignCardState extends ConsumerState<PropheticSeedCampaignCard> {
   late final TextEditingController _heroTitle = TextEditingController(
     text: widget.campaign.heroTitle,
   );
@@ -66,13 +64,9 @@ class _PropheticSeedCampaignCardState
     final String heroSubtitle = _heroSubtitle.text.trim();
     final String scriptureReference = _scriptureReference.text.trim();
     final String scriptureText = _scriptureText.text.trim();
-    if (heroTitle.isEmpty ||
-        heroSubtitle.isEmpty ||
-        scriptureReference.isEmpty ||
-        scriptureText.isEmpty) {
+    if (heroTitle.isEmpty || heroSubtitle.isEmpty || scriptureReference.isEmpty || scriptureText.isEmpty) {
       setState(
-        () => _errorText =
-            'Hero title/subtitle and theme scripture are required.',
+        () => _errorText = 'Hero title/subtitle and theme scripture are required.',
       );
       return;
     }
@@ -96,9 +90,7 @@ class _PropheticSeedCampaignCardState
     final state = ref.read(propheticSeedCampaignFormViewModelProvider);
     if (state.hasError) {
       final Object error = state.error!;
-      final String failureText = error is Failure
-          ? failureMessage(error)
-          : 'Something went wrong. Please try again.';
+      final String failureText = error is Failure ? failureMessage(error) : 'Something went wrong. Please try again.';
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(failureText)));

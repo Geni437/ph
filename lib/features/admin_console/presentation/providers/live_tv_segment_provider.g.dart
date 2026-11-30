@@ -12,8 +12,7 @@ part of 'live_tv_segment_provider.dart';
 /// `AsyncValue<void>`-as-in-flight-signal shape as `BookmarkToggle`.
 
 @ProviderFor(LiveTvSegmentActionViewModel)
-final liveTvSegmentActionViewModelProvider =
-    LiveTvSegmentActionViewModelProvider._();
+final liveTvSegmentActionViewModelProvider = LiveTvSegmentActionViewModelProvider._();
 
 /// Imperative go-live/archive/delete, driving the admin screen. Same
 /// `AsyncValue<void>`-as-in-flight-signal shape as `BookmarkToggle`.
@@ -48,14 +47,12 @@ final class LiveTvSegmentActionViewModelProvider
   }
 }
 
-String _$liveTvSegmentActionViewModelHash() =>
-    r'715b770f43705a4e1afa3aa01e82bd919232205b';
+String _$liveTvSegmentActionViewModelHash() => r'715b770f43705a4e1afa3aa01e82bd919232205b';
 
 /// Imperative go-live/archive/delete, driving the admin screen. Same
 /// `AsyncValue<void>`-as-in-flight-signal shape as `BookmarkToggle`.
 
-abstract class _$LiveTvSegmentActionViewModel
-    extends $Notifier<AsyncValue<void>> {
+abstract class _$LiveTvSegmentActionViewModel extends $Notifier<AsyncValue<void>> {
   AsyncValue<void> build();
   @$mustCallSuper
   @override

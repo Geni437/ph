@@ -20,15 +20,8 @@ final adminServiceTimesProvider = AdminServiceTimesProvider._();
 /// dashboard.
 
 final class AdminServiceTimesProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<ServiceTime>>,
-          List<ServiceTime>,
-          FutureOr<List<ServiceTime>>
-        >
-    with
-        $FutureModifier<List<ServiceTime>>,
-        $FutureProvider<List<ServiceTime>> {
+    extends $FunctionalProvider<AsyncValue<List<ServiceTime>>, List<ServiceTime>, FutureOr<List<ServiceTime>>>
+    with $FutureModifier<List<ServiceTime>>, $FutureProvider<List<ServiceTime>> {
   /// Every service time regardless of active state — unlike
   /// `getServiceTimes()`, which only returns active ones for the member
   /// dashboard.

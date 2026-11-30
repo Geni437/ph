@@ -13,18 +13,13 @@ part of 'prophetic_seed_campaign_form_view_model.dart';
 /// `ChurchSettingsFormViewModel` uses.
 
 @ProviderFor(PropheticSeedCampaignFormViewModel)
-final propheticSeedCampaignFormViewModelProvider =
-    PropheticSeedCampaignFormViewModelProvider._();
+final propheticSeedCampaignFormViewModelProvider = PropheticSeedCampaignFormViewModelProvider._();
 
 /// `prophetic_seed_campaign` is a singleton row — this view model only
 /// ever updates it, the same "no id needed" reasoning
 /// `ChurchSettingsFormViewModel` uses.
 final class PropheticSeedCampaignFormViewModelProvider
-    extends
-        $NotifierProvider<
-          PropheticSeedCampaignFormViewModel,
-          AsyncValue<void>
-        > {
+    extends $NotifierProvider<PropheticSeedCampaignFormViewModel, AsyncValue<void>> {
   /// `prophetic_seed_campaign` is a singleton row — this view model only
   /// ever updates it, the same "no id needed" reasoning
   /// `ChurchSettingsFormViewModel` uses.
@@ -40,13 +35,11 @@ final class PropheticSeedCampaignFormViewModelProvider
       );
 
   @override
-  String debugGetCreateSourceHash() =>
-      _$propheticSeedCampaignFormViewModelHash();
+  String debugGetCreateSourceHash() => _$propheticSeedCampaignFormViewModelHash();
 
   @$internal
   @override
-  PropheticSeedCampaignFormViewModel create() =>
-      PropheticSeedCampaignFormViewModel();
+  PropheticSeedCampaignFormViewModel create() => PropheticSeedCampaignFormViewModel();
 
   /// {@macro riverpod.override_with_value}
   Override overrideWithValue(AsyncValue<void> value) {
@@ -57,15 +50,13 @@ final class PropheticSeedCampaignFormViewModelProvider
   }
 }
 
-String _$propheticSeedCampaignFormViewModelHash() =>
-    r'5ba7cf09e395b2e5c4b9d98803e58b096f68ca79';
+String _$propheticSeedCampaignFormViewModelHash() => r'5ba7cf09e395b2e5c4b9d98803e58b096f68ca79';
 
 /// `prophetic_seed_campaign` is a singleton row — this view model only
 /// ever updates it, the same "no id needed" reasoning
 /// `ChurchSettingsFormViewModel` uses.
 
-abstract class _$PropheticSeedCampaignFormViewModel
-    extends $Notifier<AsyncValue<void>> {
+abstract class _$PropheticSeedCampaignFormViewModel extends $Notifier<AsyncValue<void>> {
   AsyncValue<void> build();
   @$mustCallSuper
   @override

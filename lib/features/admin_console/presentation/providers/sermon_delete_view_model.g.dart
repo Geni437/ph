@@ -16,8 +16,7 @@ final sermonDeleteViewModelProvider = SermonDeleteViewModelFamily._();
 
 /// Family-keyed by sermon id, so one row's delete can show a loading
 /// state without freezing every other row's delete button too.
-final class SermonDeleteViewModelProvider
-    extends $NotifierProvider<SermonDeleteViewModel, AsyncValue<void>> {
+final class SermonDeleteViewModelProvider extends $NotifierProvider<SermonDeleteViewModel, AsyncValue<void>> {
   /// Family-keyed by sermon id, so one row's delete can show a loading
   /// state without freezing every other row's delete button too.
   SermonDeleteViewModelProvider._({
@@ -64,21 +63,13 @@ final class SermonDeleteViewModelProvider
   }
 }
 
-String _$sermonDeleteViewModelHash() =>
-    r'7733dcf1a70e4aaff661aa550ca3426f6126581a';
+String _$sermonDeleteViewModelHash() => r'7733dcf1a70e4aaff661aa550ca3426f6126581a';
 
 /// Family-keyed by sermon id, so one row's delete can show a loading
 /// state without freezing every other row's delete button too.
 
 final class SermonDeleteViewModelFamily extends $Family
-    with
-        $ClassFamilyOverride<
-          SermonDeleteViewModel,
-          AsyncValue<void>,
-          AsyncValue<void>,
-          AsyncValue<void>,
-          String
-        > {
+    with $ClassFamilyOverride<SermonDeleteViewModel, AsyncValue<void>, AsyncValue<void>, AsyncValue<void>, String> {
   SermonDeleteViewModelFamily._()
     : super(
         retry: null,

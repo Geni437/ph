@@ -14,9 +14,7 @@ class ServiceTimeFormViewModel extends _$ServiceTimeFormViewModel {
   Future<void> save({required Map<String, dynamic> data, String? id}) async {
     state = const AsyncLoading();
     final repository = ref.read(churchHubRepositoryProvider);
-    final result = id == null
-        ? await repository.createServiceTime(data)
-        : await repository.updateServiceTime(id, data);
+    final result = id == null ? await repository.createServiceTime(data) : await repository.updateServiceTime(id, data);
     state = result.fold(
       (failure) => AsyncError(failure, StackTrace.current),
       (_) => const AsyncData(null),

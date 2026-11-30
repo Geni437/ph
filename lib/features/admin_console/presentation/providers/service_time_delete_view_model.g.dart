@@ -12,8 +12,7 @@ part of 'service_time_delete_view_model.dart';
 @ProviderFor(ServiceTimeDeleteViewModel)
 final serviceTimeDeleteViewModelProvider = ServiceTimeDeleteViewModelFamily._();
 
-final class ServiceTimeDeleteViewModelProvider
-    extends $NotifierProvider<ServiceTimeDeleteViewModel, AsyncValue<void>> {
+final class ServiceTimeDeleteViewModelProvider extends $NotifierProvider<ServiceTimeDeleteViewModel, AsyncValue<void>> {
   ServiceTimeDeleteViewModelProvider._({
     required ServiceTimeDeleteViewModelFamily super.from,
     required String super.argument,
@@ -49,8 +48,7 @@ final class ServiceTimeDeleteViewModelProvider
 
   @override
   bool operator ==(Object other) {
-    return other is ServiceTimeDeleteViewModelProvider &&
-        other.argument == argument;
+    return other is ServiceTimeDeleteViewModelProvider && other.argument == argument;
   }
 
   @override
@@ -59,18 +57,11 @@ final class ServiceTimeDeleteViewModelProvider
   }
 }
 
-String _$serviceTimeDeleteViewModelHash() =>
-    r'cd2b9892370e56db17a0cae4eeecbfe71c9ae69b';
+String _$serviceTimeDeleteViewModelHash() => r'cd2b9892370e56db17a0cae4eeecbfe71c9ae69b';
 
 final class ServiceTimeDeleteViewModelFamily extends $Family
     with
-        $ClassFamilyOverride<
-          ServiceTimeDeleteViewModel,
-          AsyncValue<void>,
-          AsyncValue<void>,
-          AsyncValue<void>,
-          String
-        > {
+        $ClassFamilyOverride<ServiceTimeDeleteViewModel, AsyncValue<void>, AsyncValue<void>, AsyncValue<void>, String> {
   ServiceTimeDeleteViewModelFamily._()
     : super(
         retry: null,
@@ -87,8 +78,7 @@ final class ServiceTimeDeleteViewModelFamily extends $Family
   String toString() => r'serviceTimeDeleteViewModelProvider';
 }
 
-abstract class _$ServiceTimeDeleteViewModel
-    extends $Notifier<AsyncValue<void>> {
+abstract class _$ServiceTimeDeleteViewModel extends $Notifier<AsyncValue<void>> {
   late final _$args = ref.$arg as String;
   String get serviceTimeId => _$args;
 

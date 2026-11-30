@@ -20,8 +20,7 @@ final catalogDeleteViewModelProvider = CatalogDeleteViewModelFamily._();
 /// identifies. Family-keyed by `(spec, id)` so one row's delete can
 /// show a loading state without freezing every other row's delete
 /// button too, the same reasoning `DeleteTestimonyViewModel` used.
-final class CatalogDeleteViewModelProvider
-    extends $NotifierProvider<CatalogDeleteViewModel, AsyncValue<void>> {
+final class CatalogDeleteViewModelProvider extends $NotifierProvider<CatalogDeleteViewModel, AsyncValue<void>> {
   /// An admin's delete action on one row of whichever table [spec]
   /// identifies. Family-keyed by `(spec, id)` so one row's delete can
   /// show a loading state without freezing every other row's delete
@@ -61,8 +60,7 @@ final class CatalogDeleteViewModelProvider
 
   @override
   bool operator ==(Object other) {
-    return other is CatalogDeleteViewModelProvider &&
-        other.argument == argument;
+    return other is CatalogDeleteViewModelProvider && other.argument == argument;
   }
 
   @override
@@ -71,8 +69,7 @@ final class CatalogDeleteViewModelProvider
   }
 }
 
-String _$catalogDeleteViewModelHash() =>
-    r'f328842f044b7dbd1f20aa8a17771cd30316e039';
+String _$catalogDeleteViewModelHash() => r'f328842f044b7dbd1f20aa8a17771cd30316e039';
 
 /// An admin's delete action on one row of whichever table [spec]
 /// identifies. Family-keyed by `(spec, id)` so one row's delete can

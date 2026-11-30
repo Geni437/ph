@@ -76,6 +76,11 @@ class _TaxonomyDesktopScreenState extends ConsumerState<TaxonomyDesktopScreen> {
     showAdminDesktopToast(context, 'Deleted ${ids.length} rows.');
   }
 
+  int? get _sortOrderColumn {
+    final int i = _activeSpec.fields.indexWhere((f) => f.type == CatalogFieldType.sortOrder);
+    return i < 0 ? null : i;
+  }
+
   @override
   Widget build(BuildContext context) {
     final asyncRows = ref.watch(catalogRowsProvider(_activeSpec));
@@ -131,6 +136,7 @@ class _TaxonomyDesktopScreenState extends ConsumerState<TaxonomyDesktopScreen> {
           Expanded(
             child: asyncRows.when(
               data: (rows) => AdminDataTable<Map<String, dynamic>>(
+                key: ValueKey(_activeSpec.tableKey),
                 rows: rows,
                 rowId: (row) => row['id'] as String,
                 searchableText: (row) => row[_activeSpec.titleColumn]?.toString() ?? '',
@@ -140,6 +146,8 @@ class _TaxonomyDesktopScreenState extends ConsumerState<TaxonomyDesktopScreen> {
                 onSelectionChanged: (ids) => setState(() => _selectedIds = ids),
                 onRowTap: (row) => _openForm(existingRow: row),
                 emptyMessage: 'No $plural yet.',
+                // Open in the order members see them: lowest sort order first.
+                initialSortColumn: _sortOrderColumn,
                 actions: [
                   FilledButton.icon(
                     style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
@@ -179,11 +187,7 @@ class _TaxonomyDesktopScreenState extends ConsumerState<TaxonomyDesktopScreen> {
                     ),
                   DataTableColumnSpec<Map<String, dynamic>>(
                     label: '',
-                    cellBuilder: (row) => IconButton(
-                      tooltip: 'Delete',
-                      icon: Icon(Icons.delete_outline, color: scheme.error),
-                      onPressed: () => _deleteOne(row['id'] as String),
-                    ),
+                    cellBuilder: (row) => RowDeleteButton(onPressed: () => _deleteOne(row['id'] as String)),
                   ),
                 ],
               ),

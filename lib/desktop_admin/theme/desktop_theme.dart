@@ -16,9 +16,25 @@ abstract final class DesktopTheme {
     // The admin is an operating tool: one workhorse sans for every level
     // (the members app keeps its display serif). Sizes and colours stay
     // AppTheme's.
+    final ColorScheme scheme = base.colorScheme;
+    final TextTheme textTheme = GoogleFonts.manropeTextTheme(base.textTheme);
     return base.copyWith(
-      textTheme: GoogleFonts.manropeTextTheme(base.textTheme),
+      textTheme: textTheme,
       visualDensity: VisualDensity.standard,
+      // Selected segments use the olive the tabs and sidebar use, not
+      // Material's default teal secondary container.
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? scheme.primaryContainer : null,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected) ? scheme.onPrimaryContainer : scheme.onSurface,
+          ),
+          textStyle: WidgetStatePropertyAll(textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w600)),
+          side: WidgetStatePropertyAll(BorderSide(color: scheme.outlineVariant)),
+        ),
+      ),
       scrollbarTheme: const ScrollbarThemeData(
         thumbVisibility: WidgetStatePropertyAll(true),
       ),

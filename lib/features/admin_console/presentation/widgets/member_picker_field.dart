@@ -37,16 +37,11 @@ class MemberPickerField extends ConsumerWidget {
     final asyncUsers = ref.watch(adminUsersProvider);
     final String? userId = selectedUserId;
 
-    final AdminUser? selected = userId == null
-        ? null
-        : asyncUsers.value?.where((u) => u.id == userId).firstOrNull;
+    final AdminUser? selected = userId == null ? null : asyncUsers.value?.where((u) => u.id == userId).firstOrNull;
 
     final String displayText = userId == null
         ? 'Not assigned'
-        : (selected?.displayName ??
-              selected?.email ??
-              selectedDisplayName ??
-              userId);
+        : (selected?.displayName ?? selected?.email ?? selectedDisplayName ?? userId);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -170,17 +165,11 @@ class _MemberPickerSheetState extends State<_MemberPickerSheet> {
                           final AdminUser user = results[index];
                           return ListTile(
                             leading: CircleAvatar(
-                              backgroundImage: user.avatarUrl == null
-                                  ? null
-                                  : NetworkImage(user.avatarUrl!),
-                              child: user.avatarUrl == null
-                                  ? const Icon(Icons.person_outline)
-                                  : null,
+                              backgroundImage: user.avatarUrl == null ? null : NetworkImage(user.avatarUrl!),
+                              child: user.avatarUrl == null ? const Icon(Icons.person_outline) : null,
                             ),
                             title: Text(user.displayName ?? 'Unnamed member'),
-                            subtitle: user.email == null
-                                ? null
-                                : Text(user.email!),
+                            subtitle: user.email == null ? null : Text(user.email!),
                             onTap: () => Navigator.of(context).pop(user),
                           );
                         },

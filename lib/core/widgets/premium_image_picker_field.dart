@@ -57,12 +57,10 @@ class PremiumImagePickerField extends ConsumerStatefulWidget {
   final ValueChanged<String>? onChanged;
 
   @override
-  ConsumerState<PremiumImagePickerField> createState() =>
-      _PremiumImagePickerFieldState();
+  ConsumerState<PremiumImagePickerField> createState() => _PremiumImagePickerFieldState();
 }
 
-class _PremiumImagePickerFieldState
-    extends ConsumerState<PremiumImagePickerField> {
+class _PremiumImagePickerFieldState extends ConsumerState<PremiumImagePickerField> {
   bool _isUploading = false;
   String? _errorText;
 
@@ -88,8 +86,7 @@ class _PremiumImagePickerFieldState
     try {
       final bytes = await picked.readAsBytes();
       final String extension = _extensionFor(picked.name);
-      final String path =
-          '${widget.storageFolder}/${DateTime.now().microsecondsSinceEpoch}.$extension';
+      final String path = '${widget.storageFolder}/${DateTime.now().microsecondsSinceEpoch}.$extension';
       await client.storage
           .from(widget.bucket)
           .uploadBinary(
@@ -97,9 +94,7 @@ class _PremiumImagePickerFieldState
             bytes,
             fileOptions: FileOptions(contentType: _mimeTypeFor(extension)),
           );
-      final String publicUrl = client.storage
-          .from(widget.bucket)
-          .getPublicUrl(path);
+      final String publicUrl = client.storage.from(widget.bucket).getPublicUrl(path);
       widget.controller.text = publicUrl;
       widget.onChanged?.call(publicUrl);
     } on Object {
@@ -187,7 +182,7 @@ class _PremiumImagePickerFieldState
             Icon(Icons.add_photo_alternate_outlined, color: scheme.onSurfaceVariant),
             const SizedBox(height: AppSpacing.xs),
             Text(
-              'Select Image',
+              'Select image',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),

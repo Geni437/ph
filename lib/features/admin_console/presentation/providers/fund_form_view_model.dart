@@ -14,9 +14,7 @@ class FundFormViewModel extends _$FundFormViewModel {
   Future<void> save({required Map<String, dynamic> data, String? id}) async {
     state = const AsyncLoading();
     final repository = ref.read(givingRepositoryProvider);
-    final result = id == null
-        ? await repository.createFund(data)
-        : await repository.updateFund(id, data);
+    final result = id == null ? await repository.createFund(data) : await repository.updateFund(id, data);
     state = result.fold(
       (failure) => AsyncError(failure, StackTrace.current),
       (_) => const AsyncData(null),

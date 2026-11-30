@@ -42,8 +42,7 @@ class BibleStudyCoursesAdminScreen extends ConsumerWidget {
             child: ListView.separated(
               padding: const EdgeInsets.all(AppSpacing.lg),
               itemCount: courses.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: AppSpacing.sm),
+              separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.sm),
               itemBuilder: (context, index) => _CourseTile(course: courses[index]),
             ),
           );
@@ -67,15 +66,12 @@ class _CourseTile extends ConsumerWidget {
     final bool confirmed = await showAdminConfirmDialog(
       context,
       title: 'Delete this course?',
-      message:
-          'This also deletes every lesson in this course. This cannot be undone.',
+      message: 'This also deletes every lesson in this course. This cannot be undone.',
       confirmLabel: 'Delete',
       isDestructive: true,
     );
     if (confirmed) {
-      await ref
-          .read(bibleStudyCourseDeleteViewModelProvider(course.id).notifier)
-          .delete();
+      await ref.read(bibleStudyCourseDeleteViewModelProvider(course.id).notifier).delete();
     }
   }
 
@@ -108,17 +104,13 @@ class _CourseTile extends ConsumerWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: course.isPublished
-                  ? scheme.primaryContainer
-                  : scheme.surfaceContainerHighest,
+              color: course.isPublished ? scheme.primaryContainer : scheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(999),
             ),
             child: Text(
               course.isPublished ? 'Published' : 'Draft',
               style: textTheme.labelSmall?.copyWith(
-                color: course.isPublished
-                    ? scheme.onPrimaryContainer
-                    : scheme.onSurfaceVariant,
+                color: course.isPublished ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
               ),
             ),
           ),

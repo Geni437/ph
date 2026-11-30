@@ -14,9 +14,7 @@ class BibleStudyLessonFormViewModel extends _$BibleStudyLessonFormViewModel {
   Future<void> save({required Map<String, dynamic> data, String? id}) async {
     state = const AsyncLoading();
     final repository = ref.read(bibleStudyRepositoryProvider);
-    final result = id == null
-        ? await repository.createLesson(data)
-        : await repository.updateLesson(id, data);
+    final result = id == null ? await repository.createLesson(data) : await repository.updateLesson(id, data);
     state = result.fold(
       (failure) => AsyncError(failure, StackTrace.current),
       (_) => const AsyncData(null),

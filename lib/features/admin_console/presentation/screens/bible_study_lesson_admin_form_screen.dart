@@ -42,9 +42,7 @@ class BibleStudyLessonAdminFormScreen extends ConsumerWidget {
       sortOrder = existing.sortOrder;
     } else {
       dayNumber = courseDays.length + 1;
-      sortOrder = courseDays.isEmpty
-          ? 0
-          : courseDays.last.sortOrder + 1;
+      sortOrder = courseDays.isEmpty ? 0 : courseDays.last.sortOrder + 1;
     }
 
     return Scaffold(

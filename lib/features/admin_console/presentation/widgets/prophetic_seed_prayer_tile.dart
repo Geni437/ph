@@ -15,8 +15,7 @@ class PropheticSeedPrayerTile extends StatelessWidget {
   final PropheticSeedPrayer prayer;
 
   String get _categoryLabel {
-    final PropheticSeedPrayerCategory? category = PropheticSeedPrayerCategory
-        .values
+    final PropheticSeedPrayerCategory? category = PropheticSeedPrayerCategory.values
         .where((c) => c.name == prayer.category)
         .firstOrNull;
     return category?.label ?? prayer.category;

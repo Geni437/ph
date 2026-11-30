@@ -30,9 +30,7 @@ final class AdminBibleStudyCoursesProvider
           List<BibleStudyCourse>,
           FutureOr<List<BibleStudyCourse>>
         >
-    with
-        $FutureModifier<List<BibleStudyCourse>>,
-        $FutureProvider<List<BibleStudyCourse>> {
+    with $FutureModifier<List<BibleStudyCourse>>, $FutureProvider<List<BibleStudyCourse>> {
   /// `BibleStudyRepository.getCourses()`/`getLessons()` already fetch every
   /// row with no filtering, so the admin screens reuse them directly —
   /// these providers exist as their own invalidation targets, kept
@@ -64,8 +62,7 @@ final class AdminBibleStudyCoursesProvider
   }
 }
 
-String _$adminBibleStudyCoursesHash() =>
-    r'7575d28e47da11d725abd746b07e01df2d587422';
+String _$adminBibleStudyCoursesHash() => r'7575d28e47da11d725abd746b07e01df2d587422';
 
 @ProviderFor(adminBibleStudyLessons)
 final adminBibleStudyLessonsProvider = AdminBibleStudyLessonsProvider._();
@@ -77,9 +74,7 @@ final class AdminBibleStudyLessonsProvider
           List<BibleStudyLesson>,
           FutureOr<List<BibleStudyLesson>>
         >
-    with
-        $FutureModifier<List<BibleStudyLesson>>,
-        $FutureProvider<List<BibleStudyLesson>> {
+    with $FutureModifier<List<BibleStudyLesson>>, $FutureProvider<List<BibleStudyLesson>> {
   AdminBibleStudyLessonsProvider._()
     : super(
         from: null,
@@ -106,5 +101,4 @@ final class AdminBibleStudyLessonsProvider
   }
 }
 
-String _$adminBibleStudyLessonsHash() =>
-    r'5452b715aa517f3e64f6e28c4d878d599dae39e2';
+String _$adminBibleStudyLessonsHash() => r'5452b715aa517f3e64f6e28c4d878d599dae39e2';

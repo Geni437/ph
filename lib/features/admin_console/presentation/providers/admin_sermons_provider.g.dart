@@ -22,12 +22,7 @@ final adminSermonsProvider = AdminSermonsProvider._();
 /// needing a separate "all sermons" method.
 
 final class AdminSermonsProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<Sermon>>,
-          List<Sermon>,
-          FutureOr<List<Sermon>>
-        >
+    extends $FunctionalProvider<AsyncValue<List<Sermon>>, List<Sermon>, FutureOr<List<Sermon>>>
     with $FutureModifier<List<Sermon>>, $FutureProvider<List<Sermon>> {
   /// Every sermon/podcast, newest-published first — `LiveChurchRepository`'s
   /// `getSermons()` already fetches every row with no filtering (confirmed
@@ -65,12 +60,7 @@ String _$adminSermonsHash() => r'fd717a6e29457b146687208730970ac0d48ae081';
 final adminSermonCategoriesProvider = AdminSermonCategoriesProvider._();
 
 final class AdminSermonCategoriesProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<Category>>,
-          List<Category>,
-          FutureOr<List<Category>>
-        >
+    extends $FunctionalProvider<AsyncValue<List<Category>>, List<Category>, FutureOr<List<Category>>>
     with $FutureModifier<List<Category>>, $FutureProvider<List<Category>> {
   AdminSermonCategoriesProvider._()
     : super(
@@ -98,5 +88,4 @@ final class AdminSermonCategoriesProvider
   }
 }
 
-String _$adminSermonCategoriesHash() =>
-    r'42298f912e05b24e3be0e453966b7c110a3ce4b9';
+String _$adminSermonCategoriesHash() => r'42298f912e05b24e3be0e453966b7c110a3ce4b9';

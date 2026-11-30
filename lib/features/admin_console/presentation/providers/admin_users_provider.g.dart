@@ -13,12 +13,7 @@ part of 'admin_users_provider.dart';
 final adminUsersProvider = AdminUsersProvider._();
 
 final class AdminUsersProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<AdminUser>>,
-          List<AdminUser>,
-          FutureOr<List<AdminUser>>
-        >
+    extends $FunctionalProvider<AsyncValue<List<AdminUser>>, List<AdminUser>, FutureOr<List<AdminUser>>>
     with $FutureModifier<List<AdminUser>>, $FutureProvider<List<AdminUser>> {
   AdminUsersProvider._()
     : super(

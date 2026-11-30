@@ -37,12 +37,10 @@ class BibleStudyLessonAdminForm extends ConsumerStatefulWidget {
   final int sortOrder;
 
   @override
-  ConsumerState<BibleStudyLessonAdminForm> createState() =>
-      _BibleStudyLessonAdminFormState();
+  ConsumerState<BibleStudyLessonAdminForm> createState() => _BibleStudyLessonAdminFormState();
 }
 
-class _BibleStudyLessonAdminFormState
-    extends ConsumerState<BibleStudyLessonAdminForm> {
+class _BibleStudyLessonAdminFormState extends ConsumerState<BibleStudyLessonAdminForm> {
   late final TextEditingController _title = TextEditingController(
     text: widget.existingLesson?.title ?? '',
   );
@@ -78,9 +76,7 @@ class _BibleStudyLessonAdminFormState
     final data = <String, dynamic>{
       'course_id': widget.courseId,
       'title': title,
-      'scripture_reference': _scriptureReference.text.trim().isEmpty
-          ? null
-          : _scriptureReference.text.trim(),
+      'scripture_reference': _scriptureReference.text.trim().isEmpty ? null : _scriptureReference.text.trim(),
       'body': body,
       'sort_order': widget.sortOrder,
     };
@@ -92,9 +88,7 @@ class _BibleStudyLessonAdminFormState
     final state = ref.read(bibleStudyLessonFormViewModelProvider);
     if (state.hasError) {
       final Object error = state.error!;
-      final String failureText = error is Failure
-          ? failureMessage(error)
-          : 'Something went wrong. Please try again.';
+      final String failureText = error is Failure ? failureMessage(error) : 'Something went wrong. Please try again.';
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(failureText)));
@@ -114,9 +108,7 @@ class _BibleStudyLessonAdminFormState
       isDestructive: true,
     );
     if (!confirmed) return;
-    await ref
-        .read(bibleStudyLessonDeleteViewModelProvider(id).notifier)
-        .delete();
+    await ref.read(bibleStudyLessonDeleteViewModelProvider(id).notifier).delete();
     if (!mounted) return;
     widget.onSaved();
   }
@@ -172,7 +164,7 @@ class _BibleStudyLessonAdminFormState
         ],
         const SizedBox(height: AppSpacing.xl),
         PremiumButton(
-          label: isEditing ? 'Save Changes' : 'Add Day',
+          label: isEditing ? 'Save changes' : 'Add day',
           isLoading: isSaving,
           onPressed: isBusy ? null : _save,
         ),

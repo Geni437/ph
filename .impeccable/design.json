@@ -1,0 +1,125 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T20:30:00Z",
+  "title": "Design System: Awaken City Church Admin",
+  "extensions": {
+    "colorMeta": {
+      "olive": { "role": "primary", "displayName": "Cross Olive", "tonalRamp": ["#1a2108", "#27310f", "#34420f", "#4d6119", "#6c8826", "#a3b86a", "#dae897", "#eef4d8"] },
+      "olive-container": { "role": "primary", "displayName": "Olive Wash" },
+      "teal": { "role": "secondary", "displayName": "Dove Teal", "tonalRamp": ["#122127", "#1b2f36", "#28495a", "#396575", "#4f7a89", "#6b98a6", "#a9c6cf", "#dce8ea"] },
+      "lime": { "role": "tertiary", "displayName": "Rail Lime" },
+      "ivory-ground": { "role": "neutral", "displayName": "Ivory Ground" },
+      "parchment": { "role": "neutral", "displayName": "Parchment" },
+      "ink": { "role": "neutral", "displayName": "Ink" },
+      "ink-muted": { "role": "neutral", "displayName": "Muted Ink" },
+      "hairline": { "role": "neutral", "displayName": "Hairline" },
+      "rail-olive": { "role": "neutral", "displayName": "Rail Olive" },
+      "studio-ground": { "role": "neutral", "displayName": "Console Black" },
+      "tally-program": { "role": "status", "displayName": "Tally Program" },
+      "tally-preview": { "role": "status", "displayName": "Tally Preview" }
+    },
+    "typographyMeta": {
+      "page-title": { "displayName": "Page title", "purpose": "The page name in the 64px header." },
+      "section-title": { "displayName": "Section title", "purpose": "Card and panel headings, table header cells." },
+      "body": { "displayName": "Body", "purpose": "Table cells, fields, search." },
+      "meta": { "displayName": "Meta", "purpose": "Counts, dates, helper text." },
+      "overline": { "displayName": "Overline", "purpose": "Rail group labels, uppercase." }
+    },
+    "shadows": [
+      { "name": "shadow-sm", "value": "0 1px 3px rgba(33,42,9,0.03)", "purpose": "Menus only; cards stay flat." },
+      { "name": "shadow-lg", "value": "0 3px 6px rgba(33,42,9,0.06)", "purpose": "Dialogs." }
+    ],
+    "motion": [
+      { "name": "rail-state", "value": "140ms cubic-bezier(0.33, 1, 0.68, 1)", "purpose": "Rail item hover, focus and selection." }
+    ],
+    "breakpoints": [
+      { "name": "desktop", "value": "1280px", "purpose": "Desktop only; designed at 1920x1080, often DPI-scaled." }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action per view, placed in the table toolbar.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"currentColor\"><path d=\"M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z\"/></svg>Add day</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 20px;border:none;border-radius:999px;background:#4D6119;color:#FAF7F2;font:800 16px Manrope,'Segoe UI',sans-serif;cursor:pointer;transition:background .14s}.ds-btn-primary:hover{background:#3f5014}.ds-btn-primary:focus-visible{outline:2px solid #4D6119;outline-offset:2px}"
+    },
+    {
+      "name": "Outlined Button",
+      "kind": "button",
+      "refersTo": "button-outlined",
+      "description": "Secondary creation beside a heading, compact for desktop.",
+      "html": "<button class=\"ds-btn-outlined\">+ New course</button>",
+      "css": ".ds-btn-outlined{height:36px;padding:4px 12px;border:1px solid #B8AFA0;border-radius:16px;background:transparent;color:#4D6119;font:700 16px Manrope,'Segoe UI',sans-serif;cursor:pointer}.ds-btn-outlined:hover{background:rgba(77,97,25,.08)}.ds-btn-outlined:focus-visible{outline:2px solid #4D6119;outline-offset:2px}"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Table toolbar search, 320 by 40.",
+      "html": "<label class=\"ds-search\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"#5A5568\"><path d=\"M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z\"/></svg><input placeholder=\"Search sermons\"></label>",
+      "css": ".ds-search{display:flex;align-items:center;gap:8px;width:320px;height:40px;padding:0 12px;border:1px solid #B8AFA0;border-radius:8px;background:#FAF7F2}.ds-search input{flex:1;border:none;background:none;outline:none;font:500 14px Manrope,'Segoe UI',sans-serif;color:#212A09}.ds-search:focus-within{border-color:#4D6119;box-shadow:0 0 0 1px #4D6119}"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "refersTo": "status-chip",
+      "description": "A word in a small pill; never colour alone.",
+      "html": "<span class=\"ds-chip\">Published</span>",
+      "css": ".ds-chip{display:inline-block;padding:2px 8px;border-radius:999px;background:#E2EACD;color:#212A09;font:600 12px Manrope,'Segoe UI',sans-serif}"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-active",
+      "description": "Olive sidebar; active item has an ivory wash and lime icon; keyboard focus shows a lime outline.",
+      "html": "<nav class=\"ds-rail\"><div class=\"ds-rail-group\">CONTENT</div><a class=\"ds-rail-item\" href=\"#\">Sermons &amp; Messages</a><a class=\"ds-rail-item is-active\" href=\"#\">Bible Study</a><a class=\"ds-rail-item\" href=\"#\">Prophetic Seed</a></nav>",
+      "css": ".ds-rail{width:248px;padding:12px;background:#27310F;font-family:Manrope,'Segoe UI',sans-serif}.ds-rail-group{padding:16px 12px 4px;color:#B9BBA6;font-size:11px;font-weight:600;letter-spacing:.08em}.ds-rail-item{display:flex;align-items:center;height:40px;padding:0 12px;margin:1px 0;border-radius:8px;border:1.5px solid transparent;color:#B9BBA6;font-size:14px;font-weight:500;text-decoration:none;transition:background .14s}.ds-rail-item:hover{background:rgba(241,236,227,.08)}.ds-rail-item:focus-visible{outline:none;border-color:#C2DD3B;background:rgba(241,236,227,.08)}.ds-rail-item.is-active{background:rgba(241,236,227,.12);color:#F1ECE3;font-weight:700}"
+    },
+    {
+      "name": "Table Card",
+      "kind": "card",
+      "refersTo": "data-table",
+      "description": "Hairline-bordered table with a toolbar (count and primary action) and a parchment header band.",
+      "html": "<div class=\"ds-table\"><div class=\"ds-table-bar\"><span>7 items</span></div><div class=\"ds-table-head\"><span>Day</span><span>Title</span></div><div class=\"ds-table-row\"><span>1</span><span>Marriage Was God's Idea</span></div></div>",
+      "css": ".ds-table{border:1px solid #DCD4C4;border-radius:12px;background:#FAF7F2;overflow:hidden;font-family:Manrope,'Segoe UI',sans-serif;color:#212A09}.ds-table-bar{display:flex;justify-content:flex-end;padding:12px 20px;color:#5A5568;font-size:13px}.ds-table-head,.ds-table-row{display:grid;grid-template-columns:60px 1fr;padding:14px 20px;border-top:1px solid #DCD4C4}.ds-table-head{background:#F1ECE3;font-weight:700;font-size:15px}.ds-table-row{font-size:14px;font-weight:500}.ds-table-row:hover{background:#ECE7DC}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Parish Control Room",
+    "overview": "A working desk for church staff: the office team, leadership and the media team. It is used for long sessions on a 1920x1080 Windows screen, often DPI-scaled. The room is ivory and quiet. A deep olive rail on the left holds the logo and the way around. Content sits on the ivory ground in hairline-bordered containers with no lift. The Studio is the one dark room: during a service the producer works on a near-black console where colour means tally (red is on air, green is next), the way a broadcast desk reads.\n\nDensity is set for mouse and keyboard, not touch: 40 px controls, 4-based spacing, tables that fill the width. Brand shows in a few precise places: the olive rail, the lime marker on the active page, the olive primary action. It does not show as decoration. Status is only shown when a system has confirmed it. Empty states say what is missing and where data comes from, and never stand in a fake number.",
+    "keyCharacteristics": [
+      "Ivory ground, olive rail, one olive primary action per view.",
+      "Flat: hairline borders and tonal steps instead of shadows.",
+      "One workhorse sans (Manrope) at every level; no display serif in the admin.",
+      "Tables are the main content form; status lives in small pill chips.",
+      "The Studio is a separate dark console with broadcast tally colours."
+    ],
+    "rules": [
+      { "name": "The Theme-Only Rule", "body": "No hex in a widget. Every colour comes from AppColors or the theme's ColorScheme; a rebrand touches app_colors.dart and app_color_scheme.dart and nothing else.", "section": "colors" },
+      { "name": "The Lime-Is-A-Signal Rule", "body": "Lime appears only on the olive rail or the Studio, and only to mean \"this one\" or \"on\". It is never a background for text on ivory.", "section": "colors" },
+      { "name": "The Destructive-Is-Quiet Rule", "body": "Row delete buttons are muted grey bins that turn error only on hover or focus (RowDeleteButton). A column of red icons reads as an alarm.", "section": "colors" },
+      { "name": "The Plain-Words Rule", "body": "Sentence case everywhere (\"Sort order\", \"Add day\", \"Save changes\"). Dates are written out (\"30 Nov 2026\" via fullDate), and media titles drop their file extension (mediaTitle).", "section": "typography" },
+      { "name": "The Hairline-Not-Shadow Rule", "body": "If a container needs separating, give it a hairline border or a tonal step. Don't add a drop shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do take every colour from AppColors / the ColorScheme.",
+      "Do put the primary action in the table toolbar beside the item count.",
+      "Do keep fixed columns (flex: 0) tight and let labelled columns share the width.",
+      "Do sort tables by their natural order on open (sort order, weekday then time).",
+      "Do collapse empty charts to a one-line note that says where the data comes from.",
+      "Do write sentence-case labels, full dates and media titles without extensions.",
+      "Do format Dart at 120 columns (dart format -l 120)."
+    ],
+    "donts": [
+      "Don't hard-code hex values or dark-only tokens in a widget.",
+      "Don't put lime on ivory, or use it as a fill behind text.",
+      "Don't colour row actions red at rest.",
+      "Don't add drop shadows to cards; use a hairline or a tonal step.",
+      "Don't show \"Live\", \"Healthy\" or a number the system hasn't confirmed.",
+      "Don't use the touch-sized theme buttons as-is in dense desktop rows.",
+      "Don't centre tabs or toolbars; align them to the page gutter."
+    ]
+  }
+}

@@ -348,6 +348,7 @@ class _ControlRoom extends StatelessWidget {
                           color: _pvw,
                           frameKey: 'preview',
                           caption: cameraName(mixer, mixer.preview),
+                          hasSource: mixer.preview != null,
                           live: false,
                         ),
                       ),
@@ -364,6 +365,8 @@ class _ControlRoom extends StatelessWidget {
                           color: _pgm,
                           frameKey: 'program',
                           caption: mixer.fadeToBlack ? 'Faded to black' : cameraName(mixer, mixer.program),
+                          // Faded to black is a deliberate black picture, not a missing one.
+                          hasSource: mixer.program != null || mixer.fadeToBlack,
                           live: !mixer.live.isOff,
                           lowerThird: mixer.lowerThirdVisible
                               ? (mixer.lowerThirdTitle, mixer.lowerThirdSubtitle)
@@ -671,11 +674,16 @@ class _Monitor extends ConsumerWidget {
     required this.color,
     required this.frameKey,
     required this.caption,
+    required this.hasSource,
     required this.live,
     this.lowerThird,
   });
 
   final String tally;
+
+  /// False when no camera is routed here: the monitor then says "No signal"
+  /// like Preview does, rather than showing the engine's black frame.
+  final bool hasSource;
   final Color color;
   final String frameKey;
   final String caption;
@@ -723,7 +731,7 @@ class _Monitor extends ConsumerWidget {
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(5),
-                          child: _Picture(jpeg: jpeg),
+                          child: _Picture(key: ValueKey(hasSource), jpeg: hasSource ? jpeg : null),
                         ),
                       ),
                     ),
@@ -785,9 +793,12 @@ class _Monitor extends ConsumerWidget {
 /// straight to a [ui.Image] (no ImageCache churn at 30 fps); if frames arrive
 /// faster than they decode, only the newest waiting one is decoded next.
 class _Picture extends StatefulWidget {
-  const _Picture({required this.jpeg, this.compact = false});
+  const _Picture({required this.jpeg, this.compact = false, this.placeholder = true, super.key});
 
   final Uint8List? jpeg;
+
+  /// False when the caller draws its own "why there's no picture" overlay.
+  final bool placeholder;
 
   /// Small tiles show only the icon; their own label says what's wrong.
   final bool compact;
@@ -854,18 +865,20 @@ class _PictureState extends State<_Picture> {
     return ColoredBox(
       color: Colors.black,
       child: image == null
-          ? Center(
-              child: widget.compact
-                  ? const Icon(Icons.videocam_off_outlined, color: AppColors.studioLine, size: 22)
-                  : const Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.videocam_off_outlined, color: AppColors.studioLine, size: 28),
-                        SizedBox(height: 6),
-                        Text('No signal', style: TextStyle(color: AppColors.studioMuted)),
-                      ],
-                    ),
-            )
+          ? !widget.placeholder
+                ? const SizedBox.shrink()
+                : Center(
+                    child: widget.compact
+                        ? const Icon(Icons.videocam_off_outlined, color: AppColors.studioLine, size: 22)
+                        : const Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.videocam_off_outlined, color: AppColors.studioLine, size: 28),
+                              SizedBox(height: 6),
+                              Text('No signal', style: TextStyle(color: AppColors.studioMuted)),
+                            ],
+                          ),
+                  )
           : RawImage(image: image, fit: BoxFit.contain),
     );
   }
@@ -1134,7 +1147,7 @@ class _CameraTile extends ConsumerWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    _Picture(jpeg: jpeg, compact: true),
+                    _Picture(jpeg: jpeg, compact: true, placeholder: camera.connected),
                     Positioned(
                       left: 6,
                       top: 6,
@@ -1155,14 +1168,19 @@ class _CameraTile extends ConsumerWidget {
                         ),
                       ),
                     ),
+                    // One centred message, not the no-signal icon behind it.
                     if (!camera.connected)
                       const Center(
-                        child: Text(
-                          'Disconnected',
-                          style: TextStyle(
-                            color: AppColors.studioWarn,
-                            fontWeight: FontWeight.w700,
-                          ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.link_off, color: AppColors.studioWarn, size: 20),
+                            SizedBox(height: 4),
+                            Text(
+                              'Disconnected',
+                              style: TextStyle(color: AppColors.studioWarn, fontWeight: FontWeight.w700),
+                            ),
+                          ],
                         ),
                       ),
                     // Audio meter on the right edge: green, amber near clipping.
@@ -1366,7 +1384,9 @@ class _ConsoleState extends ConsumerState<_Console> {
                 const SizedBox(width: AppSpacing.sm),
                 SizedBox(
                   width: 104,
+                  // Both buttons the full column width, so Show and Hide match.
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _ConsoleButton(
                         label: mixer.lowerThirdVisible ? 'Update' : 'Show',

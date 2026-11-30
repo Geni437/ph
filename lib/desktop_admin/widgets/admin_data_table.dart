@@ -9,9 +9,15 @@ class DataTableColumnSpec<T> {
     required this.label,
     required this.cellBuilder,
     this.comparator,
+    this.flex,
   });
 
   final String label;
+
+  /// Share of the table's spare width this column takes. Defaults to 1 for
+  /// labelled columns and 0 for an unlabelled actions column, so leftover
+  /// space never pads the checkbox or delete columns.
+  final double? flex;
   final Widget Function(T row) cellBuilder;
   final Comparator<T>? comparator;
 }
@@ -37,6 +43,8 @@ class AdminDataTable<T> extends StatefulWidget {
     this.emptyMessage = 'Nothing here yet.',
     this.rowsPerPage = 25,
     this.actions = const [],
+    this.initialSortColumn,
+    this.initialSortAscending = true,
     super.key,
   });
 
@@ -65,14 +73,19 @@ class AdminDataTable<T> extends StatefulWidget {
   /// the empty state too, so the first item can always be created.
   final List<Widget> actions;
 
+  /// Column the rows are sorted by when the table first shows, so a list
+  /// opens in the order members see it (e.g. by sort order or weekday).
+  final int? initialSortColumn;
+  final bool initialSortAscending;
+
   @override
   State<AdminDataTable<T>> createState() => _AdminDataTableState<T>();
 }
 
 class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
   String _query = '';
-  int? _sortColumnIndex;
-  bool _sortAscending = true;
+  late int? _sortColumnIndex = widget.initialSortColumn;
+  late bool _sortAscending = widget.initialSortAscending;
   int _page = 0;
 
   List<T> get _visibleRows {
@@ -93,6 +106,11 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
       }
     }
     return list;
+  }
+
+  double? _flexOf(DataTableColumnSpec<T> column) {
+    final double f = column.flex ?? (column.label.isEmpty ? 0 : 1);
+    return f > 0 ? f : null;
   }
 
   void _toggleSort(int columnIndex) {
@@ -189,11 +207,17 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
                 if (widget.searchableText != null)
                   SizedBox(
                     width: 320,
+                    height: 40,
                     child: TextField(
+                      style: text.bodyMedium,
+                      textAlignVertical: TextAlignVertical.center,
                       decoration: InputDecoration(
                         hintText: widget.searchHint,
+                        hintStyle: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                         prefixIcon: const Icon(Icons.search, size: 20),
+                        prefixIconConstraints: const BoxConstraints(minWidth: 40, minHeight: 40),
                         isDense: true,
+                        contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: 10),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       onChanged: (value) => setState(() {
@@ -263,6 +287,7 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
                         columns: [
                           for (final column in widget.columns)
                             DataColumn(
+                              columnWidth: IntrinsicColumnWidth(flex: _flexOf(column)),
                               label: Text(column.label),
                               onSort: column.comparator == null ? null : (columnIndex, _) => _toggleSort(columnIndex),
                             ),

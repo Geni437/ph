@@ -14,8 +14,7 @@ part 'catalog_delete_view_model.g.dart';
 @riverpod
 class CatalogDeleteViewModel extends _$CatalogDeleteViewModel {
   @override
-  AsyncValue<void> build(CatalogTableSpec spec, String id) =>
-      const AsyncData(null);
+  AsyncValue<void> build(CatalogTableSpec spec, String id) => const AsyncData(null);
 
   Future<void> delete() async {
     state = const AsyncLoading();

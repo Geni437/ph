@@ -12,8 +12,7 @@ part of 'fund_form_view_model.dart';
 @ProviderFor(FundFormViewModel)
 final fundFormViewModelProvider = FundFormViewModelProvider._();
 
-final class FundFormViewModelProvider
-    extends $NotifierProvider<FundFormViewModel, AsyncValue<void>> {
+final class FundFormViewModelProvider extends $NotifierProvider<FundFormViewModel, AsyncValue<void>> {
   FundFormViewModelProvider._()
     : super(
         from: null,

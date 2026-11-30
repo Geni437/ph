@@ -28,9 +28,7 @@ final class CatalogRowsProvider
           List<Map<String, dynamic>>,
           FutureOr<List<Map<String, dynamic>>>
         >
-    with
-        $FutureModifier<List<Map<String, dynamic>>>,
-        $FutureProvider<List<Map<String, dynamic>>> {
+    with $FutureModifier<List<Map<String, dynamic>>>, $FutureProvider<List<Map<String, dynamic>>> {
   /// Family-keyed by [spec] — every [CatalogTableSpec] in `adminCatalogTables`
   /// is a top-level `const`, so passing the same instance from that list at
   /// every call site gives Riverpod stable family-key identity for free, no
@@ -87,11 +85,7 @@ String _$catalogRowsHash() => r'73816191d21fde5f785a80c0feb63258ba225e42';
 /// custom `==`/`hashCode` needed.
 
 final class CatalogRowsFamily extends $Family
-    with
-        $FunctionalFamilyOverride<
-          FutureOr<List<Map<String, dynamic>>>,
-          CatalogTableSpec
-        > {
+    with $FunctionalFamilyOverride<FutureOr<List<Map<String, dynamic>>>, CatalogTableSpec> {
   CatalogRowsFamily._()
     : super(
         retry: null,
@@ -106,8 +100,7 @@ final class CatalogRowsFamily extends $Family
   /// every call site gives Riverpod stable family-key identity for free, no
   /// custom `==`/`hashCode` needed.
 
-  CatalogRowsProvider call(CatalogTableSpec spec) =>
-      CatalogRowsProvider._(argument: spec, from: this);
+  CatalogRowsProvider call(CatalogTableSpec spec) => CatalogRowsProvider._(argument: spec, from: this);
 
   @override
   String toString() => r'catalogRowsProvider';

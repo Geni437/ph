@@ -31,12 +31,10 @@ class BibleStudyCourseAdminForm extends ConsumerStatefulWidget {
   final ValueChanged<BibleStudyCourse>? onCreated;
 
   @override
-  ConsumerState<BibleStudyCourseAdminForm> createState() =>
-      _BibleStudyCourseAdminFormState();
+  ConsumerState<BibleStudyCourseAdminForm> createState() => _BibleStudyCourseAdminFormState();
 }
 
-class _BibleStudyCourseAdminFormState
-    extends ConsumerState<BibleStudyCourseAdminForm> {
+class _BibleStudyCourseAdminFormState extends ConsumerState<BibleStudyCourseAdminForm> {
   late final TextEditingController _title = TextEditingController(
     text: widget.existingCourse?.title ?? '',
   );
@@ -72,9 +70,7 @@ class _BibleStudyCourseAdminFormState
     final bool isEditing = widget.existingCourse != null;
     final data = <String, dynamic>{
       'title': title,
-      'description': _description.text.trim().isEmpty
-          ? null
-          : _description.text.trim(),
+      'description': _description.text.trim().isEmpty ? null : _description.text.trim(),
       'image_url': _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim(),
       'sort_order': int.tryParse(_sortOrder.text.trim()) ?? 0,
       // A brand-new course always starts as a draft — there's nothing
@@ -93,9 +89,7 @@ class _BibleStudyCourseAdminFormState
     final state = ref.read(bibleStudyCourseFormViewModelProvider);
     if (state.hasError) {
       final Object error = state.error!;
-      final String failureText = error is Failure
-          ? failureMessage(error)
-          : 'Something went wrong. Please try again.';
+      final String failureText = error is Failure ? failureMessage(error) : 'Something went wrong. Please try again.';
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(failureText)));
@@ -114,15 +108,12 @@ class _BibleStudyCourseAdminFormState
     final bool confirmed = await showAdminConfirmDialog(
       context,
       title: 'Delete this course?',
-      message:
-          'This also deletes every lesson in this course. This cannot be undone.',
+      message: 'This also deletes every lesson in this course. This cannot be undone.',
       confirmLabel: 'Delete',
       isDestructive: true,
     );
     if (!confirmed) return;
-    await ref
-        .read(bibleStudyCourseDeleteViewModelProvider(id).notifier)
-        .delete();
+    await ref.read(bibleStudyCourseDeleteViewModelProvider(id).notifier).delete();
     if (!mounted) return;
     widget.onSaved();
   }
@@ -160,7 +151,7 @@ class _BibleStudyCourseAdminFormState
         ),
         const SizedBox(height: AppSpacing.lg),
         PremiumTextField(
-          label: 'Sort Order',
+          label: 'Sort order',
           controller: _sortOrder,
           keyboardType: TextInputType.number,
         ),

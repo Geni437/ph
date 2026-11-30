@@ -38,8 +38,7 @@ class UsersAdminScreen extends ConsumerWidget {
             child: ListView.separated(
               padding: const EdgeInsets.all(AppSpacing.lg),
               itemCount: users.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: AppSpacing.sm),
+              separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.sm),
               itemBuilder: (context, index) => _UserTile(user: users[index]),
             ),
           );
@@ -88,9 +87,7 @@ class _UserTile extends ConsumerWidget {
       message: '$name will get an email with a link to set a new password.',
     );
     if (!confirmed) return;
-    await ref
-        .read(adminPasswordResetViewModelProvider(user.id).notifier)
-        .sendResetEmail(email);
+    await ref.read(adminPasswordResetViewModelProvider(user.id).notifier).sendResetEmail(email);
     if (!context.mounted) return;
     final state = ref.read(adminPasswordResetViewModelProvider(user.id));
     if (!state.hasError) {
@@ -140,12 +137,8 @@ class _UserTile extends ConsumerWidget {
         children: [
           CircleAvatar(
             backgroundColor: scheme.primaryContainer,
-            backgroundImage: user.avatarUrl == null
-                ? null
-                : NetworkImage(user.avatarUrl!),
-            child: user.avatarUrl == null
-                ? Text(_initial(user))
-                : null,
+            backgroundImage: user.avatarUrl == null ? null : NetworkImage(user.avatarUrl!),
+            child: user.avatarUrl == null ? Text(_initial(user)) : null,
           ),
           const SizedBox(width: AppSpacing.md),
           Expanded(
@@ -248,8 +241,18 @@ class _UserTile extends ConsumerWidget {
 /// codebase doesn't depend on `intl`.
 String _formatDate(DateTime date) {
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${months[date.month - 1]} ${date.day}, ${date.year}';
 }

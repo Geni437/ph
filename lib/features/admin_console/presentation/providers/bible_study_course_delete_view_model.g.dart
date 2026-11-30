@@ -10,12 +10,10 @@ part of 'bible_study_course_delete_view_model.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(BibleStudyCourseDeleteViewModel)
-final bibleStudyCourseDeleteViewModelProvider =
-    BibleStudyCourseDeleteViewModelFamily._();
+final bibleStudyCourseDeleteViewModelProvider = BibleStudyCourseDeleteViewModelFamily._();
 
 final class BibleStudyCourseDeleteViewModelProvider
-    extends
-        $NotifierProvider<BibleStudyCourseDeleteViewModel, AsyncValue<void>> {
+    extends $NotifierProvider<BibleStudyCourseDeleteViewModel, AsyncValue<void>> {
   BibleStudyCourseDeleteViewModelProvider._({
     required BibleStudyCourseDeleteViewModelFamily super.from,
     required String super.argument,
@@ -51,8 +49,7 @@ final class BibleStudyCourseDeleteViewModelProvider
 
   @override
   bool operator ==(Object other) {
-    return other is BibleStudyCourseDeleteViewModelProvider &&
-        other.argument == argument;
+    return other is BibleStudyCourseDeleteViewModelProvider && other.argument == argument;
   }
 
   @override
@@ -61,8 +58,7 @@ final class BibleStudyCourseDeleteViewModelProvider
   }
 }
 
-String _$bibleStudyCourseDeleteViewModelHash() =>
-    r'fa536727d50699436599e33c9c84f547a50db68e';
+String _$bibleStudyCourseDeleteViewModelHash() => r'fa536727d50699436599e33c9c84f547a50db68e';
 
 final class BibleStudyCourseDeleteViewModelFamily extends $Family
     with
@@ -89,8 +85,7 @@ final class BibleStudyCourseDeleteViewModelFamily extends $Family
   String toString() => r'bibleStudyCourseDeleteViewModelProvider';
 }
 
-abstract class _$BibleStudyCourseDeleteViewModel
-    extends $Notifier<AsyncValue<void>> {
+abstract class _$BibleStudyCourseDeleteViewModel extends $Notifier<AsyncValue<void>> {
   late final _$args = ref.$arg as String;
   String get courseId => _$args;
 

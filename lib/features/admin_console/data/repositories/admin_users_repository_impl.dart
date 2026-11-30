@@ -53,9 +53,7 @@ class AdminUsersRepositoryImpl implements AdminUsersRepository {
       createdAt: DateTime.parse(row['createdAt'] as String),
       role: UserRole.fromRaw(row['role'] as String),
       email: row['email'] as String?,
-      lastSignInAt: row['lastSignInAt'] == null
-          ? null
-          : DateTime.parse(row['lastSignInAt'] as String),
+      lastSignInAt: row['lastSignInAt'] == null ? null : DateTime.parse(row['lastSignInAt'] as String),
       displayName: row['displayName'] as String?,
       avatarUrl: row['avatarUrl'] as String?,
     );

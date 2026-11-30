@@ -88,8 +88,7 @@ class _AdminCatalogFormState extends ConsumerState<AdminCatalogForm> {
           final String value = _textControllers[field.column]!.text.trim();
           data[field.column] = value.isEmpty ? null : value;
         case CatalogFieldType.sortOrder:
-          data[field.column] =
-              int.tryParse(_textControllers[field.column]!.text.trim()) ?? 0;
+          data[field.column] = int.tryParse(_textControllers[field.column]!.text.trim()) ?? 0;
         case CatalogFieldType.boolean:
           data[field.column] = _boolValues[field.column] ?? true;
         case CatalogFieldType.foreignKey:
@@ -117,9 +116,7 @@ class _AdminCatalogFormState extends ConsumerState<AdminCatalogForm> {
     final state = ref.read(catalogFormViewModelProvider(widget.spec));
     if (state.hasError) {
       final Object error = state.error!;
-      final String failureText = error is Failure
-          ? failureMessage(error)
-          : 'Something went wrong. Please try again.';
+      final String failureText = error is Failure ? failureMessage(error) : 'Something went wrong. Please try again.';
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(failureText)),
       );
@@ -150,9 +147,7 @@ class _AdminCatalogFormState extends ConsumerState<AdminCatalogForm> {
       ),
     );
     if (confirmed ?? false) {
-      await ref
-          .read(catalogDeleteViewModelProvider(widget.spec, id).notifier)
-          .delete();
+      await ref.read(catalogDeleteViewModelProvider(widget.spec, id).notifier).delete();
       if (!mounted) return;
       widget.onSaved();
     }
@@ -208,13 +203,11 @@ class _AdminCatalogFormState extends ConsumerState<AdminCatalogForm> {
                     ),
                   )
                   .toList(),
-              onChanged: (value) =>
-                  setState(() => _foreignKeyValues[field.column] = value),
+              onChanged: (value) => setState(() => _foreignKeyValues[field.column] = value),
             );
           },
           loading: () => const LinearProgressIndicator(),
-          error: (error, stackTrace) =>
-              Text('Could not load ${field.label.toLowerCase()} options.'),
+          error: (error, stackTrace) => Text('Could not load ${field.label.toLowerCase()} options.'),
         );
     }
   }
@@ -225,7 +218,8 @@ class _AdminCatalogFormState extends ConsumerState<AdminCatalogForm> {
     final bool isSaving = ref.watch(
       catalogFormViewModelProvider(widget.spec).select((state) => state.isLoading),
     );
-    final bool isDeleting = isEditing &&
+    final bool isDeleting =
+        isEditing &&
         ref.watch(
           catalogDeleteViewModelProvider(
             widget.spec,

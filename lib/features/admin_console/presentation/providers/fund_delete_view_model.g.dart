@@ -12,8 +12,7 @@ part of 'fund_delete_view_model.dart';
 @ProviderFor(FundDeleteViewModel)
 final fundDeleteViewModelProvider = FundDeleteViewModelFamily._();
 
-final class FundDeleteViewModelProvider
-    extends $NotifierProvider<FundDeleteViewModel, AsyncValue<void>> {
+final class FundDeleteViewModelProvider extends $NotifierProvider<FundDeleteViewModel, AsyncValue<void>> {
   FundDeleteViewModelProvider._({
     required FundDeleteViewModelFamily super.from,
     required String super.argument,
@@ -58,18 +57,10 @@ final class FundDeleteViewModelProvider
   }
 }
 
-String _$fundDeleteViewModelHash() =>
-    r'2f796fbeaaccbae64ab3d63bf44b4702c7c7af2b';
+String _$fundDeleteViewModelHash() => r'2f796fbeaaccbae64ab3d63bf44b4702c7c7af2b';
 
 final class FundDeleteViewModelFamily extends $Family
-    with
-        $ClassFamilyOverride<
-          FundDeleteViewModel,
-          AsyncValue<void>,
-          AsyncValue<void>,
-          AsyncValue<void>,
-          String
-        > {
+    with $ClassFamilyOverride<FundDeleteViewModel, AsyncValue<void>, AsyncValue<void>, AsyncValue<void>, String> {
   FundDeleteViewModelFamily._()
     : super(
         retry: null,
@@ -79,8 +70,7 @@ final class FundDeleteViewModelFamily extends $Family
         isAutoDispose: true,
       );
 
-  FundDeleteViewModelProvider call(String fundId) =>
-      FundDeleteViewModelProvider._(argument: fundId, from: this);
+  FundDeleteViewModelProvider call(String fundId) => FundDeleteViewModelProvider._(argument: fundId, from: this);
 
   @override
   String toString() => r'fundDeleteViewModelProvider';

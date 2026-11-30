@@ -329,11 +329,7 @@ class _FundsTable extends ConsumerWidget {
               ),
               DataTableColumnSpec<Fund>(
                 label: '',
-                cellBuilder: (f) => IconButton(
-                  tooltip: 'Delete',
-                  icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
-                  onPressed: () => _delete(context, ref, f.id),
-                ),
+                cellBuilder: (f) => RowDeleteButton(onPressed: () => _delete(context, ref, f.id)),
               ),
             ],
           ),

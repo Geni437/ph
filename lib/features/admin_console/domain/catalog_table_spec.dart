@@ -32,8 +32,7 @@ class CatalogFieldSpec {
     this.referencedSpec,
     this.foreignKeyLabelColumn,
   }) : assert(
-         type != CatalogFieldType.foreignKey ||
-             (referencedSpec != null && foreignKeyLabelColumn != null),
+         type != CatalogFieldType.foreignKey || (referencedSpec != null && foreignKeyLabelColumn != null),
          'foreignKey fields must specify referencedSpec and foreignKeyLabelColumn',
        );
 
@@ -97,7 +96,7 @@ const CatalogTableSpec sermonCategoriesSpec = CatalogTableSpec(
   titleColumn: 'name',
   fields: [
     CatalogFieldSpec(column: 'name', label: 'Name', type: CatalogFieldType.text),
-    CatalogFieldSpec(column: 'sort_order', label: 'Sort Order', type: CatalogFieldType.sortOrder),
+    CatalogFieldSpec(column: 'sort_order', label: 'Sort order', type: CatalogFieldType.sortOrder),
   ],
 );
 

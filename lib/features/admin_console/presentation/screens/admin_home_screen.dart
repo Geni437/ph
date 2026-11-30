@@ -37,8 +37,7 @@ class AdminHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final AuthStatus authStatus =
-        ref.watch(authStateChangesProvider).value ?? const AuthStatus.unknown();
+    final AuthStatus authStatus = ref.watch(authStateChangesProvider).value ?? const AuthStatus.unknown();
 
     if (authStatus is! AuthStatusAuthenticated) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -286,9 +285,7 @@ class _GivingThisMonthCard extends ConsumerWidget {
           final int totalCents = gifts
               .where(
                 (g) =>
-                    g.status == GiftStatus.succeeded &&
-                    g.createdAt.year == now.year &&
-                    g.createdAt.month == now.month,
+                    g.status == GiftStatus.succeeded && g.createdAt.year == now.year && g.createdAt.month == now.month,
               )
               .fold(0, (sum, g) => sum + g.amountCents);
           return formatAmountCents(totalCents);
@@ -312,9 +309,7 @@ class _SermonsThisMonthCard extends ConsumerWidget {
           final now = DateTime.now();
           final count = sermons
               .where(
-                (s) =>
-                    s.publishedAt.year == now.year &&
-                    s.publishedAt.month == now.month,
+                (s) => s.publishedAt.year == now.year && s.publishedAt.month == now.month,
               )
               .length;
           return '$count';
@@ -391,13 +386,9 @@ class _FeaturedSermonCard extends ConsumerWidget {
           Expanded(
             child: async.when(
               data: (sermons) {
-                final Sermon? featured = sermons
-                    .cast<Sermon?>()
-                    .firstWhere((s) => s!.isFeatured, orElse: () => null);
+                final Sermon? featured = sermons.cast<Sermon?>().firstWhere((s) => s!.isFeatured, orElse: () => null);
                 return Text(
-                  featured == null
-                      ? 'No sermon is currently featured'
-                      : 'Featured: ${featured.title}',
+                  featured == null ? 'No sermon is currently featured' : 'Featured: ${featured.title}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 );

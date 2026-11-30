@@ -33,16 +33,13 @@ class BibleStudyLessonsAdminScreen extends ConsumerWidget {
           IconButton(
             tooltip: 'Add Day',
             icon: const Icon(Icons.add),
-            onPressed: () =>
-                context.push(AdminRoutes.bibleStudyLessonNew(course.id)),
+            onPressed: () => context.push(AdminRoutes.bibleStudyLessonNew(course.id)),
           ),
         ],
       ),
       body: asyncLessons.when(
         data: (allLessons) {
-          final lessons = allLessons
-              .where((lesson) => lesson.courseId == course.id)
-              .toList()
+          final lessons = allLessons.where((lesson) => lesson.courseId == course.id).toList()
             ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
           if (lessons.isEmpty) {
             return const _EmptyState(
@@ -53,8 +50,7 @@ class BibleStudyLessonsAdminScreen extends ConsumerWidget {
             child: ListView.separated(
               padding: const EdgeInsets.all(AppSpacing.lg),
               itemCount: lessons.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: AppSpacing.sm),
+              separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.sm),
               itemBuilder: (context, index) => _LessonTile(
                 courseId: course.id,
                 lesson: lessons[index],
@@ -93,9 +89,7 @@ class _LessonTile extends ConsumerWidget {
       isDestructive: true,
     );
     if (confirmed) {
-      await ref
-          .read(bibleStudyLessonDeleteViewModelProvider(lesson.id).notifier)
-          .delete();
+      await ref.read(bibleStudyLessonDeleteViewModelProvider(lesson.id).notifier).delete();
     }
   }
 
@@ -140,9 +134,7 @@ class _LessonTile extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  hasScripture
-                      ? 'Devotional + ${lesson.scriptureReference}'
-                      : 'Devotional',
+                  hasScripture ? 'Devotional + ${lesson.scriptureReference}' : 'Devotional',
                   style: textTheme.bodySmall?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),

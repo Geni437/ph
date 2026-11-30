@@ -11,7 +11,7 @@ import '../../../features/live_church/domain/entities/sermon.dart';
 import '../../widgets/admin_data_table.dart';
 import '../../widgets/admin_form_dialog.dart';
 import '../../widgets/admin_status_chip.dart';
-import '../dashboard/dashboard_desktop_screen.dart' show shortDate;
+import '../dashboard/dashboard_desktop_screen.dart' show fullDate, shortDate;
 import '../dashboard/dashboard_widgets.dart';
 
 /// The message library: a count band on top, then every sermon and podcast
@@ -83,7 +83,7 @@ class SermonsDesktopScreen extends ConsumerWidget {
                 rows: [...sermons]..sort((a, b) => b.publishedAt.compareTo(a.publishedAt)),
                 rowId: (s) => s.id,
                 searchableText: (s) => '${s.title} ${s.speaker ?? ''} ${s.series ?? ''} ${s.categoryName ?? ''}',
-                searchHint: 'Search title, speaker or series',
+                searchHint: 'Search sermons',
                 onRowTap: (s) => _openForm(context, existingSermon: s),
                 emptyMessage: 'No sermons or podcasts yet. Add the first one and members see it in the app.',
                 actions: [
@@ -115,7 +115,7 @@ class SermonsDesktopScreen extends ConsumerWidget {
                   DataTableColumnSpec<Sermon>(
                     label: 'Published',
                     comparator: (a, b) => a.publishedAt.compareTo(b.publishedAt),
-                    cellBuilder: (s) => Text(_date(s.publishedAt.toLocal())),
+                    cellBuilder: (s) => Text(fullDate(s.publishedAt.toLocal())),
                   ),
                   DataTableColumnSpec<Sermon>(
                     label: 'Media',
@@ -147,11 +147,7 @@ class SermonsDesktopScreen extends ConsumerWidget {
                   ),
                   DataTableColumnSpec<Sermon>(
                     label: '',
-                    cellBuilder: (s) => IconButton(
-                      tooltip: 'Delete',
-                      icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
-                      onPressed: () => _delete(context, ref, s.id),
-                    ),
+                    cellBuilder: (s) => RowDeleteButton(onPressed: () => _delete(context, ref, s.id)),
                   ),
                 ],
               ),
@@ -171,9 +167,6 @@ class SermonsDesktopScreen extends ConsumerWidget {
       ),
     );
   }
-
-  // shortDate leaves out the current year; a library list reads better with it.
-  static String _date(DateTime d) => d.year == DateTime.now().year ? '${shortDate(d)} ${d.year}' : shortDate(d);
 }
 
 /// A 16:9 thumbnail, or a tinted placeholder with the media type's icon.

@@ -13,12 +13,7 @@ part of 'admin_catalog_repository_impl.dart';
 final adminCatalogRepositoryProvider = AdminCatalogRepositoryProvider._();
 
 final class AdminCatalogRepositoryProvider
-    extends
-        $FunctionalProvider<
-          AdminCatalogRepository,
-          AdminCatalogRepository,
-          AdminCatalogRepository
-        >
+    extends $FunctionalProvider<AdminCatalogRepository, AdminCatalogRepository, AdminCatalogRepository>
     with $Provider<AdminCatalogRepository> {
   AdminCatalogRepositoryProvider._()
     : super(
@@ -54,5 +49,4 @@ final class AdminCatalogRepositoryProvider
   }
 }
 
-String _$adminCatalogRepositoryHash() =>
-    r'46b1b461ce736009382b326cc2e34a5361d7e99a';
+String _$adminCatalogRepositoryHash() => r'46b1b461ce736009382b326cc2e34a5361d7e99a';

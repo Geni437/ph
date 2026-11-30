@@ -68,9 +68,7 @@ class _FundAdminFormState extends ConsumerState<FundAdminForm> {
       return;
     }
     final String goalText = _goalAmount.text.trim();
-    final double? goalDollars = goalText.isEmpty
-        ? null
-        : double.tryParse(goalText);
+    final double? goalDollars = goalText.isEmpty ? null : double.tryParse(goalText);
     if (goalText.isNotEmpty && goalDollars == null) {
       setState(() => _errorText = 'Goal amount must be a number.');
       return;
@@ -79,15 +77,11 @@ class _FundAdminFormState extends ConsumerState<FundAdminForm> {
 
     final data = <String, dynamic>{
       'name': name,
-      'description': _description.text.trim().isEmpty
-          ? null
-          : _description.text.trim(),
+      'description': _description.text.trim().isEmpty ? null : _description.text.trim(),
       'image_url': _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim(),
       'is_active': _isActive,
       'sort_order': int.tryParse(_sortOrder.text.trim()) ?? 0,
-      'goal_amount_cents': goalDollars == null
-          ? null
-          : (goalDollars * 100).round(),
+      'goal_amount_cents': goalDollars == null ? null : (goalDollars * 100).round(),
       'campaign_ends_at': _campaignEndsAt?.toIso8601String(),
     };
 
@@ -98,9 +92,7 @@ class _FundAdminFormState extends ConsumerState<FundAdminForm> {
     final state = ref.read(fundFormViewModelProvider);
     if (state.hasError) {
       final Object error = state.error!;
-      final String failureText = error is Failure
-          ? failureMessage(error)
-          : 'Something went wrong. Please try again.';
+      final String failureText = error is Failure ? failureMessage(error) : 'Something went wrong. Please try again.';
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(failureText)));
@@ -154,7 +146,7 @@ class _FundAdminFormState extends ConsumerState<FundAdminForm> {
         ),
         const SizedBox(height: AppSpacing.lg),
         PremiumTextField(
-          label: 'Sort Order',
+          label: 'Sort order',
           controller: _sortOrder,
           keyboardType: TextInputType.number,
         ),

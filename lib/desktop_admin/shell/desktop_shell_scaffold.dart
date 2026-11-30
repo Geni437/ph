@@ -195,6 +195,7 @@ class _NavEntry extends StatefulWidget {
 
 class _NavEntryState extends State<_NavEntry> {
   bool _hover = false;
+  bool _focused = false;
 
   @override
   Widget build(BuildContext context) {
@@ -220,10 +221,15 @@ class _NavEntryState extends State<_NavEntry> {
       child: Semantics(
         selected: selected,
         button: true,
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          onEnter: (_) => setState(() => _hover = true),
-          onExit: (_) => setState(() => _hover = false),
+        // Focusable so the rail works from the keyboard: Tab reaches each
+        // item, Enter or Space opens it, and focus shows a lime outline.
+        child: FocusableActionDetector(
+          mouseCursor: SystemMouseCursors.click,
+          onShowHoverHighlight: (value) => setState(() => _hover = value),
+          onShowFocusHighlight: (value) => setState(() => _focused = value),
+          actions: {
+            ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: (_) => context.go(item.route!)),
+          },
           child: GestureDetector(
             onTap: () => context.go(item.route!),
             child: AnimatedContainer(
@@ -232,8 +238,11 @@ class _NavEntryState extends State<_NavEntry> {
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
               decoration: BoxDecoration(
-                color: selected ? AppColors.railActive : (_hover ? AppColors.railHover : Colors.transparent),
+                color: selected
+                    ? AppColors.railActive
+                    : (_hover || _focused ? AppColors.railHover : Colors.transparent),
                 borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: _focused ? AppColors.railAccent : Colors.transparent, width: 1.5),
               ),
               child: Row(
                 children: [

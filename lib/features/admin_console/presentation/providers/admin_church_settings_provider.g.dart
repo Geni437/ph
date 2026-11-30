@@ -13,12 +13,7 @@ part of 'admin_church_settings_provider.dart';
 final adminChurchSettingsProvider = AdminChurchSettingsProvider._();
 
 final class AdminChurchSettingsProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<ChurchSettings>,
-          ChurchSettings,
-          FutureOr<ChurchSettings>
-        >
+    extends $FunctionalProvider<AsyncValue<ChurchSettings>, ChurchSettings, FutureOr<ChurchSettings>>
     with $FutureModifier<ChurchSettings>, $FutureProvider<ChurchSettings> {
   AdminChurchSettingsProvider._()
     : super(
@@ -46,5 +41,4 @@ final class AdminChurchSettingsProvider
   }
 }
 
-String _$adminChurchSettingsHash() =>
-    r'd4943ba8f4f90185f47fed5e9c3b667d71988d7a';
+String _$adminChurchSettingsHash() => r'd4943ba8f4f90185f47fed5e9c3b667d71988d7a';

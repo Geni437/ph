@@ -13,12 +13,7 @@ part of 'admin_users_repository_impl.dart';
 final adminUsersRepositoryProvider = AdminUsersRepositoryProvider._();
 
 final class AdminUsersRepositoryProvider
-    extends
-        $FunctionalProvider<
-          AdminUsersRepository,
-          AdminUsersRepository,
-          AdminUsersRepository
-        >
+    extends $FunctionalProvider<AdminUsersRepository, AdminUsersRepository, AdminUsersRepository>
     with $Provider<AdminUsersRepository> {
   AdminUsersRepositoryProvider._()
     : super(
@@ -54,5 +49,4 @@ final class AdminUsersRepositoryProvider
   }
 }
 
-String _$adminUsersRepositoryHash() =>
-    r'b92ef92965ca1ce35be08b14a36c1201cb2dec4b';
+String _$adminUsersRepositoryHash() => r'b92ef92965ca1ce35be08b14a36c1201cb2dec4b';

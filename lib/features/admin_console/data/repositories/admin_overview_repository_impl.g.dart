@@ -13,12 +13,7 @@ part of 'admin_overview_repository_impl.dart';
 final adminOverviewRepositoryProvider = AdminOverviewRepositoryProvider._();
 
 final class AdminOverviewRepositoryProvider
-    extends
-        $FunctionalProvider<
-          AdminOverviewRepository,
-          AdminOverviewRepository,
-          AdminOverviewRepository
-        >
+    extends $FunctionalProvider<AdminOverviewRepository, AdminOverviewRepository, AdminOverviewRepository>
     with $Provider<AdminOverviewRepository> {
   AdminOverviewRepositoryProvider._()
     : super(
@@ -54,5 +49,4 @@ final class AdminOverviewRepositoryProvider
   }
 }
 
-String _$adminOverviewRepositoryHash() =>
-    r'd7c4997c4815c104c70da1538e8bbe0297596e12';
+String _$adminOverviewRepositoryHash() => r'd7c4997c4815c104c70da1538e8bbe0297596e12';

@@ -109,3 +109,31 @@ class NumberCell extends StatelessWidget {
     );
   }
 }
+
+/// The row-level delete action: a quiet grey bin that turns red only when
+/// pointed at, so it never outshouts the row's content. Every table uses
+/// this rather than a permanently red icon.
+class RowDeleteButton extends StatelessWidget {
+  const RowDeleteButton({required this.onPressed, this.tooltip = 'Delete', super.key});
+
+  final VoidCallback? onPressed;
+  final String tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return IconButton(
+      tooltip: tooltip,
+      icon: const Icon(Icons.delete_outline, size: 20),
+      onPressed: onPressed,
+      style: ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.hovered) || states.contains(WidgetState.focused)
+              ? scheme.error
+              : scheme.onSurfaceVariant,
+        ),
+        overlayColor: WidgetStatePropertyAll(scheme.error.withValues(alpha: 0.08)),
+      ),
+    );
+  }
+}

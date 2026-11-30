@@ -11,8 +11,7 @@ part 'prophetic_seed_campaign_form_view_model.g.dart';
 /// ever updates it, the same "no id needed" reasoning
 /// `ChurchSettingsFormViewModel` uses.
 @riverpod
-class PropheticSeedCampaignFormViewModel
-    extends _$PropheticSeedCampaignFormViewModel {
+class PropheticSeedCampaignFormViewModel extends _$PropheticSeedCampaignFormViewModel {
   @override
   AsyncValue<void> build() => const AsyncData(null);
 

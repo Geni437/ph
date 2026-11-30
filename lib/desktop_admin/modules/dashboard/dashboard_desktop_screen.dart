@@ -233,7 +233,7 @@ class _NowNextRow extends ConsumerWidget {
         InfoPair(
           icon: Icons.live_tv_outlined,
           label: '24/7 now',
-          value: schedule.isLoading ? '…' : (onNow?.entry.title ?? 'Filler loop'),
+          value: schedule.isLoading ? '…' : (onNow == null ? 'Filler loop' : mediaTitle(onNow.entry.title)),
         ),
         InfoPair(
           icon: Icons.schedule,
@@ -242,7 +242,7 @@ class _NowNextRow extends ConsumerWidget {
               ? '…'
               : upNext == null
               ? 'Nothing scheduled this week'
-              : '${upNext.entry.title} · ${relativeDay(upNext.at, now)} ${hhmm(upNext.at)}',
+              : '${mediaTitle(upNext.entry.title)} · ${relativeDay(upNext.at, now)} ${hhmm(upNext.at)}',
         ),
         InfoPair(
           icon: Icons.church_outlined,
@@ -276,13 +276,10 @@ class _OverviewTab extends ConsumerWidget {
           builder: (context, c) {
             final Widget trend = BoardCard(
               title: 'Giving, last 12 weeks',
-              child: SizedBox(
-                height: 220,
-                child: gifts.when(
-                  data: (g) => WeeklyBars(values: weeklyTotalsCents(g, now, 12), now: now, money: true),
-                  loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (error, stackTrace) => const EmptyNote("Couldn't load giving."),
-                ),
+              child: gifts.when(
+                data: (g) => WeeklyBars(height: 220, values: weeklyTotalsCents(g, now, 12), now: now, money: true),
+                loading: () => const SizedBox(height: 220, child: Center(child: CircularProgressIndicator())),
+                error: (error, stackTrace) => const EmptyNote("Couldn't load giving."),
               ),
             );
             const Widget attention = _NeedsAttention();
@@ -537,28 +534,23 @@ class _LeadershipTab extends ConsumerWidget {
           children: [
             BoardCard(
               title: 'Giving by month',
-              child: SizedBox(
-                height: 240,
-                child: gifts.when(
-                  data: (g) => MonthlyBars(values: monthlyTotalsCents(g, now, 12), now: now),
-                  loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (error, stackTrace) => const EmptyNote("Couldn't load giving."),
-                ),
+              child: gifts.when(
+                data: (g) => MonthlyBars(height: 240, values: monthlyTotalsCents(g, now, 12), now: now),
+                loading: () => const SizedBox(height: 240, child: Center(child: CircularProgressIndicator())),
+                error: (error, stackTrace) => const EmptyNote("Couldn't load giving."),
               ),
             ),
             BoardCard(
               title: 'New members per week',
-              child: SizedBox(
-                height: 240,
-                child: users.when(
-                  data: (u) => WeeklyBars(
-                    values: weeklyCounts(u.map((x) => x.createdAt), now, 12),
-                    now: now,
-                    money: false,
-                  ),
-                  loading: () => const Center(child: CircularProgressIndicator()),
-                  error: (error, stackTrace) => const EmptyNote("Couldn't load members."),
+              child: users.when(
+                data: (u) => WeeklyBars(
+                  height: 240,
+                  values: weeklyCounts(u.map((x) => x.createdAt), now, 12),
+                  now: now,
+                  money: false,
                 ),
+                loading: () => const SizedBox(height: 240, child: Center(child: CircularProgressIndicator())),
+                error: (error, stackTrace) => const EmptyNote("Couldn't load members."),
               ),
             ),
           ],
@@ -626,7 +618,7 @@ class _MediaTab extends ConsumerWidget {
             children: [
               for (final u in upcoming)
                 ListRow(
-                  title: u.entry.title,
+                  title: mediaTitle(u.entry.title),
                   subtitle:
                       '${relativeDay(u.at, now)} ${hhmm(u.at)}'
                       '${u.entry.durationSeconds == null ? '' : ' · ${(u.entry.durationSeconds! / 60).round()} min'}',
@@ -798,6 +790,15 @@ String relativeDay(DateTime d, DateTime now) {
 }
 
 String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}${d.year == DateTime.now().year ? '' : ' ${d.year}'}';
+
+/// "28 Nov 2026": the one date format for records in tables (always with
+/// the year, so a list never mixes "28 Nov" and "28 Nov 2025").
+String fullDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+
+/// A programme title for display: uploads default their title to the file
+/// name, so drop a trailing video/audio extension ("Service.mp4" -> "Service").
+String mediaTitle(String title) =>
+    title.replaceFirst(RegExp(r'\.(mp4|mov|m4v|mkv|webm|avi|mp3|m4a|wav|aac)$', caseSensitive: false), '');
 
 String monthLabel(int month) => _months[(month - 1) % 12];
 

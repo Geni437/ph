@@ -48,8 +48,7 @@ class AdminSettingsScreen extends ConsumerWidget {
                     const Text("Couldn't load church info."),
                     const SizedBox(height: AppSpacing.sm),
                     TextButton(
-                      onPressed: () =>
-                          ref.invalidate(adminChurchSettingsProvider),
+                      onPressed: () => ref.invalidate(adminChurchSettingsProvider),
                       child: const Text('Retry'),
                     ),
                   ],

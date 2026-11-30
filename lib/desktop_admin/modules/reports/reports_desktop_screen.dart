@@ -126,24 +126,18 @@ class _ReportsDesktopScreenState extends ConsumerState<ReportsDesktopScreen> {
             builder: (context, c) {
               final Widget giving = BoardCard(
                 title: 'Giving by month',
-                child: SizedBox(
-                  height: 260,
-                  child: asyncGifts.when(
-                    data: (gifts) => MonthlyBars(values: monthlyTotalsCents(gifts, now, _months), now: now),
-                    loading: () => const LoadingRows(),
-                    error: (error, stackTrace) => const EmptyNote("Couldn't load giving."),
-                  ),
+                child: asyncGifts.when(
+                  data: (gifts) => MonthlyBars(height: 260, values: monthlyTotalsCents(gifts, now, _months), now: now),
+                  loading: () => const SizedBox(height: 260, child: LoadingRows()),
+                  error: (error, stackTrace) => const EmptyNote("Couldn't load giving."),
                 ),
               );
               final Widget members = BoardCard(
                 title: 'New members by month',
-                child: SizedBox(
-                  height: 260,
-                  child: asyncUsers.when(
-                    data: (_) => MonthlyBars(values: memberValues, now: now, money: false),
-                    loading: () => const LoadingRows(),
-                    error: (error, stackTrace) => const EmptyNote("Couldn't load members."),
-                  ),
+                child: asyncUsers.when(
+                  data: (_) => MonthlyBars(height: 260, values: memberValues, now: now, money: false),
+                  loading: () => const SizedBox(height: 260, child: LoadingRows()),
+                  error: (error, stackTrace) => const EmptyNote("Couldn't load members."),
                 ),
               );
               if (c.maxWidth < 900) {

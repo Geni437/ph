@@ -12,8 +12,7 @@ part of 'service_time_form_view_model.dart';
 @ProviderFor(ServiceTimeFormViewModel)
 final serviceTimeFormViewModelProvider = ServiceTimeFormViewModelProvider._();
 
-final class ServiceTimeFormViewModelProvider
-    extends $NotifierProvider<ServiceTimeFormViewModel, AsyncValue<void>> {
+final class ServiceTimeFormViewModelProvider extends $NotifierProvider<ServiceTimeFormViewModel, AsyncValue<void>> {
   ServiceTimeFormViewModelProvider._()
     : super(
         from: null,
@@ -41,8 +40,7 @@ final class ServiceTimeFormViewModelProvider
   }
 }
 
-String _$serviceTimeFormViewModelHash() =>
-    r'dac7a86948b9142fada378609611de9c872e0500';
+String _$serviceTimeFormViewModelHash() => r'dac7a86948b9142fada378609611de9c872e0500';
 
 abstract class _$ServiceTimeFormViewModel extends $Notifier<AsyncValue<void>> {
   AsyncValue<void> build();

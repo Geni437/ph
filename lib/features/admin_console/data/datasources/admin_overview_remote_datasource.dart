@@ -12,9 +12,12 @@ class AdminOverviewRemoteDataSource {
   final SupabaseClient _client;
 
   Future<int> getTotalUserCount() async {
-    final response = await _client.from('profiles').select().count(
-      CountOption.exact,
-    );
+    final response = await _client
+        .from('profiles')
+        .select()
+        .count(
+          CountOption.exact,
+        );
     return response.count;
   }
 

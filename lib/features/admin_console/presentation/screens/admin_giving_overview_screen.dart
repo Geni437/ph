@@ -31,12 +31,10 @@ class AdminGivingOverviewScreen extends StatefulWidget {
   const AdminGivingOverviewScreen({super.key});
 
   @override
-  State<AdminGivingOverviewScreen> createState() =>
-      _AdminGivingOverviewScreenState();
+  State<AdminGivingOverviewScreen> createState() => _AdminGivingOverviewScreenState();
 }
 
-class _AdminGivingOverviewScreenState extends State<AdminGivingOverviewScreen>
-    with SingleTickerProviderStateMixin {
+class _AdminGivingOverviewScreenState extends State<AdminGivingOverviewScreen> with SingleTickerProviderStateMixin {
   late final TabController _tabController = TabController(
     length: 3,
     vsync: this,
@@ -103,8 +101,7 @@ class _FundsTab extends ConsumerWidget {
           child: ListView.separated(
             padding: const EdgeInsets.all(AppSpacing.lg),
             itemCount: funds.length,
-            separatorBuilder: (context, index) =>
-                const SizedBox(height: AppSpacing.sm),
+            separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.sm),
             itemBuilder: (context, index) => _FundTile(fund: funds[index]),
           ),
         );
@@ -149,15 +146,11 @@ class _FundTile extends ConsumerWidget {
       if (fund.isCampaign) 'Campaign',
       if (!fund.isActive) 'Inactive',
     ];
-    final Map<String, int> raisedTotals =
-        ref.watch(fundRaisedTotalsProvider).value ?? const {};
-    final int? raisedCents = fund.isCampaign
-        ? (raisedTotals[fund.id] ?? 0)
-        : null;
+    final Map<String, int> raisedTotals = ref.watch(fundRaisedTotalsProvider).value ?? const {};
+    final int? raisedCents = fund.isCampaign ? (raisedTotals[fund.id] ?? 0) : null;
 
     return PremiumCard(
-      onTap: () =>
-          context.push(AdminRoutes.fundEdit(fund.id), extra: fund),
+      onTap: () => context.push(AdminRoutes.fundEdit(fund.id), extra: fund),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -180,9 +173,7 @@ class _FundTile extends ConsumerWidget {
                       Text(
                         tags.join(' · '),
                         style: textTheme.labelSmall?.copyWith(
-                          color: fund.isActive
-                              ? scheme.primary
-                              : scheme.onSurfaceVariant,
+                          color: fund.isActive ? scheme.primary : scheme.onSurfaceVariant,
                         ),
                       ),
                     ],
@@ -268,8 +259,7 @@ class _AllRecurringGiftsTab extends ConsumerWidget {
             padding: const EdgeInsets.all(AppSpacing.lg),
             itemCount: gifts.length,
             separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.sm),
-            itemBuilder: (context, index) =>
-                _AdminRecurringGiftTile(gift: gifts[index]),
+            itemBuilder: (context, index) => _AdminRecurringGiftTile(gift: gifts[index]),
           ),
         );
       },

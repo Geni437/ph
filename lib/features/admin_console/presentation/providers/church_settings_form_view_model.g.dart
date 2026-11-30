@@ -13,8 +13,7 @@ part of 'church_settings_form_view_model.dart';
 /// `LiveStreamStatusFormViewModel` uses for `live_stream_status`.
 
 @ProviderFor(ChurchSettingsFormViewModel)
-final churchSettingsFormViewModelProvider =
-    ChurchSettingsFormViewModelProvider._();
+final churchSettingsFormViewModelProvider = ChurchSettingsFormViewModelProvider._();
 
 /// `church_settings` is a singleton row — this view model only ever
 /// updates it, the same "no id needed" reasoning
@@ -51,15 +50,13 @@ final class ChurchSettingsFormViewModelProvider
   }
 }
 
-String _$churchSettingsFormViewModelHash() =>
-    r'736780ac65816ea816776ea4175b0dac3a18aded';
+String _$churchSettingsFormViewModelHash() => r'736780ac65816ea816776ea4175b0dac3a18aded';
 
 /// `church_settings` is a singleton row — this view model only ever
 /// updates it, the same "no id needed" reasoning
 /// `LiveStreamStatusFormViewModel` uses for `live_stream_status`.
 
-abstract class _$ChurchSettingsFormViewModel
-    extends $Notifier<AsyncValue<void>> {
+abstract class _$ChurchSettingsFormViewModel extends $Notifier<AsyncValue<void>> {
   AsyncValue<void> build();
   @$mustCallSuper
   @override

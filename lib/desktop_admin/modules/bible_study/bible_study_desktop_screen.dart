@@ -14,6 +14,7 @@ import '../../../features/admin_console/presentation/widgets/bible_study_lesson_
 import '../../../features/bible_study/domain/entities/bible_study_course.dart';
 import '../../../features/bible_study/domain/entities/bible_study_lesson.dart';
 import '../../widgets/admin_data_table.dart';
+import '../../widgets/admin_status_chip.dart';
 import '../../widgets/admin_form_dialog.dart';
 
 /// Master-detail: courses on the left, the selected course's days on the
@@ -120,8 +121,12 @@ class _BibleStudyDesktopScreenState extends ConsumerState<BibleStudyDesktopScree
                       style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                     ),
                     const Spacer(),
-                    FilledButton.tonalIcon(
-                      style: FilledButton.styleFrom(minimumSize: const Size(0, 36)),
+                    // Secondary to "Add day": one filled button per screen.
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                      ),
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text('New course'),
                       onPressed: _openCourseForm,
@@ -189,6 +194,10 @@ class _BibleStudyDesktopScreenState extends ConsumerState<BibleStudyDesktopScree
               ? const Center(child: Text('Choose a course to see and edit its days.'))
               : _DaysPanel(
                   courseId: _selectedCourseId!,
+                  courseTitle: asyncCourses.value
+                      ?.where((c) => c.id == _selectedCourseId)
+                      .map((c) => c.title)
+                      .firstOrNull,
                   onAddDay: _openLessonForm,
                   onEditDay: _openLessonForm,
                   onDeleteDay: _deleteLesson,
@@ -202,12 +211,14 @@ class _BibleStudyDesktopScreenState extends ConsumerState<BibleStudyDesktopScree
 class _DaysPanel extends ConsumerWidget {
   const _DaysPanel({
     required this.courseId,
+    required this.courseTitle,
     required this.onAddDay,
     required this.onEditDay,
     required this.onDeleteDay,
   });
 
   final String courseId;
+  final String? courseTitle;
   final Future<void> Function(
     String courseId,
     List<BibleStudyLesson> courseDays, {
@@ -236,16 +247,19 @@ class _DaysPanel extends ConsumerWidget {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Text('Days', style: Theme.of(context).textTheme.titleMedium),
-                  const Spacer(),
-                  FilledButton.icon(
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add Day'),
-                    onPressed: () => onAddDay(courseId, days),
+              // Name the course whose days these are; the table's own toolbar
+              // carries the count and the add button.
+              SizedBox(
+                height: 36,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    courseTitle == null ? 'Days' : 'Days in $courseTitle',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                   ),
-                ],
+                ),
               ),
               const SizedBox(height: AppSpacing.md),
               Expanded(
@@ -253,10 +267,19 @@ class _DaysPanel extends ConsumerWidget {
                   rows: days,
                   rowId: (l) => l.id,
                   onRowTap: (l) => onEditDay(courseId, days, existingLesson: l),
-                  emptyMessage: 'No days yet. Add Day 1 to get started.',
+                  emptyMessage: 'No days yet. Add day 1 to get started.',
+                  actions: [
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add day'),
+                      onPressed: () => onAddDay(courseId, days),
+                    ),
+                  ],
                   columns: [
                     DataTableColumnSpec<BibleStudyLesson>(
                       label: 'Day',
+                      flex: 0,
                       cellBuilder: (l) => Text('${days.indexOf(l) + 1}'),
                     ),
                     DataTableColumnSpec<BibleStudyLesson>(
@@ -269,14 +292,7 @@ class _DaysPanel extends ConsumerWidget {
                     ),
                     DataTableColumnSpec<BibleStudyLesson>(
                       label: '',
-                      cellBuilder: (l) => IconButton(
-                        tooltip: 'Delete',
-                        icon: Icon(
-                          Icons.delete_outline,
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                        onPressed: () => onDeleteDay(l.id),
-                      ),
+                      cellBuilder: (l) => RowDeleteButton(onPressed: () => onDeleteDay(l.id)),
                     ),
                   ],
                 ),

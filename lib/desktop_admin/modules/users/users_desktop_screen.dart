@@ -14,6 +14,7 @@ import '../../widgets/admin_bulk_action_bar.dart';
 import '../../widgets/admin_data_table.dart';
 import '../../widgets/admin_desktop_toast.dart';
 import '../../widgets/admin_status_chip.dart';
+import '../dashboard/dashboard_desktop_screen.dart' show fullDate;
 import '../dashboard/dashboard_widgets.dart';
 
 /// Every member, with the same Edge-Function-backed data source and
@@ -171,13 +172,13 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
                     DataTableColumnSpec<AdminUser>(
                       label: 'Joined',
                       comparator: (a, b) => a.createdAt.compareTo(b.createdAt),
-                      cellBuilder: (u) => Text(_formatDate(u.createdAt)),
+                      cellBuilder: (u) => Text(fullDate(u.createdAt.toLocal())),
                     ),
                     DataTableColumnSpec<AdminUser>(
                       label: 'Last signed in',
                       comparator: (a, b) => (a.lastSignInAt ?? DateTime(0)).compareTo(b.lastSignInAt ?? DateTime(0)),
                       cellBuilder: (u) => Text(
-                        u.lastSignInAt == null ? '—' : _formatDate(u.lastSignInAt!),
+                        u.lastSignInAt == null ? '—' : fullDate(u.lastSignInAt!.toLocal()),
                       ),
                     ),
                     DataTableColumnSpec<AdminUser>(
@@ -255,24 +256,6 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
     final String? source = user.displayName ?? user.email;
     if (source == null || source.isEmpty) return '?';
     return source[0].toUpperCase();
-  }
-
-  String _formatDate(DateTime date) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${months[date.month - 1]} ${date.day}, ${date.year}';
   }
 }
 

@@ -7,8 +7,7 @@ import 'admin_bible_study_provider.dart';
 part 'bible_study_course_delete_view_model.g.dart';
 
 @riverpod
-class BibleStudyCourseDeleteViewModel
-    extends _$BibleStudyCourseDeleteViewModel {
+class BibleStudyCourseDeleteViewModel extends _$BibleStudyCourseDeleteViewModel {
   @override
   AsyncValue<void> build(String courseId) => const AsyncData(null);
 

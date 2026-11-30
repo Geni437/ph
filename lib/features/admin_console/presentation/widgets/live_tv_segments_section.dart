@@ -115,9 +115,7 @@ class _GoLiveDialogState extends ConsumerState<_GoLiveDialog> {
     final state = ref.read(liveTvSegmentActionViewModelProvider);
     if (state.hasError) {
       final Object error = state.error!;
-      final String message = error is Failure
-          ? failureMessage(error)
-          : 'Something went wrong. Please try again.';
+      final String message = error is Failure ? failureMessage(error) : 'Something went wrong. Please try again.';
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
       return;
     }

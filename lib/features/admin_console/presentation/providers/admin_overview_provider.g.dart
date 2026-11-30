@@ -12,8 +12,7 @@ part of 'admin_overview_provider.dart';
 @ProviderFor(totalUserCount)
 final totalUserCountProvider = TotalUserCountProvider._();
 
-final class TotalUserCountProvider
-    extends $FunctionalProvider<AsyncValue<int>, int, FutureOr<int>>
+final class TotalUserCountProvider extends $FunctionalProvider<AsyncValue<int>, int, FutureOr<int>>
     with $FutureModifier<int>, $FutureProvider<int> {
   TotalUserCountProvider._()
     : super(
@@ -31,8 +30,7 @@ final class TotalUserCountProvider
 
   @$internal
   @override
-  $FutureProviderElement<int> $createElement($ProviderPointer pointer) =>
-      $FutureProviderElement(pointer);
+  $FutureProviderElement<int> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
 
   @override
   FutureOr<int> create(Ref ref) {
@@ -49,8 +47,7 @@ final newUserCountProvider = NewUserCountProvider._();
 
 /// Profiles created in the last 7 days.
 
-final class NewUserCountProvider
-    extends $FunctionalProvider<AsyncValue<int>, int, FutureOr<int>>
+final class NewUserCountProvider extends $FunctionalProvider<AsyncValue<int>, int, FutureOr<int>>
     with $FutureModifier<int>, $FutureProvider<int> {
   /// Profiles created in the last 7 days.
   NewUserCountProvider._()
@@ -69,8 +66,7 @@ final class NewUserCountProvider
 
   @$internal
   @override
-  $FutureProviderElement<int> $createElement($ProviderPointer pointer) =>
-      $FutureProviderElement(pointer);
+  $FutureProviderElement<int> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
 
   @override
   FutureOr<int> create(Ref ref) {

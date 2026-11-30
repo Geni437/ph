@@ -17,9 +17,7 @@ class SermonFormViewModel extends _$SermonFormViewModel {
   Future<void> save({required Map<String, dynamic> data, String? id}) async {
     state = const AsyncLoading();
     final repository = ref.read(liveChurchRepositoryProvider);
-    final result = id == null
-        ? await repository.createSermon(data)
-        : await repository.updateSermon(id, data);
+    final result = id == null ? await repository.createSermon(data) : await repository.updateSermon(id, data);
     state = result.fold(
       (failure) => AsyncError(failure, StackTrace.current),
       (_) => const AsyncData(null),

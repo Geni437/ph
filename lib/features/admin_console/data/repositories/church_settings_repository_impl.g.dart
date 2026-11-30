@@ -13,12 +13,7 @@ part of 'church_settings_repository_impl.dart';
 final churchSettingsRepositoryProvider = ChurchSettingsRepositoryProvider._();
 
 final class ChurchSettingsRepositoryProvider
-    extends
-        $FunctionalProvider<
-          ChurchSettingsRepository,
-          ChurchSettingsRepository,
-          ChurchSettingsRepository
-        >
+    extends $FunctionalProvider<ChurchSettingsRepository, ChurchSettingsRepository, ChurchSettingsRepository>
     with $Provider<ChurchSettingsRepository> {
   ChurchSettingsRepositoryProvider._()
     : super(
@@ -54,5 +49,4 @@ final class ChurchSettingsRepositoryProvider
   }
 }
 
-String _$churchSettingsRepositoryHash() =>
-    r'e2af2441aaced7dcb5b91a66a2f7efd4c61b6a83';
+String _$churchSettingsRepositoryHash() => r'e2af2441aaced7dcb5b91a66a2f7efd4c61b6a83';

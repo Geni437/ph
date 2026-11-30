@@ -13,7 +13,8 @@ import '../../../features/live_church/domain/entities/tv_channel.dart';
 import '../../../features/live_church/presentation/providers/media_server_provider.dart';
 import '../../widgets/admin_form_dialog.dart';
 import '../dashboard/broadcast_status.dart';
-import '../dashboard/dashboard_desktop_screen.dart' show airingAt, nextAiring, occurrencesBetween, relativeDay;
+import '../dashboard/dashboard_desktop_screen.dart'
+    show airingAt, mediaTitle, nextAiring, occurrencesBetween, relativeDay;
 
 const List<String> _weekdays = [
   'Sunday',
@@ -123,7 +124,7 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
   Future<void> _delete(TvScheduleEntry entry) async {
     final bool confirmed = await showAdminConfirmDialog(
       context,
-      title: 'Remove "${entry.title}" from the schedule?',
+      title: 'Remove "${mediaTitle(entry.title)}" from the schedule?',
       message: 'The file stays in the library.',
       confirmLabel: 'Remove',
       isDestructive: true,
@@ -355,7 +356,7 @@ class _OnAirStrip extends ConsumerWidget {
     const Color ink = AppColors.railInk;
     const Color muted = AppColors.railInkMuted;
 
-    final String nowTitle = loading ? '…' : (onNow?.entry.title ?? 'Filler loop');
+    final String nowTitle = loading ? '…' : (onNow == null ? 'Filler loop' : mediaTitle(onNow.entry.title));
     double? progress;
     String nowTime = 'Plays until the next programme';
     if (onNow != null && (onNow.entry.durationSeconds ?? 0) > 0) {
@@ -429,7 +430,7 @@ class _OnAirStrip extends ConsumerWidget {
                 Text('Up next', style: text.bodySmall?.copyWith(color: muted)),
                 const SizedBox(height: 2),
                 Text(
-                  loading ? '…' : (next?.entry.title ?? 'Nothing scheduled'),
+                  loading ? '…' : (next == null ? 'Nothing scheduled' : mediaTitle(next.entry.title)),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: text.titleMedium?.copyWith(color: ink, fontWeight: FontWeight.w700),
@@ -705,7 +706,7 @@ class _ProgrammeGuideState extends State<_ProgrammeGuide> {
       bottom: 6,
       width: width - 2,
       child: Tooltip(
-        message: '${entry.title}\n${_hhmm(at)} – ${_hhmm(endAt)}, $when',
+        message: '${mediaTitle(entry.title)}\n${_hhmm(at)} – ${_hhmm(endAt)}, $when',
         child: Material(
           color: fill,
           borderRadius: BorderRadius.circular(6),
@@ -721,7 +722,7 @@ class _ProgrammeGuideState extends State<_ProgrammeGuide> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                         Text(
-                          entry.title,
+                          mediaTitle(entry.title),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: text.labelMedium?.copyWith(color: ink, fontWeight: FontWeight.w700),
@@ -744,7 +745,7 @@ class _ProgrammeGuideState extends State<_ProgrammeGuide> {
     final bool? remove = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(entry.title),
+        title: Text(mediaTitle(entry.title)),
         content: Text('${_hhmm(at)} – ${_hhmm(endAt)} (${_formatDuration(entry.durationSeconds)})\n$when'),
         actions: [
           TextButton(
@@ -844,7 +845,7 @@ class _LibraryCell extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  item.title,
+                  mediaTitle(item.title),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
@@ -985,7 +986,10 @@ class _ScheduleEntryFormState extends ConsumerState<_ScheduleEntryForm> {
             for (final item in widget.library)
               DropdownMenuItem(
                 value: item.id,
-                child: Text('${item.title}  ·  ${_typeLabel(item.contentType)}', overflow: TextOverflow.ellipsis),
+                child: Text(
+                  '${mediaTitle(item.title)}  ·  ${_typeLabel(item.contentType)}',
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
           ],
           onChanged: (id) => setState(() => _mediaItemId = id!),

@@ -16,8 +16,7 @@ final userRoleViewModelProvider = UserRoleViewModelFamily._();
 
 /// Family-keyed by user id, so one row's role change can show a loading
 /// state without freezing every other row's toggle too.
-final class UserRoleViewModelProvider
-    extends $NotifierProvider<UserRoleViewModel, AsyncValue<void>> {
+final class UserRoleViewModelProvider extends $NotifierProvider<UserRoleViewModel, AsyncValue<void>> {
   /// Family-keyed by user id, so one row's role change can show a loading
   /// state without freezing every other row's toggle too.
   UserRoleViewModelProvider._({
@@ -70,14 +69,7 @@ String _$userRoleViewModelHash() => r'a1b2124941b49ba2a712ac561120691357637917';
 /// state without freezing every other row's toggle too.
 
 final class UserRoleViewModelFamily extends $Family
-    with
-        $ClassFamilyOverride<
-          UserRoleViewModel,
-          AsyncValue<void>,
-          AsyncValue<void>,
-          AsyncValue<void>,
-          String
-        > {
+    with $ClassFamilyOverride<UserRoleViewModel, AsyncValue<void>, AsyncValue<void>, AsyncValue<void>, String> {
   UserRoleViewModelFamily._()
     : super(
         retry: null,
@@ -90,8 +82,7 @@ final class UserRoleViewModelFamily extends $Family
   /// Family-keyed by user id, so one row's role change can show a loading
   /// state without freezing every other row's toggle too.
 
-  UserRoleViewModelProvider call(String userId) =>
-      UserRoleViewModelProvider._(argument: userId, from: this);
+  UserRoleViewModelProvider call(String userId) => UserRoleViewModelProvider._(argument: userId, from: this);
 
   @override
   String toString() => r'userRoleViewModelProvider';

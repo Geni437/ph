@@ -18,8 +18,7 @@ final sermonFormViewModelProvider = SermonFormViewModelProvider._();
 /// Backs both creating a new sermon/podcast and editing an existing one.
 /// Only whether an id is passed to `save` decides which repository method
 /// runs — the same shape `CatalogFormViewModel` established.
-final class SermonFormViewModelProvider
-    extends $NotifierProvider<SermonFormViewModel, AsyncValue<void>> {
+final class SermonFormViewModelProvider extends $NotifierProvider<SermonFormViewModel, AsyncValue<void>> {
   /// Backs both creating a new sermon/podcast and editing an existing one.
   /// Only whether an id is passed to `save` decides which repository method
   /// runs — the same shape `CatalogFormViewModel` established.
@@ -50,8 +49,7 @@ final class SermonFormViewModelProvider
   }
 }
 
-String _$sermonFormViewModelHash() =>
-    r'b610fba75e544fb289a365adfd4150e3e7f05ac2';
+String _$sermonFormViewModelHash() => r'b610fba75e544fb289a365adfd4150e3e7f05ac2';
 
 /// Backs both creating a new sermon/podcast and editing an existing one.
 /// Only whether an id is passed to `save` decides which repository method

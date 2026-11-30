@@ -551,13 +551,23 @@ class AttentionRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 20, color: color),
           const SizedBox(width: AppSpacing.sm),
           Expanded(child: Text(item.text, style: Theme.of(context).textTheme.bodyMedium)),
-          if (item.action != null)
-            TextButton(onPressed: () => context.go(item.action!.$2), child: Text(item.action!.$1)),
+          if (item.action != null) ...[
+            const SizedBox(width: AppSpacing.sm),
+            // Same size as the sentence it acts on, centred beside it.
+            TextButton(
+              style: TextButton.styleFrom(
+                textStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                minimumSize: const Size(0, 32),
+              ),
+              onPressed: () => context.go(item.action!.$2),
+              child: Text(item.action!.$1),
+            ),
+          ],
         ],
       ),
     );
@@ -567,11 +577,12 @@ class AttentionRow extends StatelessWidget {
 // --- Charts ----------------------------------------------------------------------
 
 class WeeklyBars extends StatelessWidget {
-  const WeeklyBars({required this.values, required this.now, required this.money, super.key});
+  const WeeklyBars({required this.values, required this.now, required this.money, this.height = 220, super.key});
 
   final List<double> values;
   final DateTime now;
   final bool money;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -579,6 +590,7 @@ class WeeklyBars extends StatelessWidget {
     return _Bars(
       values: values,
       money: money,
+      height: height,
       label: (i) {
         final DateTime w = monday.subtract(Duration(days: 7 * (values.length - 1 - i)));
         return i == values.length - 1 ? 'This wk' : '${w.day}/${w.month}';
@@ -589,17 +601,19 @@ class WeeklyBars extends StatelessWidget {
 }
 
 class MonthlyBars extends StatelessWidget {
-  const MonthlyBars({required this.values, required this.now, this.money = true, super.key});
+  const MonthlyBars({required this.values, required this.now, this.money = true, this.height = 240, super.key});
 
   final List<double> values;
   final DateTime now;
   final bool money;
+  final double height;
 
   @override
   Widget build(BuildContext context) {
     return _Bars(
       values: values,
       money: money,
+      height: height,
       label: (i) => monthLabel(DateTime(now.year, now.month - (values.length - 1 - i)).month),
       labelEvery: 1,
     );
@@ -607,10 +621,20 @@ class MonthlyBars extends StatelessWidget {
 }
 
 class _Bars extends StatelessWidget {
-  const _Bars({required this.values, required this.money, required this.label, required this.labelEvery});
+  const _Bars({
+    required this.values,
+    required this.money,
+    required this.height,
+    required this.label,
+    required this.labelEvery,
+  });
 
   final List<double> values;
   final bool money;
+
+  /// Height of the drawn chart. An all-zero series collapses to a one-line
+  /// note instead of holding an empty box this tall.
+  final double height;
   final String Function(int) label;
   final int labelEvery;
 
@@ -625,72 +649,79 @@ class _Bars extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
     if (values.every((v) => v == 0)) {
-      return Center(child: EmptyNote(money ? 'No giving recorded in this period.' : 'No new members in this period.'));
+      return EmptyNote(
+        money
+            ? 'No giving recorded in this period. Gifts made in the members app appear here.'
+            : 'No new members in this period.',
+      );
     }
     final double peak = values.reduce((a, b) => a > b ? a : b);
     // Counts step in whole numbers (4 gridlines), so the axis never reads 0, 1, 3, 4.
     final double maxY = money ? niceCeil(peak) : (peak / 4).ceilToDouble().clamp(1, double.infinity) * 4;
-    return BarChart(
-      BarChartData(
-        maxY: maxY,
-        alignment: BarChartAlignment.spaceAround,
-        borderData: FlBorderData(show: false),
-        gridData: FlGridData(
-          drawVerticalLine: false,
-          horizontalInterval: maxY / 4,
-          getDrawingHorizontalLine: (_) => FlLine(color: scheme.outlineVariant, strokeWidth: 1),
-        ),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(),
-          rightTitles: const AxisTitles(),
-          leftTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 40,
-              interval: maxY / 4,
-              getTitlesWidget: (v, meta) =>
-                  Text(_fmt(v), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+    return SizedBox(
+      height: height,
+      child: BarChart(
+        BarChartData(
+          maxY: maxY,
+          alignment: BarChartAlignment.spaceAround,
+          borderData: FlBorderData(show: false),
+          gridData: FlGridData(
+            drawVerticalLine: false,
+            horizontalInterval: maxY / 4,
+            getDrawingHorizontalLine: (_) => FlLine(color: scheme.outlineVariant, strokeWidth: 1),
+          ),
+          titlesData: FlTitlesData(
+            topTitles: const AxisTitles(),
+            rightTitles: const AxisTitles(),
+            leftTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 40,
+                interval: maxY / 4,
+                getTitlesWidget: (v, meta) =>
+                    Text(_fmt(v), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+              ),
+            ),
+            bottomTitles: AxisTitles(
+              sideTitles: SideTitles(
+                showTitles: true,
+                reservedSize: 24,
+                getTitlesWidget: (v, meta) {
+                  final int i = v.toInt();
+                  final bool last = i == values.length - 1;
+                  if (!last && (values.length - 1 - i) % labelEvery != 0) return const SizedBox.shrink();
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(label(i), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  );
+                },
+              ),
             ),
           ),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 24,
-              getTitlesWidget: (v, meta) {
-                final int i = v.toInt();
-                final bool last = i == values.length - 1;
-                if (!last && (values.length - 1 - i) % labelEvery != 0) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(label(i), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
-                );
-              },
+          barTouchData: BarTouchData(
+            touchTooltipData: BarTouchTooltipData(
+              getTooltipColor: (_) => scheme.inverseSurface,
+              getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
+                '${label(group.x)}\n${money ? formatAmountCents((rod.toY * 100).round()) : rod.toY.round()}',
+                TextStyle(color: scheme.onInverseSurface, fontWeight: FontWeight.w600),
+              ),
             ),
           ),
+          barGroups: [
+            for (int i = 0; i < values.length; i++)
+              BarChartGroupData(
+                x: i,
+                barRods: [
+                  BarChartRodData(
+                    toY: values[i],
+                    width: 18,
+                    color: i == values.length - 1 ? scheme.primary : scheme.primary.withValues(alpha: 0.45),
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
+                  ),
+                ],
+              ),
+          ],
         ),
-        barTouchData: BarTouchData(
-          touchTooltipData: BarTouchTooltipData(
-            getTooltipColor: (_) => scheme.inverseSurface,
-            getTooltipItem: (group, groupIndex, rod, rodIndex) => BarTooltipItem(
-              '${label(group.x)}\n${money ? formatAmountCents((rod.toY * 100).round()) : rod.toY.round()}',
-              TextStyle(color: scheme.onInverseSurface, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-        barGroups: [
-          for (int i = 0; i < values.length; i++)
-            BarChartGroupData(
-              x: i,
-              barRods: [
-                BarChartRodData(
-                  toY: values[i],
-                  width: 18,
-                  color: i == values.length - 1 ? scheme.primary : scheme.primary.withValues(alpha: 0.45),
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(4)),
-                ),
-              ],
-            ),
-        ],
       ),
     );
   }

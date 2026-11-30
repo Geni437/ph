@@ -12,7 +12,13 @@ import '../providers/service_time_delete_view_model.dart';
 import '../providers/service_time_form_view_model.dart';
 
 const List<String> _weekdayLabels = [
-  'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
 ];
 
 /// Owns its own field state and calls [onSaved] rather than navigating
@@ -32,8 +38,7 @@ class ServiceTimeAdminForm extends ConsumerStatefulWidget {
   final VoidCallback onSaved;
 
   @override
-  ConsumerState<ServiceTimeAdminForm> createState() =>
-      _ServiceTimeAdminFormState();
+  ConsumerState<ServiceTimeAdminForm> createState() => _ServiceTimeAdminFormState();
 }
 
 class _ServiceTimeAdminFormState extends ConsumerState<ServiceTimeAdminForm> {
@@ -92,9 +97,7 @@ class _ServiceTimeAdminFormState extends ConsumerState<ServiceTimeAdminForm> {
     final state = ref.read(serviceTimeFormViewModelProvider);
     if (state.hasError) {
       final Object error = state.error!;
-      final String failureText = error is Failure
-          ? failureMessage(error)
-          : 'Something went wrong. Please try again.';
+      final String failureText = error is Failure ? failureMessage(error) : 'Something went wrong. Please try again.';
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(failureText)));
@@ -143,8 +146,7 @@ class _ServiceTimeAdminFormState extends ConsumerState<ServiceTimeAdminForm> {
           initialValue: _dayOfWeek,
           decoration: const InputDecoration(labelText: 'Day of week'),
           items: [
-            for (var day = 0; day < 7; day++)
-              DropdownMenuItem(value: day, child: Text(_weekdayLabels[day])),
+            for (var day = 0; day < 7; day++) DropdownMenuItem(value: day, child: Text(_weekdayLabels[day])),
           ],
           onChanged: (value) => setState(() => _dayOfWeek = value!),
         ),
@@ -158,7 +160,7 @@ class _ServiceTimeAdminFormState extends ConsumerState<ServiceTimeAdminForm> {
         PremiumTextField(label: 'Location (optional)', controller: _location),
         const SizedBox(height: AppSpacing.lg),
         PremiumTextField(
-          label: 'Sort Order',
+          label: 'Sort order',
           controller: _sortOrder,
           keyboardType: TextInputType.number,
         ),

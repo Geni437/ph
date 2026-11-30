@@ -14,7 +14,13 @@ import '../providers/service_time_delete_view_model.dart';
 import '../widgets/live_tv_segments_section.dart';
 
 const List<String> _weekdayLabels = [
-  'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
 ];
 
 /// Live TV: the live stream control (broadcast history, "Go Live") and
@@ -92,9 +98,7 @@ class _ServiceTimeTile extends ConsumerWidget {
       isDestructive: true,
     );
     if (confirmed) {
-      await ref
-          .read(serviceTimeDeleteViewModelProvider(serviceTime.id).notifier)
-          .delete();
+      await ref.read(serviceTimeDeleteViewModelProvider(serviceTime.id).notifier).delete();
     }
   }
 

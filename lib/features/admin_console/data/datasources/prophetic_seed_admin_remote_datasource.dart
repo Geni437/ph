@@ -18,16 +18,10 @@ class PropheticSeedAdminRemoteDataSource {
   /// `ChurchSettingsRemoteDataSource.updateChurchSettingsRow` for the
   /// same fix applied here.
   Future<void> updateCampaignRow(Map<String, dynamic> data) {
-    return _client
-        .from('prophetic_seed_campaign')
-        .update(data)
-        .not('id', 'is', null);
+    return _client.from('prophetic_seed_campaign').update(data).not('id', 'is', null);
   }
 
   Future<List<Map<String, dynamic>>> getPrayerRows() {
-    return _client
-        .from('prophetic_seed_prayers')
-        .select()
-        .order('created_at', ascending: false);
+    return _client.from('prophetic_seed_prayers').select().order('created_at', ascending: false);
   }
 }

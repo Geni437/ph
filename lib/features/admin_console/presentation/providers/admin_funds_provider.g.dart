@@ -19,13 +19,7 @@ final adminFundsProvider = AdminFundsProvider._();
 /// `getFunds()`, which only returns active ones for the member giving
 /// screen.
 
-final class AdminFundsProvider
-    extends
-        $FunctionalProvider<
-          AsyncValue<List<Fund>>,
-          List<Fund>,
-          FutureOr<List<Fund>>
-        >
+final class AdminFundsProvider extends $FunctionalProvider<AsyncValue<List<Fund>>, List<Fund>, FutureOr<List<Fund>>>
     with $FutureModifier<List<Fund>>, $FutureProvider<List<Fund>> {
   /// Every fund regardless of active state — unlike `GivingRepository`'s
   /// `getFunds()`, which only returns active ones for the member giving
@@ -46,8 +40,7 @@ final class AdminFundsProvider
 
   @$internal
   @override
-  $FutureProviderElement<List<Fund>> $createElement($ProviderPointer pointer) =>
-      $FutureProviderElement(pointer);
+  $FutureProviderElement<List<Fund>> $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
 
   @override
   FutureOr<List<Fund>> create(Ref ref) {

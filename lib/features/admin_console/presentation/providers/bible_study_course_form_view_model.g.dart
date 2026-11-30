@@ -10,8 +10,7 @@ part of 'bible_study_course_form_view_model.dart';
 // ignore_for_file: type=lint, type=warning
 
 @ProviderFor(BibleStudyCourseFormViewModel)
-final bibleStudyCourseFormViewModelProvider =
-    BibleStudyCourseFormViewModelProvider._();
+final bibleStudyCourseFormViewModelProvider = BibleStudyCourseFormViewModelProvider._();
 
 final class BibleStudyCourseFormViewModelProvider
     extends $NotifierProvider<BibleStudyCourseFormViewModel, AsyncValue<void>> {
@@ -42,11 +41,9 @@ final class BibleStudyCourseFormViewModelProvider
   }
 }
 
-String _$bibleStudyCourseFormViewModelHash() =>
-    r'2ba04956a804e21a0dc37de4bb78d0a1293189ba';
+String _$bibleStudyCourseFormViewModelHash() => r'2ba04956a804e21a0dc37de4bb78d0a1293189ba';
 
-abstract class _$BibleStudyCourseFormViewModel
-    extends $Notifier<AsyncValue<void>> {
+abstract class _$BibleStudyCourseFormViewModel extends $Notifier<AsyncValue<void>> {
   AsyncValue<void> build();
   @$mustCallSuper
   @override

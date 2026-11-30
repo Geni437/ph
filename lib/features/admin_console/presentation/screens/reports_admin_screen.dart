@@ -11,8 +11,18 @@ import '../../../giving/presentation/providers/all_gifts_provider.dart';
 import '../providers/admin_users_provider.dart';
 
 const List<String> _monthAbbrevs = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 /// The last 6 calendar months including the current one, oldest first.
@@ -81,14 +91,15 @@ class _GivingChart extends ConsumerWidget {
         final months = _lastSixMonths();
         final values = months
             .map(
-              (month) => gifts
-                  .where(
-                    (g) =>
-                        g.status == GiftStatus.succeeded &&
-                        g.createdAt.year == month.year &&
-                        g.createdAt.month == month.month,
-                  )
-                  .fold<int>(0, (sum, g) => sum + g.amountCents) /
+              (month) =>
+                  gifts
+                      .where(
+                        (g) =>
+                            g.status == GiftStatus.succeeded &&
+                            g.createdAt.year == month.year &&
+                            g.createdAt.month == month.month,
+                      )
+                      .fold<int>(0, (sum, g) => sum + g.amountCents) /
                   100,
             )
             .toList();
@@ -117,9 +128,7 @@ class _NewUsersChart extends ConsumerWidget {
             .map(
               (month) => users
                   .where(
-                    (u) =>
-                        u.createdAt.year == month.year &&
-                        u.createdAt.month == month.month,
+                    (u) => u.createdAt.year == month.year && u.createdAt.month == month.month,
                   )
                   .length
                   .toDouble(),

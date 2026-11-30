@@ -22,8 +22,7 @@ final catalogFormViewModelProvider = CatalogFormViewModelFamily._();
 /// table (family-keyed by [spec]), branching create-vs-update on
 /// whether an id was passed to `save`, the same shape
 /// `TestimonyFormViewModel`/`DreamEntryFormViewModel` established.
-final class CatalogFormViewModelProvider
-    extends $NotifierProvider<CatalogFormViewModel, AsyncValue<void>> {
+final class CatalogFormViewModelProvider extends $NotifierProvider<CatalogFormViewModel, AsyncValue<void>> {
   /// Backs both creating a new row and editing an existing one for
   /// whichever table [spec] identifies — one view model instance per
   /// table (family-keyed by [spec]), branching create-vs-update on
@@ -73,8 +72,7 @@ final class CatalogFormViewModelProvider
   }
 }
 
-String _$catalogFormViewModelHash() =>
-    r'1f73b43909681062e4309f3e6f81a5333a3ae784';
+String _$catalogFormViewModelHash() => r'1f73b43909681062e4309f3e6f81a5333a3ae784';
 
 /// Backs both creating a new row and editing an existing one for
 /// whichever table [spec] identifies — one view model instance per

@@ -43,12 +43,15 @@ class LiveTvDesktopScreen extends StatelessWidget {
       length: 3,
       child: Column(
         children: [
+          // Same start edge as the cards below and the Dashboard's tabs.
           TabBar(
             isScrollable: true,
+            tabAlignment: TabAlignment.start,
+            padding: EdgeInsets.symmetric(horizontal: AppSpacing.xl),
             tabs: [
-              Tab(text: 'Live Stream'),
-              Tab(text: '24/7 Channel'),
-              Tab(text: 'Service Times'),
+              Tab(text: 'Live stream'),
+              Tab(text: '24/7 channel'),
+              Tab(text: 'Service times'),
             ],
           ),
           Expanded(
@@ -170,11 +173,7 @@ class _LiveStreamTab extends ConsumerWidget {
                   ),
                   DataTableColumnSpec<LiveTvSegment>(
                     label: '',
-                    cellBuilder: (s) => IconButton(
-                      tooltip: 'Delete',
-                      icon: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
-                      onPressed: () => _delete(context, ref, s),
-                    ),
+                    cellBuilder: (s) => RowDeleteButton(onPressed: () => _delete(context, ref, s)),
                   ),
                 ],
               ),
@@ -398,14 +397,7 @@ class _ServiceTimesTab extends ConsumerWidget {
                   ),
                   DataTableColumnSpec<ServiceTime>(
                     label: '',
-                    cellBuilder: (t) => IconButton(
-                      tooltip: 'Delete',
-                      icon: Icon(
-                        Icons.delete_outline,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                      onPressed: () => _delete(context, ref, t.id),
-                    ),
+                    cellBuilder: (t) => RowDeleteButton(onPressed: () => _delete(context, ref, t.id)),
                   ),
                 ],
               ),

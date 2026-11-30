@@ -51,8 +51,7 @@ class PropheticSeedAdminScreen extends ConsumerWidget {
                     const Text("Couldn't load the campaign."),
                     const SizedBox(height: AppSpacing.sm),
                     TextButton(
-                      onPressed: () =>
-                          ref.invalidate(adminPropheticSeedCampaignProvider),
+                      onPressed: () => ref.invalidate(adminPropheticSeedCampaignProvider),
                       child: const Text('Retry'),
                     ),
                   ],
@@ -92,8 +91,7 @@ class PropheticSeedAdminScreen extends ConsumerWidget {
                   const Text("Couldn't load prayer requests."),
                   const SizedBox(height: AppSpacing.sm),
                   TextButton(
-                    onPressed: () =>
-                        ref.invalidate(adminPropheticSeedPrayersProvider),
+                    onPressed: () => ref.invalidate(adminPropheticSeedPrayersProvider),
                     child: const Text('Retry'),
                   ),
                 ],

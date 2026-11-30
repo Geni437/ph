@@ -44,10 +44,8 @@ class SermonsAdminScreen extends ConsumerWidget {
             child: ListView.separated(
               padding: const EdgeInsets.all(AppSpacing.lg),
               itemCount: sermons.length,
-              separatorBuilder: (context, index) =>
-                  const SizedBox(height: AppSpacing.sm),
-              itemBuilder: (context, index) =>
-                  _SermonTile(sermon: sermons[index]),
+              separatorBuilder: (context, index) => const SizedBox(height: AppSpacing.sm),
+              itemBuilder: (context, index) => _SermonTile(sermon: sermons[index]),
             ),
           );
         },
@@ -70,8 +68,7 @@ class _SermonTile extends ConsumerWidget {
     final bool confirmed = await showAdminConfirmDialog(
       context,
       title: 'Delete this sermon?',
-      message:
-          'This removes it from the app for every member. This cannot be undone.',
+      message: 'This removes it from the app for every member. This cannot be undone.',
       confirmLabel: 'Delete',
       isDestructive: true,
     );
@@ -94,8 +91,7 @@ class _SermonTile extends ConsumerWidget {
     ];
 
     return PremiumCard(
-      onTap: () =>
-          context.push(AdminRoutes.sermonEdit(sermon.id), extra: sermon),
+      onTap: () => context.push(AdminRoutes.sermonEdit(sermon.id), extra: sermon),
       child: Row(
         children: [
           Expanded(

@@ -16,8 +16,7 @@ part of 'admin_password_reset_view_model.dart';
 /// email), so no new Edge Function or admin API call is needed here.
 
 @ProviderFor(AdminPasswordResetViewModel)
-final adminPasswordResetViewModelProvider =
-    AdminPasswordResetViewModelFamily._();
+final adminPasswordResetViewModelProvider = AdminPasswordResetViewModelFamily._();
 
 /// Family-keyed by user id, same "one row's own loading state"
 /// reasoning `UserRoleViewModel` documents. Reuses the exact same
@@ -68,8 +67,7 @@ final class AdminPasswordResetViewModelProvider
 
   @override
   bool operator ==(Object other) {
-    return other is AdminPasswordResetViewModelProvider &&
-        other.argument == argument;
+    return other is AdminPasswordResetViewModelProvider && other.argument == argument;
   }
 
   @override
@@ -78,8 +76,7 @@ final class AdminPasswordResetViewModelProvider
   }
 }
 
-String _$adminPasswordResetViewModelHash() =>
-    r'd9c230e1b769be7e667087806c42a31ca189549e';
+String _$adminPasswordResetViewModelHash() => r'd9c230e1b769be7e667087806c42a31ca189549e';
 
 /// Family-keyed by user id, same "one row's own loading state"
 /// reasoning `UserRoleViewModel` documents. Reuses the exact same
@@ -127,8 +124,7 @@ final class AdminPasswordResetViewModelFamily extends $Family
 /// privileges (it's the same public flow anyone can trigger for any
 /// email), so no new Edge Function or admin API call is needed here.
 
-abstract class _$AdminPasswordResetViewModel
-    extends $Notifier<AsyncValue<void>> {
+abstract class _$AdminPasswordResetViewModel extends $Notifier<AsyncValue<void>> {
   late final _$args = ref.$arg as String;
   String get userId => _$args;
 
