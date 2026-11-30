@@ -145,7 +145,17 @@ docker compose up --build
   `{ rtmpUrl, hlsUrl }`. `rtmpUrl` is a 120s-signed publish address on the relay, for the
   admin Studio's mixer (see `mixer/PROTOCOL.md`), so the publish secret never leaves the
   server. Needs `LIVE_RTMP_BASE`, `LIVE_HLS_BASE` and `RTMP_PUBLISH_SECRET` in
-  `start-api.bat`; it answers 503 until they're set.
+  `start-api.bat`; it answers 503 until they're set. When publishes are signed it also
+  returns `wsUrl`, the same signature for the remote ingest below.
+- `GET /api/live/ingest/<streamKey>?sign=<exp>-<md5>` (WebSocket upgrade): remote live
+  ingest, so the Studio can go live from any network. The relay's RTMP port is only
+  reachable on the server's LAN (CGNAT; the Cloudflare Tunnel carries WebSockets but not
+  RTMP). The socket carries the mixer's FLV stream. The API checks the signature exactly
+  as the relay does (401 otherwise), then pipes it into an FFmpeg stream copy that
+  publishes, freshly signed, to the relay on this box (`LIVE_RTMP_LOCAL`, default
+  `rtmp://127.0.0.1:1935`). HLS, restream and cleanup then work as for any publish. One
+  publisher per key: a newer connection replaces an older one. The connection is cut if
+  more than 8 MB backs up (the relay stalled). Needs `RTMP_PUBLISH_SECRET` and `FFMPEG_PATH`.
 
 ## Media relay surface (Phase 2)
 
