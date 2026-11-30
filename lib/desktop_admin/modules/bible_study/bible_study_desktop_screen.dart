@@ -26,12 +26,10 @@ class BibleStudyDesktopScreen extends ConsumerStatefulWidget {
   const BibleStudyDesktopScreen({super.key});
 
   @override
-  ConsumerState<BibleStudyDesktopScreen> createState() =>
-      _BibleStudyDesktopScreenState();
+  ConsumerState<BibleStudyDesktopScreen> createState() => _BibleStudyDesktopScreenState();
 }
 
-class _BibleStudyDesktopScreenState
-    extends ConsumerState<BibleStudyDesktopScreen> {
+class _BibleStudyDesktopScreenState extends ConsumerState<BibleStudyDesktopScreen> {
   String? _selectedCourseId;
 
   Future<void> _openCourseForm({BibleStudyCourse? existingCourse}) {
@@ -140,7 +138,8 @@ class _BibleStudyDesktopScreenState
                       // Open the first course rather than an empty right side.
                       if (_selectedCourseId == null) {
                         WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (mounted && _selectedCourseId == null) setState(() => _selectedCourseId = courses.first.id);
+                          if (mounted && _selectedCourseId == null)
+                            setState(() => _selectedCourseId = courses.first.id);
                         });
                       }
                       return ListView(
@@ -150,8 +149,7 @@ class _BibleStudyDesktopScreenState
                               title: course.title,
                               published: course.isPublished,
                               selected: course.id == _selectedCourseId,
-                              onTap: () =>
-                                  setState(() => _selectedCourseId = course.id),
+                              onTap: () => setState(() => _selectedCourseId = course.id),
                               menu: PopupMenuButton<String>(
                                 onSelected: (value) {
                                   if (value == 'edit') {
@@ -177,10 +175,8 @@ class _BibleStudyDesktopScreenState
                         ],
                       );
                     },
-                    loading: () =>
-                        const Center(child: CircularProgressIndicator()),
-                    error: (error, stackTrace) =>
-                        const Center(child: Text("Couldn't load courses.")),
+                    loading: () => const Center(child: CircularProgressIndicator()),
+                    error: (error, stackTrace) => const Center(child: Text("Couldn't load courses.")),
                   ),
                 ),
               ],
@@ -234,9 +230,8 @@ class _DaysPanel extends ConsumerWidget {
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: asyncLessons.when(
         data: (allLessons) {
-          final List<BibleStudyLesson> days =
-              allLessons.where((l) => l.courseId == courseId).toList()
-                ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+          final List<BibleStudyLesson> days = allLessons.where((l) => l.courseId == courseId).toList()
+            ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -262,8 +257,7 @@ class _DaysPanel extends ConsumerWidget {
                   columns: [
                     DataTableColumnSpec<BibleStudyLesson>(
                       label: 'Day',
-                      cellBuilder: (l) =>
-                          Text('${days.indexOf(l) + 1}'),
+                      cellBuilder: (l) => Text('${days.indexOf(l) + 1}'),
                     ),
                     DataTableColumnSpec<BibleStudyLesson>(
                       label: 'Title',
@@ -291,13 +285,11 @@ class _DaysPanel extends ConsumerWidget {
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stackTrace) =>
-            const Center(child: Text("Couldn't load days.")),
+        error: (error, stackTrace) => const Center(child: Text("Couldn't load days.")),
       ),
     );
   }
 }
-
 
 /// One course in the list: title (two lines at most), a status chip, and the
 /// edit/delete menu. The selected course is a filled olive pill.
@@ -352,7 +344,10 @@ class _CourseRow extends StatelessWidget {
                       const SizedBox(height: 4),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                        decoration: BoxDecoration(color: chip.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+                        decoration: BoxDecoration(
+                          color: chip.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
                         child: Text(
                           published ? 'Published' : 'Draft',
                           style: text.labelSmall?.copyWith(color: chip, fontWeight: FontWeight.w700),

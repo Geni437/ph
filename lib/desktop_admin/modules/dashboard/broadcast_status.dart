@@ -9,11 +9,13 @@ import '../../../features/church_hub/presentation/providers/live_tv_segments_pro
 /// answer from the thing itself (PRODUCT.md: status you can trust).
 enum Signal { up, down, off, unknown, checking }
 
-final Dio _probe = Dio(BaseOptions(
-  connectTimeout: const Duration(seconds: 6),
-  receiveTimeout: const Duration(seconds: 6),
-  validateStatus: (_) => true,
-));
+final Dio _probe = Dio(
+  BaseOptions(
+    connectTimeout: const Duration(seconds: 6),
+    receiveTimeout: const Duration(seconds: 6),
+    validateStatus: (_) => true,
+  ),
+);
 
 Future<Signal> _head(String url) async {
   try {

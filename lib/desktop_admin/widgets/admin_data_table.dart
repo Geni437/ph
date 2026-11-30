@@ -36,6 +36,7 @@ class AdminDataTable<T> extends StatefulWidget {
     this.isRowSelectable,
     this.emptyMessage = 'Nothing here yet.',
     this.rowsPerPage = 25,
+    this.actions = const [],
     super.key,
   });
 
@@ -59,6 +60,10 @@ class AdminDataTable<T> extends StatefulWidget {
 
   final String emptyMessage;
   final int rowsPerPage;
+
+  /// Buttons at the right end of the toolbar (e.g. "Add sermon"). Shown on
+  /// the empty state too, so the first item can always be created.
+  final List<Widget> actions;
 
   @override
   State<AdminDataTable<T>> createState() => _AdminDataTableState<T>();
@@ -120,13 +125,23 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
 
     // The table sits on its own card: white on the ivory page, hairline edge.
     Widget card(Widget child) => DecoratedBox(
-          decoration: BoxDecoration(
-            color: dark ? scheme.surfaceContainer : scheme.surfaceContainerLowest,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: scheme.outlineVariant),
-          ),
-          child: ClipRRect(borderRadius: BorderRadius.circular(12), child: child),
-        );
+      decoration: BoxDecoration(
+        color: dark ? scheme.surfaceContainer : scheme.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: ClipRRect(borderRadius: BorderRadius.circular(12), child: child),
+    );
+
+    Widget actionsRow() => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (int i = 0; i < widget.actions.length; i++) ...[
+          if (i > 0) const SizedBox(width: AppSpacing.sm),
+          widget.actions[i],
+        ],
+      ],
+    );
 
     if (widget.rows.isEmpty) {
       return card(
@@ -139,7 +154,15 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
               children: [
                 Icon(Icons.inbox_outlined, size: 36, color: scheme.onSurfaceVariant),
                 const SizedBox(height: AppSpacing.sm),
-                Text(widget.emptyMessage, textAlign: TextAlign.center, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                Text(
+                  widget.emptyMessage,
+                  textAlign: TextAlign.center,
+                  style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+                if (widget.actions.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.lg),
+                  actionsRow(),
+                ],
               ],
             ),
           ),
@@ -186,6 +209,10 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
                       : '${visible.length} of ${widget.rows.length}',
                   style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                 ),
+                if (widget.actions.isNotEmpty) ...[
+                  const SizedBox(width: AppSpacing.lg),
+                  actionsRow(),
+                ],
               ],
             ),
           ),
@@ -193,7 +220,11 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
           if (visible.isEmpty)
             Padding(
               padding: const EdgeInsets.all(AppSpacing.xxl),
-              child: Text('Nothing matches "$_query".', textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
+              child: Text(
+                'Nothing matches "$_query".',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: scheme.onSurfaceVariant),
+              ),
             )
           else
             Expanded(
@@ -214,12 +245,19 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
                         horizontalMargin: AppSpacing.lg,
                         columnSpacing: AppSpacing.xl,
                         dividerThickness: 1,
-                        headingRowColor: WidgetStatePropertyAll(scheme.surfaceContainer.withValues(alpha: dark ? 1 : 0.6)),
-                        headingTextStyle: text.labelLarge?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700),
+                        headingRowColor: WidgetStatePropertyAll(
+                          scheme.surfaceContainer.withValues(alpha: dark ? 1 : 0.6),
+                        ),
+                        headingTextStyle: text.labelLarge?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w700,
+                        ),
                         dataTextStyle: text.bodyMedium,
                         dataRowColor: WidgetStateProperty.resolveWith((states) {
-                          if (states.contains(WidgetState.selected)) return scheme.primaryContainer.withValues(alpha: 0.5);
-                          if (states.contains(WidgetState.hovered)) return scheme.surfaceContainer.withValues(alpha: 0.5);
+                          if (states.contains(WidgetState.selected))
+                            return scheme.primaryContainer.withValues(alpha: 0.5);
+                          if (states.contains(WidgetState.hovered))
+                            return scheme.surfaceContainer.withValues(alpha: 0.5);
                           return null;
                         }),
                         columns: [
@@ -257,7 +295,10 @@ class _AdminDataTableState<T> extends State<AdminDataTable<T>> {
               padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xs),
               child: Row(
                 children: [
-                  Text('Showing $first–$last of ${visible.length}', style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  Text(
+                    'Showing $first–$last of ${visible.length}',
+                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
                   const Spacer(),
                   IconButton(
                     tooltip: 'Previous page',

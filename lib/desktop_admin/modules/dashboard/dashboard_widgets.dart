@@ -55,7 +55,10 @@ class BoardCard extends StatelessWidget {
                     height: 36,
                     child: Row(
                       children: [
-                        Text(title!, style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                        Text(
+                          title!,
+                          style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                        ),
                         const Spacer(),
                         ?trailing,
                       ],
@@ -122,7 +125,12 @@ class BroadcastChain extends StatelessWidget {
                       children: [
                         _Dot(signal: nodes[i].signal),
                         const SizedBox(height: AppSpacing.sm),
-                        Text(nodes[i].label, style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700), maxLines: 1, overflow: TextOverflow.ellipsis),
+                        Text(
+                          nodes[i].label,
+                          style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
                         Text(
                           nodes[i].detail,
                           style: text.bodySmall?.copyWith(
@@ -160,7 +168,9 @@ class _Dot extends StatelessWidget {
         shape: BoxShape.circle,
         color: lit ? c : scheme.surface,
         border: Border.all(color: c, width: 2),
-        boxShadow: lit ? [BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 6, offset: const Offset(0, 1))] : null,
+        boxShadow: lit
+            ? [BoxShadow(color: c.withValues(alpha: 0.35), blurRadius: 6, offset: const Offset(0, 1))]
+            : null,
       ),
     );
   }
@@ -192,10 +202,10 @@ class OnAirPill extends StatelessWidget {
           Text(
             label,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.8,
-                  color: onAir ? Colors.white : scheme.onSurfaceVariant,
-                ),
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.8,
+              color: onAir ? Colors.white : scheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),
@@ -337,12 +347,14 @@ class KpiStrip extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           items[i].comparison!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: text.bodySmall?.copyWith(
                             color: items[i].comparison!.startsWith('+')
                                 ? signalColor(context, Signal.up)
                                 : items[i].comparison!.startsWith('−')
-                                    ? scheme.error
-                                    : scheme.onSurfaceVariant,
+                                ? scheme.error
+                                : scheme.onSurfaceVariant,
                           ),
                         ),
                       ],
@@ -389,7 +401,9 @@ class ListRow extends StatelessWidget {
         : scheme.secondary;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 10),
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)))),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6))),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -406,7 +420,12 @@ class ListRow extends StatelessWidget {
                   ),
                 ),
                 if (subtitle != null)
-                  Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                  Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
               ],
             ),
           ),
@@ -418,7 +437,10 @@ class ListRow extends StatelessWidget {
                 color: badgeColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(999),
               ),
-              child: Text(badge!, style: text.labelSmall?.copyWith(color: badgeColor, fontWeight: FontWeight.w700)),
+              child: Text(
+                badge!,
+                style: text.labelSmall?.copyWith(color: badgeColor, fontWeight: FontWeight.w700),
+              ),
             ),
           ],
           if (trailing != null) ...[
@@ -451,9 +473,18 @@ class LoadingRows extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(
               children: [
-                Expanded(child: Container(height: 12, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(6)))),
+                Expanded(
+                  child: Container(
+                    height: 12,
+                    decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(6)),
+                  ),
+                ),
                 const SizedBox(width: AppSpacing.xxl),
-                Container(width: 48, height: 12, decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(6))),
+                Container(
+                  width: 48,
+                  height: 12,
+                  decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(6)),
+                ),
               ],
             ),
           ),
@@ -481,7 +512,9 @@ class EmptyNote extends StatelessWidget {
             color: positive ? signalColor(context, Signal.up) : scheme.onSurfaceVariant,
           ),
           const SizedBox(width: AppSpacing.sm),
-          Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+          ),
         ],
       ),
     );
@@ -556,16 +589,17 @@ class WeeklyBars extends StatelessWidget {
 }
 
 class MonthlyBars extends StatelessWidget {
-  const MonthlyBars({required this.values, required this.now, super.key});
+  const MonthlyBars({required this.values, required this.now, this.money = true, super.key});
 
   final List<double> values;
   final DateTime now;
+  final bool money;
 
   @override
   Widget build(BuildContext context) {
     return _Bars(
       values: values,
-      money: true,
+      money: money,
       label: (i) => monthLabel(DateTime(now.year, now.month - (values.length - 1 - i)).month),
       labelEvery: 1,
     );
@@ -593,7 +627,9 @@ class _Bars extends StatelessWidget {
     if (values.every((v) => v == 0)) {
       return Center(child: EmptyNote(money ? 'No giving recorded in this period.' : 'No new members in this period.'));
     }
-    final double maxY = niceCeil(values.reduce((a, b) => a > b ? a : b));
+    final double peak = values.reduce((a, b) => a > b ? a : b);
+    // Counts step in whole numbers (4 gridlines), so the axis never reads 0, 1, 3, 4.
+    final double maxY = money ? niceCeil(peak) : (peak / 4).ceilToDouble().clamp(1, double.infinity) * 4;
     return BarChart(
       BarChartData(
         maxY: maxY,
@@ -612,7 +648,8 @@ class _Bars extends StatelessWidget {
               showTitles: true,
               reservedSize: 40,
               interval: maxY / 4,
-              getTitlesWidget: (v, meta) => Text(_fmt(v), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+              getTitlesWidget: (v, meta) =>
+                  Text(_fmt(v), style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
             ),
           ),
           bottomTitles: AxisTitles(

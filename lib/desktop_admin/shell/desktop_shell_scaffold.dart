@@ -59,8 +59,18 @@ class _Header extends StatelessWidget {
 
   static const List<String> _days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   static const List<String> _months = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
 
   @override
@@ -164,10 +174,10 @@ class _SectionLabel extends StatelessWidget {
       child: Text(
         label.toUpperCase(),
         style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: AppColors.railInkMuted,
-              letterSpacing: 1.1,
-              fontWeight: FontWeight.w700,
-            ),
+          color: AppColors.railInkMuted,
+          letterSpacing: 1.1,
+          fontWeight: FontWeight.w700,
+        ),
       ),
     );
   }
@@ -235,9 +245,9 @@ class _NavEntryState extends State<_NavEntry> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: selected ? AppColors.railInk : AppColors.railInkMuted,
-                            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                          ),
+                        color: selected ? AppColors.railInk : AppColors.railInkMuted,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      ),
                     ),
                   ),
                 ],
@@ -260,13 +270,18 @@ class _AccountFooter extends ConsumerWidget {
     final String initial = name.trim().isEmpty ? 'A' : name.trim()[0].toUpperCase();
     return Container(
       padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.sm, AppSpacing.md),
-      decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.railActive))),
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppColors.railActive)),
+      ),
       child: Row(
         children: [
           CircleAvatar(
             radius: 16,
             backgroundColor: AppColors.railAccent,
-            child: Text(initial, style: text.labelLarge?.copyWith(color: AppColors.railOlive, fontWeight: FontWeight.w800)),
+            child: Text(
+              initial,
+              style: text.labelLarge?.copyWith(color: AppColors.railOlive, fontWeight: FontWeight.w800),
+            ),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(

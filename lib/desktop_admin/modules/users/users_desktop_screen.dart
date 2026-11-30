@@ -13,6 +13,8 @@ import '../../../features/profile/domain/entities/profile.dart';
 import '../../widgets/admin_bulk_action_bar.dart';
 import '../../widgets/admin_data_table.dart';
 import '../../widgets/admin_desktop_toast.dart';
+import '../../widgets/admin_status_chip.dart';
+import '../dashboard/dashboard_widgets.dart';
 
 /// Every member, with the same Edge-Function-backed data source and
 /// self-demotion guard as `UsersAdminScreen` — the desktop enhancement
@@ -33,9 +35,7 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
     final String name = user.displayName ?? user.email ?? 'this member';
     final bool confirmed = await showAdminConfirmDialog(
       context,
-      title: newRole == UserRole.admin
-          ? 'Grant admin access?'
-          : 'Remove admin access?',
+      title: newRole == UserRole.admin ? 'Grant admin access?' : 'Remove admin access?',
       message: newRole == UserRole.admin
           ? '$name will be able to manage every part of this app.'
           : '$name will lose access to the admin app.',
@@ -85,27 +85,42 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
           final Map<String, AdminUser> byId = {
             for (final u in users) u.id: u,
           };
-          final List<AdminUser> selectedUsers = _selectedIds
-              .map((id) => byId[id])
-              .whereType<AdminUser>()
-              .toList();
+          final List<AdminUser> selectedUsers = _selectedIds.map((id) => byId[id]).whereType<AdminUser>().toList();
+
+          final DateTime now = DateTime.now();
+          final int admins = users.where((u) => u.role == UserRole.admin).length;
+          final int newThisMonth = users.where((u) => now.difference(u.createdAt).inDays < 30).length;
+          final int activeWeek = users
+              .where((u) => u.lastSignInAt != null && now.difference(u.lastSignInAt!).inDays < 7)
+              .length;
 
           return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              KpiStrip(
+                items: [
+                  Kpi(label: 'Members', value: '${users.length}'),
+                  Kpi(label: 'Joined in the last 30 days', value: '$newThisMonth'),
+                  Kpi(
+                    label: 'Signed in this week',
+                    value: '$activeWeek',
+                    comparison: users.isEmpty ? null : '${(activeWeek * 100 / users.length).round()}% of members',
+                  ),
+                  Kpi(label: 'Admins', value: '$admins', comparison: 'Can use this app'),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.lg),
               if (_selectedIds.isNotEmpty)
                 AdminBulkActionBar(
                   selectedCount: _selectedIds.length,
                   onClearSelection: () => setState(() => _selectedIds = {}),
                   actions: [
                     OutlinedButton(
-                      onPressed: () =>
-                          _bulkChangeRole(selectedUsers, UserRole.member),
+                      onPressed: () => _bulkChangeRole(selectedUsers, UserRole.member),
                       child: const Text('Set as Member'),
                     ),
                     FilledButton(
-                      onPressed: () =>
-                          _bulkChangeRole(selectedUsers, UserRole.admin),
+                      onPressed: () => _bulkChangeRole(selectedUsers, UserRole.admin),
                       child: const Text('Set as Admin'),
                     ),
                   ],
@@ -114,14 +129,12 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
                 child: AdminDataTable<AdminUser>(
                   rows: users,
                   rowId: (u) => u.id,
-                  searchableText: (u) =>
-                      '${u.displayName ?? ''} ${u.email ?? ''}',
-                  searchHint: 'Search members',
+                  searchableText: (u) => '${u.displayName ?? ''} ${u.email ?? ''}',
+                  searchHint: 'Search name or email',
                   selectable: true,
                   selectedIds: _selectedIds,
                   isRowSelectable: (u) => u.id != currentUserId,
-                  onSelectionChanged: (ids) =>
-                      setState(() => _selectedIds = ids),
+                  onSelectionChanged: (ids) => setState(() => _selectedIds = ids),
                   emptyMessage: 'No members yet.',
                   columns: [
                     DataTableColumnSpec<AdminUser>(
@@ -133,16 +146,20 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           CircleAvatar(
-                            radius: 14,
-                            backgroundImage: u.avatarUrl == null
-                                ? null
-                                : NetworkImage(u.avatarUrl!),
+                            radius: 16,
+                            backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+                            foregroundColor: Theme.of(context).colorScheme.onPrimaryContainer,
+                            backgroundImage: u.avatarUrl == null ? null : NetworkImage(u.avatarUrl!),
                             child: u.avatarUrl == null
-                                ? Text(_initial(u), style: const TextStyle(fontSize: 12))
+                                ? Text(_initial(u), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))
                                 : null,
                           ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Text(u.displayName ?? 'Member'),
+                          const SizedBox(width: AppSpacing.md),
+                          TitleCell(
+                            u.displayName ?? 'Member',
+                            subtitle: u.id == currentUserId ? 'You' : null,
+                            maxWidth: 240,
+                          ),
                         ],
                       ),
                     ),
@@ -157,9 +174,8 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
                       cellBuilder: (u) => Text(_formatDate(u.createdAt)),
                     ),
                     DataTableColumnSpec<AdminUser>(
-                      label: 'Last Active',
-                      comparator: (a, b) => (a.lastSignInAt ?? DateTime(0))
-                          .compareTo(b.lastSignInAt ?? DateTime(0)),
+                      label: 'Last signed in',
+                      comparator: (a, b) => (a.lastSignInAt ?? DateTime(0)).compareTo(b.lastSignInAt ?? DateTime(0)),
                       cellBuilder: (u) => Text(
                         u.lastSignInAt == null ? '—' : _formatDate(u.lastSignInAt!),
                       ),
@@ -184,9 +200,7 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
                         if (isSelf) {
                           return Tooltip(
                             message: "You can't change your own role.",
-                            child: Text(
-                              u.role == UserRole.admin ? 'Admin' : 'Member',
-                            ),
+                            child: _RoleChip(role: u.role),
                           );
                         }
                         return PopupMenuButton<UserRole>(
@@ -202,11 +216,12 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
                               child: Text('Admin'),
                             ),
                           ],
+                          tooltip: 'Change role',
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(u.role == UserRole.admin ? 'Admin' : 'Member'),
-                              const Icon(Icons.arrow_drop_down),
+                              _RoleChip(role: u.role),
+                              const Icon(Icons.expand_more, size: 18),
                             ],
                           ),
                         );
@@ -244,9 +259,30 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
 
   String _formatDate(DateTime date) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${months[date.month - 1]} ${date.day}, ${date.year}';
   }
+}
+
+class _RoleChip extends StatelessWidget {
+  const _RoleChip({required this.role});
+
+  final UserRole role;
+
+  @override
+  Widget build(BuildContext context) => role == UserRole.admin
+      ? const StatusChip('Admin', tone: ChipTone.accent, icon: Icons.shield_outlined)
+      : const StatusChip('Member');
 }

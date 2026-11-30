@@ -50,20 +50,20 @@ enum _Section { profile, contact, online, appearance, system }
 
 extension on _Section {
   String get label => switch (this) {
-        _Section.profile => 'Church profile',
-        _Section.contact => 'Contact',
-        _Section.online => 'Online presence',
-        _Section.appearance => 'Appearance',
-        _Section.system => 'System',
-      };
+    _Section.profile => 'Church profile',
+    _Section.contact => 'Contact',
+    _Section.online => 'Online presence',
+    _Section.appearance => 'Appearance',
+    _Section.system => 'System',
+  };
 
   IconData get icon => switch (this) {
-        _Section.profile => Icons.church_outlined,
-        _Section.contact => Icons.contact_phone_outlined,
-        _Section.online => Icons.public,
-        _Section.appearance => Icons.palette_outlined,
-        _Section.system => Icons.dns_outlined,
-      };
+    _Section.profile => Icons.church_outlined,
+    _Section.contact => Icons.contact_phone_outlined,
+    _Section.online => Icons.public,
+    _Section.appearance => Icons.palette_outlined,
+    _Section.system => Icons.dns_outlined,
+  };
 }
 
 class _SettingsPage extends ConsumerStatefulWidget {
@@ -234,7 +234,12 @@ class _SettingsPageState extends ConsumerState<_SettingsPage> {
                     child: _Grid(
                       twoColumns: twoColumns,
                       children: [
-                        _Field(label: 'Street address', controller: _c['address']!, icon: Icons.place_outlined, wide: true),
+                        _Field(
+                          label: 'Street address',
+                          controller: _c['address']!,
+                          icon: Icons.place_outlined,
+                          wide: true,
+                        ),
                         _Field(label: 'Phone', controller: _c['phone']!, icon: Icons.call_outlined),
                         _Field(label: 'Email', controller: _c['email']!, icon: Icons.mail_outline),
                       ],
@@ -247,10 +252,30 @@ class _SettingsPageState extends ConsumerState<_SettingsPage> {
                     child: _Grid(
                       twoColumns: twoColumns,
                       children: [
-                        _Field(label: 'Website', controller: _c['website_url']!, icon: Icons.language, hint: 'https://'),
-                        _Field(label: 'YouTube', controller: _c['youtube_url']!, icon: Icons.smart_display_outlined, hint: 'https://youtube.com/@'),
-                        _Field(label: 'Facebook', controller: _c['facebook_url']!, icon: Icons.facebook, hint: 'https://facebook.com/'),
-                        _Field(label: 'Instagram', controller: _c['instagram_url']!, icon: Icons.camera_alt_outlined, hint: 'https://instagram.com/'),
+                        _Field(
+                          label: 'Website',
+                          controller: _c['website_url']!,
+                          icon: Icons.language,
+                          hint: 'https://',
+                        ),
+                        _Field(
+                          label: 'YouTube',
+                          controller: _c['youtube_url']!,
+                          icon: Icons.smart_display_outlined,
+                          hint: 'https://youtube.com/@',
+                        ),
+                        _Field(
+                          label: 'Facebook',
+                          controller: _c['facebook_url']!,
+                          icon: Icons.facebook,
+                          hint: 'https://facebook.com/',
+                        ),
+                        _Field(
+                          label: 'Instagram',
+                          controller: _c['instagram_url']!,
+                          icon: Icons.camera_alt_outlined,
+                          hint: 'https://instagram.com/',
+                        ),
                       ],
                     ),
                   ),
@@ -277,8 +302,7 @@ class _SettingsPageState extends ConsumerState<_SettingsPage> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (showNav)
-                  _SectionNav(current: _current, onSelect: _jumpTo, dirty: _dirty),
+                if (showNav) _SectionNav(current: _current, onSelect: _jumpTo, dirty: _dirty),
                 Expanded(child: content),
               ],
             ),
@@ -425,14 +449,16 @@ class _Grid extends StatelessWidget {
     final List<_Field> pending = [];
     void flush() {
       if (pending.isEmpty) return;
-      rows.add(Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: pending[0]),
-          const SizedBox(width: AppSpacing.lg),
-          Expanded(child: pending.length > 1 ? pending[1] : const SizedBox.shrink()),
-        ],
-      ));
+      rows.add(
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: pending[0]),
+            const SizedBox(width: AppSpacing.lg),
+            Expanded(child: pending.length > 1 ? pending[1] : const SizedBox.shrink()),
+          ],
+        ),
+      );
       pending.clear();
     }
 
@@ -534,33 +560,38 @@ class _SystemStatus extends ConsumerWidget {
     final TextTheme text = Theme.of(context).textTheme;
 
     Widget row(String label, String value, {Signal? signal, String? statusText}) => Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          child: Row(
-            children: [
-              SizedBox(width: 160, child: Text(label, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant))),
-              Expanded(child: SelectableText(value, style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600))),
-              if (statusText != null) ...[
-                Icon(Icons.circle, size: 10, color: signalColor(context, signal ?? Signal.checking)),
-                const SizedBox(width: 6),
-                Text(statusText, style: text.bodySmall),
-                const SizedBox(width: AppSpacing.sm),
-              ],
-              IconButton(
-                tooltip: 'Copy',
-                icon: const Icon(Icons.copy, size: 16),
-                onPressed: value.isEmpty ? null : () => Clipboard.setData(ClipboardData(text: value)),
-              ),
-            ],
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 160,
+            child: Text(label, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           ),
-        );
+          Expanded(
+            child: SelectableText(value, style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600)),
+          ),
+          if (statusText != null) ...[
+            Icon(Icons.circle, size: 10, color: signalColor(context, signal ?? Signal.checking)),
+            const SizedBox(width: 6),
+            Text(statusText, style: text.bodySmall),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          IconButton(
+            tooltip: 'Copy',
+            icon: const Icon(Icons.copy, size: 16),
+            onPressed: value.isEmpty ? null : () => Clipboard.setData(ClipboardData(text: value)),
+          ),
+        ],
+      ),
+    );
 
     String label(Signal? s) => switch (s) {
-          Signal.up => 'Healthy',
-          Signal.down => 'Not responding',
-          Signal.off => 'Off air',
-          null => 'Checking…',
-          _ => 'Unknown',
-        };
+      Signal.up => 'Healthy',
+      Signal.down => 'Not responding',
+      Signal.off => 'Off air',
+      null => 'Checking…',
+      _ => 'Unknown',
+    };
 
     return Column(
       children: [
@@ -568,7 +599,12 @@ class _SystemStatus extends ConsumerWidget {
         Divider(height: 1, color: scheme.outlineVariant),
         row('Live streams', Env.mediaLiveBaseUrl),
         Divider(height: 1, color: scheme.outlineVariant),
-        row('24/7 channel', Env.tvChannelHlsUrl ?? 'Not configured', signal: tv, statusText: tv == Signal.up ? 'On air' : label(tv)),
+        row(
+          '24/7 channel',
+          Env.tvChannelHlsUrl ?? 'Not configured',
+          signal: tv,
+          statusText: tv == Signal.up ? 'On air' : label(tv),
+        ),
       ],
     );
   }
@@ -598,7 +634,10 @@ class _SaveBar extends StatelessWidget {
             child: Row(
               children: [
                 Expanded(
-                  child: Text('You have unsaved changes', style: TextStyle(color: scheme.onInverseSurface, fontWeight: FontWeight.w600)),
+                  child: Text(
+                    'You have unsaved changes',
+                    style: TextStyle(color: scheme.onInverseSurface, fontWeight: FontWeight.w600),
+                  ),
                 ),
                 TextButton(
                   onPressed: saving ? null : onDiscard,

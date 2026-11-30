@@ -16,7 +16,13 @@ import '../dashboard/broadcast_status.dart';
 import '../dashboard/dashboard_desktop_screen.dart' show airingAt, nextAiring, occurrencesBetween, relativeDay;
 
 const List<String> _weekdays = [
-  'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
 ];
 
 const XTypeGroup _mediaTypes = XTypeGroup(
@@ -33,7 +39,18 @@ String _formatDuration(int? seconds) {
 }
 
 const List<String> _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
 ];
 
 String _format12h(int hour, int minute) {
@@ -42,11 +59,11 @@ String _format12h(int hour, int minute) {
 }
 
 String _typeLabel(String contentType) => switch (contentType) {
-      'tv_filler' => 'Filler',
-      'sermon' => 'Sermon',
-      'message' => 'Message',
-      _ => 'Programme',
-    };
+  'tv_filler' => 'Filler',
+  'sermon' => 'Sermon',
+  'message' => 'Message',
+  _ => 'Programme',
+};
 
 String _errorMessage(Object error) {
   if (error is DioException) {
@@ -285,7 +302,9 @@ class _Card extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Theme.of(context).brightness == Brightness.dark ? scheme.surfaceContainer : scheme.surfaceContainerLowest,
+        color: Theme.of(context).brightness == Brightness.dark
+            ? scheme.surfaceContainer
+            : scheme.surfaceContainerLowest,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: scheme.outlineVariant),
       ),
@@ -305,7 +324,12 @@ class _Card extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.xs),
-            Expanded(child: Padding(padding: const EdgeInsets.only(right: AppSpacing.sm), child: child)),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                child: child,
+              ),
+            ),
           ],
         ),
       ),
@@ -359,7 +383,12 @@ class _OnAirStrip extends ConsumerWidget {
               children: [
                 Text('Now on Awaken TV', style: text.bodySmall?.copyWith(color: muted)),
                 const SizedBox(height: 2),
-                Text(nowTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleLarge?.copyWith(color: ink, fontWeight: FontWeight.w700)),
+                Text(
+                  nowTitle,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleLarge?.copyWith(color: ink, fontWeight: FontWeight.w700),
+                ),
                 const SizedBox(height: 6),
                 Row(
                   children: [
@@ -378,7 +407,13 @@ class _OnAirStrip extends ConsumerWidget {
                       ),
                       const SizedBox(width: AppSpacing.sm),
                     ],
-                    Flexible(child: Text(nowTime, style: text.bodySmall?.copyWith(color: muted), overflow: TextOverflow.ellipsis)),
+                    Flexible(
+                      child: Text(
+                        nowTime,
+                        style: text.bodySmall?.copyWith(color: muted),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -401,7 +436,9 @@ class _OnAirStrip extends ConsumerWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  next == null ? 'Filler keeps the channel on air' : '${relativeDay(next.at, now)} at ${_hhmm(next.at)}',
+                  next == null
+                      ? 'Filler keeps the channel on air'
+                      : '${relativeDay(next.at, now)} at ${_hhmm(next.at)}',
                   style: text.bodySmall?.copyWith(color: muted),
                 ),
               ],
@@ -450,11 +487,16 @@ class _ChannelLamp extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               color: c,
-              boxShadow: up ? [BoxShadow(color: c.withValues(alpha: 0.6), blurRadius: 10, offset: const Offset(0, 1))] : null,
+              boxShadow: up
+                  ? [BoxShadow(color: c.withValues(alpha: 0.6), blurRadius: 10, offset: const Offset(0, 1))]
+                  : null,
             ),
           ),
           const SizedBox(height: 6),
-          Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c, fontWeight: FontWeight.w800)),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(color: c, fontWeight: FontWeight.w800),
+          ),
         ],
       ),
     );
@@ -539,7 +581,9 @@ class _ProgrammeGuideState extends State<_ProgrammeGuide> {
                   Container(
                     height: _rowH,
                     alignment: Alignment.centerLeft,
-                    decoration: BoxDecoration(border: Border(top: BorderSide(color: scheme.outlineVariant))),
+                    decoration: BoxDecoration(
+                      border: Border(top: BorderSide(color: scheme.outlineVariant)),
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -551,7 +595,10 @@ class _ProgrammeGuideState extends State<_ProgrammeGuide> {
                             color: DateUtils.isSameDay(d, now) ? scheme.primary : null,
                           ),
                         ),
-                        Text('${d.day} ${_months[d.month - 1]}', style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                        Text(
+                          '${d.day} ${_months[d.month - 1]}',
+                          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
                       ],
                     ),
                   ),
@@ -679,7 +726,11 @@ class _ProgrammeGuideState extends State<_ProgrammeGuide> {
                           overflow: TextOverflow.ellipsis,
                           style: text.labelMedium?.copyWith(color: ink, fontWeight: FontWeight.w700),
                         ),
-                        Text(_hhmm(at), maxLines: 1, style: text.labelSmall?.copyWith(color: ink.withValues(alpha: 0.8))),
+                        Text(
+                          _hhmm(at),
+                          maxLines: 1,
+                          style: text.labelSmall?.copyWith(color: ink.withValues(alpha: 0.8)),
+                        ),
                       ],
                     ),
             ),
@@ -731,16 +782,19 @@ class _LibraryRailState extends State<_LibraryRail> {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     int rank(MediaServerItem i) => i.status == 'failed' ? 0 : (i.isReady ? (i.isFiller ? 3 : 2) : 1);
-    final List<MediaServerItem> shown = widget.items
-        .where((i) => _query.isEmpty || i.title.toLowerCase().contains(_query.toLowerCase()))
-        .toList()
-      // Problems first, then work in progress, programmes, filler.
-      ..sort((a, b) => rank(a).compareTo(rank(b)));
+    final List<MediaServerItem> shown =
+        widget.items.where((i) => _query.isEmpty || i.title.toLowerCase().contains(_query.toLowerCase())).toList()
+          // Problems first, then work in progress, programmes, filler.
+          ..sort((a, b) => rank(a).compareTo(rank(b)));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         TextField(
-          decoration: const InputDecoration(isDense: true, prefixIcon: Icon(Icons.search, size: 20), hintText: 'Search the library'),
+          decoration: const InputDecoration(
+            isDense: true,
+            prefixIcon: Icon(Icons.search, size: 20),
+            hintText: 'Search the library',
+          ),
           onChanged: (q) => setState(() => _query = q),
         ),
         const SizedBox(height: AppSpacing.sm),
@@ -800,8 +854,14 @@ class _LibraryCell extends StatelessWidget {
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
-                      child: Text(status, style: text.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700)),
+                      decoration: BoxDecoration(
+                        color: color.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        status,
+                        style: text.labelSmall?.copyWith(color: color, fontWeight: FontWeight.w700),
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Flexible(
@@ -845,8 +905,7 @@ class _ScheduleEntryFormState extends ConsumerState<_ScheduleEntryForm> {
   bool _saving = false;
   String? _error;
 
-  String get _timeText =>
-      '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}';
+  String get _timeText => '${_time.hour.toString().padLeft(2, '0')}:${_time.minute.toString().padLeft(2, '0')}';
 
   String get _dateText =>
       '${_airDate.year}-${_airDate.month.toString().padLeft(2, '0')}-${_airDate.day.toString().padLeft(2, '0')}';
@@ -891,7 +950,9 @@ class _ScheduleEntryFormState extends ConsumerState<_ScheduleEntryForm> {
       _error = null;
     });
     try {
-      await ref.read(mediaServerRemoteDataSourceProvider).createTvScheduleEntry(
+      await ref
+          .read(mediaServerRemoteDataSourceProvider)
+          .createTvScheduleEntry(
             mediaItemId: _mediaItemId,
             startTime: _timeText,
             dayOfWeek: _weekly ? _dayOfWeek : null,

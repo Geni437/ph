@@ -99,7 +99,9 @@ class _RoleTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return DecoratedBox(
-      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: scheme.outlineVariant))),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: scheme.outlineVariant)),
+      ),
       child: const TabBar(
         isScrollable: true,
         tabAlignment: TabAlignment.start,
@@ -220,7 +222,9 @@ class _NowNextRow extends ConsumerWidget {
 
     final ({TvScheduleEntry entry, DateTime at})? onNow = schedule.whenOrNull(data: (s) => airingAt(s, now));
     final ({TvScheduleEntry entry, DateTime at})? upNext = schedule.whenOrNull(data: (s) => nextAiring(s, now));
-    final ({ServiceTime service, DateTime at})? nextService = services.whenOrNull(data: (s) => nextServiceAfter(s, now));
+    final ({ServiceTime service, DateTime at})? nextService = services.whenOrNull(
+      data: (s) => nextServiceAfter(s, now),
+    );
 
     return Wrap(
       spacing: AppSpacing.xxl,
@@ -237,8 +241,8 @@ class _NowNextRow extends ConsumerWidget {
           value: schedule.isLoading
               ? '…'
               : upNext == null
-                  ? 'Nothing scheduled this week'
-                  : '${upNext.entry.title} · ${relativeDay(upNext.at, now)} ${hhmm(upNext.at)}',
+              ? 'Nothing scheduled this week'
+              : '${upNext.entry.title} · ${relativeDay(upNext.at, now)} ${hhmm(upNext.at)}',
         ),
         InfoPair(
           icon: Icons.church_outlined,
@@ -246,8 +250,8 @@ class _NowNextRow extends ConsumerWidget {
           value: services.isLoading
               ? '…'
               : nextService == null
-                  ? 'No service times set'
-                  : '${nextService.service.label} · ${relativeDay(nextService.at, now)} ${hhmm(nextService.at)}',
+              ? 'No service times set'
+              : '${nextService.service.label} · ${relativeDay(nextService.at, now)} ${hhmm(nextService.at)}',
         ),
       ],
     );
@@ -283,7 +287,13 @@ class _OverviewTab extends ConsumerWidget {
             );
             const Widget attention = _NeedsAttention();
             if (c.maxWidth < 900) {
-              return Column(children: [trend, const SizedBox(height: AppSpacing.lg), attention]);
+              return Column(
+                children: [
+                  trend,
+                  const SizedBox(height: AppSpacing.lg),
+                  attention,
+                ],
+              );
             }
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -318,8 +328,16 @@ class _KpiRow extends ConsumerWidget {
 
     return KpiStrip(
       items: [
-        Kpi(label: 'Members', value: total.whenOrNull(data: (v) => '$v'), error: total.hasError),
-        Kpi(label: 'New this week', value: fresh.whenOrNull(data: (v) => '$v'), error: fresh.hasError),
+        Kpi(
+          label: 'Members',
+          value: total.whenOrNull(data: (v) => '$v'),
+          error: total.hasError,
+        ),
+        Kpi(
+          label: 'New this week',
+          value: fresh.whenOrNull(data: (v) => '$v'),
+          error: fresh.hasError,
+        ),
         Kpi(
           label: 'Giving this month',
           value: thisMonth == null ? null : formatAmountCents(thisMonth),
@@ -327,8 +345,8 @@ class _KpiRow extends ConsumerWidget {
           comparison: (thisMonth == null || lastMonth == null)
               ? null
               : lastMonth == 0
-                  ? 'No giving last month'
-                  : '${thisMonth >= lastMonth ? '+' : '−'}${((thisMonth - lastMonth).abs() * 100 / lastMonth).round()}% vs last month',
+              ? 'No giving last month'
+              : '${thisMonth >= lastMonth ? '+' : '−'}${((thisMonth - lastMonth).abs() * 100 / lastMonth).round()}% vs last month',
         ),
         Kpi(
           label: 'Sermons this month',
@@ -365,32 +383,41 @@ class _NeedsAttention extends ConsumerWidget {
           text: 'A live service is still marked live but nothing is streaming. End it in Live TV.',
           action: ('Open Live TV', AdminRoutes.liveStream),
         ),
-      ...?media.whenOrNull(data: (items) {
-        final int failed = items.where((m) => m.status == 'failed').length;
-        final int processing = items.where((m) => m.status == 'processing' || m.status == 'uploading').length;
-        return [
-          if (failed > 0)
-            AttentionItem(
-              severity: Severity.warning,
-              text: '$failed upload${failed == 1 ? '' : 's'} failed to process.',
-              action: ('Open Live TV', AdminRoutes.liveStream),
-            ),
-          if (processing > 0)
-            AttentionItem(severity: Severity.info, text: '$processing upload${processing == 1 ? ' is' : 's are'} still processing.'),
-        ];
-      }),
-      ...?schedule.whenOrNull(data: (s) {
-        final DateTime now = DateTime.now();
-        final bool anyToday = s.any((e) => occurrencesBetween(e, now, DateTime(now.year, now.month, now.day + 1)).isNotEmpty);
-        return [
-          if (!anyToday)
-            const AttentionItem(
-              severity: Severity.info,
-              text: 'Nothing else is scheduled on the 24/7 channel today; it will play filler.',
-              action: ('Schedule', AdminRoutes.liveStream),
-            ),
-        ];
-      }),
+      ...?media.whenOrNull(
+        data: (items) {
+          final int failed = items.where((m) => m.status == 'failed').length;
+          final int processing = items.where((m) => m.status == 'processing' || m.status == 'uploading').length;
+          return [
+            if (failed > 0)
+              AttentionItem(
+                severity: Severity.warning,
+                text: '$failed upload${failed == 1 ? '' : 's'} failed to process.',
+                action: ('Open Live TV', AdminRoutes.liveStream),
+              ),
+            if (processing > 0)
+              AttentionItem(
+                severity: Severity.info,
+                text: '$processing upload${processing == 1 ? ' is' : 's are'} still processing.',
+              ),
+          ];
+        },
+      ),
+      ...?schedule.whenOrNull(
+        data: (s) {
+          final DateTime now = DateTime.now();
+          final bool anyToday = s.any(
+            (e) => occurrencesBetween(e, now, DateTime(now.year, now.month, now.day + 1)).isNotEmpty,
+          );
+          return [
+            if (!anyToday)
+              const AttentionItem(
+                severity: Severity.info,
+                text: 'Nothing else is scheduled on the 24/7 channel today; it will play filler.',
+                action: ('Schedule', AdminRoutes.liveStream),
+              ),
+          ];
+        },
+      ),
     ];
 
     return BoardCard(
@@ -481,7 +508,11 @@ class _OfficeTab extends ConsumerWidget {
       ),
     );
 
-    return TabScroll(children: [ResponsiveColumns(children: [recentGifts, newMembers, recentSermons])]);
+    return TabScroll(
+      children: [
+        ResponsiveColumns(children: [recentGifts, newMembers, recentSermons]),
+      ],
+    );
   }
 }
 
@@ -583,7 +614,11 @@ class _MediaTab extends ConsumerWidget {
         data: (s) {
           final List<({TvScheduleEntry entry, DateTime at})> upcoming = [
             for (final e in s)
-              for (final at in occurrencesBetween(e, now.subtract(const Duration(hours: 2)), now.add(const Duration(hours: 24))))
+              for (final at in occurrencesBetween(
+                e,
+                now.subtract(const Duration(hours: 2)),
+                now.add(const Duration(hours: 24)),
+              ))
                 if (at.add(Duration(seconds: e.durationSeconds ?? 0)).isAfter(now)) (entry: e, at: at),
           ]..sort((a, b) => a.at.compareTo(b.at));
           if (upcoming.isEmpty) return const EmptyNote('Nothing scheduled; the channel plays filler.');
@@ -592,7 +627,8 @@ class _MediaTab extends ConsumerWidget {
               for (final u in upcoming)
                 ListRow(
                   title: u.entry.title,
-                  subtitle: '${relativeDay(u.at, now)} ${hhmm(u.at)}'
+                  subtitle:
+                      '${relativeDay(u.at, now)} ${hhmm(u.at)}'
                       '${u.entry.durationSeconds == null ? '' : ' · ${(u.entry.durationSeconds! / 60).round()} min'}',
                   badge: !u.at.isAfter(now) ? 'On now' : null,
                   badgeTone: BadgeTone.live,
@@ -613,7 +649,10 @@ class _MediaTab extends ConsumerWidget {
           return Column(
             children: [
               ListRow(title: 'Ready to air', trailing: '${count((m) => m.isReady)}'),
-              ListRow(title: 'Processing', trailing: '${count((m) => m.status == 'processing' || m.status == 'uploading')}'),
+              ListRow(
+                title: 'Processing',
+                trailing: '${count((m) => m.status == 'processing' || m.status == 'uploading')}',
+              ),
               ListRow(
                 title: 'Failed',
                 trailing: '${count((m) => m.status == 'failed')}',
@@ -628,7 +667,13 @@ class _MediaTab extends ConsumerWidget {
       ),
     );
 
-    return TabScroll(children: [actions, const SizedBox(height: AppSpacing.lg), ResponsiveColumns(children: [today, library])]);
+    return TabScroll(
+      children: [
+        actions,
+        const SizedBox(height: AppSpacing.lg),
+        ResponsiveColumns(children: [today, library]),
+      ],
+    );
   }
 }
 
@@ -665,12 +710,12 @@ List<double> weeklyCounts(Iterable<DateTime> dates, DateTime now, int weeks) {
 }
 
 List<double> monthlyTotalsCents(List<AdminGift> gifts, DateTime now, int months) => [
-      for (int i = months - 1; i >= 0; i--)
-        () {
-          final DateTime m = DateTime(now.year, now.month - i);
-          return monthTotalCents(gifts, m.year, m.month) / 100;
-        }(),
-    ];
+  for (int i = months - 1; i >= 0; i--)
+    () {
+      final DateTime m = DateTime(now.year, now.month - i);
+      return monthTotalCents(gifts, m.year, m.month) / 100;
+    }(),
+];
 
 (int, int) _hm(String t) {
   final List<String> p = t.split(':');
@@ -691,7 +736,11 @@ List<DateTime> occurrencesBetween(TvScheduleEntry e, DateTime from, DateTime to)
     return out;
   }
   if (e.dayOfWeek == null) return out;
-  for (DateTime day = DateTime(from.year, from.month, from.day); day.isBefore(to); day = DateTime(day.year, day.month, day.day + 1)) {
+  for (
+    DateTime day = DateTime(from.year, from.month, from.day);
+    day.isBefore(to);
+    day = DateTime(day.year, day.month, day.day + 1)
+  ) {
     if (day.weekday % 7 != e.dayOfWeek) continue;
     final DateTime at = DateTime(day.year, day.month, day.day, h, m);
     if (!at.isBefore(from) && at.isBefore(to)) out.add(at);
@@ -741,7 +790,11 @@ const List<String> _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', '
 
 String relativeDay(DateTime d, DateTime now) {
   final int diff = DateTime(d.year, d.month, d.day).difference(DateTime(now.year, now.month, now.day)).inDays;
-  return switch (diff) { 0 => 'Today', 1 => 'Tomorrow', _ => _days[d.weekday - 1] };
+  return switch (diff) {
+    0 => 'Today',
+    1 => 'Tomorrow',
+    _ => _days[d.weekday - 1],
+  };
 }
 
 String shortDate(DateTime d) => '${d.day} ${_months[d.month - 1]}${d.year == DateTime.now().year ? '' : ' ${d.year}'}';

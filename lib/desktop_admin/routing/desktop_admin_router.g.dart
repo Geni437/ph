@@ -23,8 +23,7 @@ final desktopAdminRouterProvider = DesktopAdminRouterProvider._();
 /// the exact same [adminRouteRedirect] auth/role gate, since both apps
 /// must enforce that identically.
 
-final class DesktopAdminRouterProvider
-    extends $FunctionalProvider<GoRouter, GoRouter, GoRouter>
+final class DesktopAdminRouterProvider extends $FunctionalProvider<GoRouter, GoRouter, GoRouter>
     with $Provider<GoRouter> {
   /// The Windows desktop admin app's own `GoRouter` — a different route tree
   /// from [adminRouter] (desktop screens instead of mobile ones, wrapped in
@@ -47,8 +46,7 @@ final class DesktopAdminRouterProvider
 
   @$internal
   @override
-  $ProviderElement<GoRouter> $createElement($ProviderPointer pointer) =>
-      $ProviderElement(pointer);
+  $ProviderElement<GoRouter> $createElement($ProviderPointer pointer) => $ProviderElement(pointer);
 
   @override
   GoRouter create(Ref ref) {
@@ -64,5 +62,4 @@ final class DesktopAdminRouterProvider
   }
 }
 
-String _$desktopAdminRouterHash() =>
-    r'8d5105f3e8b5bf3ea99943b5b2d297ce578e3ebb';
+String _$desktopAdminRouterHash() => r'8d5105f3e8b5bf3ea99943b5b2d297ce578e3ebb';

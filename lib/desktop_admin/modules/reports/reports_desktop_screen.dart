@@ -1,266 +1,271 @@
-import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theming/app_spacing.dart';
-import '../../../core/widgets/premium_card.dart';
+import '../../../features/admin_console/domain/entities/admin_user.dart';
 import '../../../features/admin_console/presentation/providers/admin_users_provider.dart';
+import '../../../features/giving/domain/entities/admin_gift.dart';
 import '../../../features/giving/domain/entities/gift.dart';
 import '../../../features/giving/presentation/providers/all_gifts_provider.dart';
+import '../../../features/giving/presentation/utils/currency_formatting.dart';
+import '../dashboard/dashboard_desktop_screen.dart' show monthlyTotalsCents;
+import '../dashboard/dashboard_widgets.dart';
 
-const List<String> _monthAbbrevs = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
-/// The last [count] calendar months including the current one, oldest
-/// first.
-List<DateTime> _lastMonths(int count) {
-  final now = DateTime.now();
-  return List.generate(count, (i) => DateTime(now.year, now.month - (count - 1 - i)));
-}
-
-/// Same three charts as mobile's `ReportsAdminScreen`, laid out side by
-/// side instead of stacked, plus a real date-range control on the two
-/// time-series charts — the enhancement extra width actually enables,
-/// since mobile hardcodes a fixed 6-month window.
-class ReportsDesktopScreen extends StatefulWidget {
+/// Trends over a chosen window: totals for the window against the one
+/// before it, giving and new members month by month, and where the giving
+/// went. Everything is computed from the same lists the Giving and Users
+/// pages show, so the numbers always agree.
+class ReportsDesktopScreen extends ConsumerStatefulWidget {
   const ReportsDesktopScreen({super.key});
 
   @override
-  State<ReportsDesktopScreen> createState() => _ReportsDesktopScreenState();
+  ConsumerState<ReportsDesktopScreen> createState() => _ReportsDesktopScreenState();
 }
 
-class _ReportsDesktopScreenState extends State<ReportsDesktopScreen> {
-  int _monthsRange = 6;
+class _ReportsDesktopScreenState extends ConsumerState<ReportsDesktopScreen> {
+  int _months = 6;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    final asyncGifts = ref.watch(allGiftsProvider);
+    final asyncUsers = ref.watch(adminUsersProvider);
+    final DateTime now = DateTime.now();
+    final DateTime start = DateTime(now.year, now.month - (_months - 1));
+    final DateTime prevStart = DateTime(start.year, start.month - _months);
+
+    bool inWindow(DateTime d, DateTime from, DateTime to) => !d.isBefore(from) && d.isBefore(to);
+    final List<AdminGift>? received = asyncGifts.value?.where((g) => g.status == GiftStatus.succeeded).toList();
+    final List<AdminGift>? current = received
+        ?.where((g) => inWindow(g.createdAt, start, DateTime(now.year, now.month + 1)))
+        .toList();
+    final List<AdminGift>? previous = received?.where((g) => inWindow(g.createdAt, prevStart, start)).toList();
+    int sum(List<AdminGift> l) => l.fold(0, (a, g) => a + g.amountCents);
+    final int? total = current == null ? null : sum(current);
+    final int? prevTotal = previous == null ? null : sum(previous);
+    final Set<String>? givers = current?.map((g) => g.memberName).toSet();
+
+    final List<AdminUser>? users = asyncUsers.value;
+    final int? joined = users?.where((u) => !u.createdAt.isBefore(start)).length;
+    final int? prevJoined = users?.where((u) => inWindow(u.createdAt, prevStart, start)).length;
+
+    String? change(int? now, int? before) {
+      if (now == null || before == null) return null;
+      if (before == 0) return now == 0 ? 'Same as the $_months months before' : 'None in the $_months months before';
+      final int pct = ((now - before).abs() * 100 / before).round();
+      return '${now >= before ? '+' : '−'}$pct% vs the $_months months before';
+    }
+
+    final List<double> memberValues = [
+      for (int i = _months - 1; i >= 0; i--)
+        () {
+          final DateTime m = DateTime(now.year, now.month - i);
+          return (users ?? const <AdminUser>[])
+              .where((u) => u.createdAt.year == m.year && u.createdAt.month == m.month)
+              .length
+              .toDouble();
+        }(),
+    ];
+
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Text(
-                'Reports & Analytics',
-                style: Theme.of(context).textTheme.titleMedium,
+              Expanded(
+                child: Text(
+                  'Showing ${_months == 12 ? 'the last 12 months' : 'the last $_months months'}, including this one.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                ),
               ),
-              const Spacer(),
               SegmentedButton<int>(
+                showSelectedIcon: false,
                 segments: const [
-                  ButtonSegment(value: 3, label: Text('3 mo')),
-                  ButtonSegment(value: 6, label: Text('6 mo')),
-                  ButtonSegment(value: 12, label: Text('12 mo')),
+                  ButtonSegment(value: 3, label: Text('3 months')),
+                  ButtonSegment(value: 6, label: Text('6 months')),
+                  ButtonSegment(value: 12, label: Text('12 months')),
                 ],
-                selected: {_monthsRange},
-                onSelectionChanged: (selection) =>
-                    setState(() => _monthsRange = selection.first),
+                selected: {_months},
+                onSelectionChanged: (s) => setState(() => _months = s.first),
               ),
             ],
           ),
           const SizedBox(height: AppSpacing.lg),
-          Expanded(
+          KpiStrip(
+            items: [
+              Kpi(
+                label: 'Total given',
+                value: total == null ? null : formatAmountCents(total),
+                error: asyncGifts.hasError,
+                comparison: change(total, prevTotal),
+              ),
+              Kpi(
+                label: 'Average per month',
+                value: total == null ? null : formatAmountCents(total ~/ _months),
+                error: asyncGifts.hasError,
+              ),
+              Kpi(
+                label: 'Gifts',
+                value: current?.length.toString(),
+                error: asyncGifts.hasError,
+                comparison: givers == null ? null : '${givers.length} ${givers.length == 1 ? 'giver' : 'givers'}',
+              ),
+              Kpi(
+                label: 'New members',
+                value: joined?.toString(),
+                error: asyncUsers.hasError,
+                comparison: change(joined, prevJoined),
+              ),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          LayoutBuilder(
+            builder: (context, c) {
+              final Widget giving = BoardCard(
+                title: 'Giving by month',
+                child: SizedBox(
+                  height: 260,
+                  child: asyncGifts.when(
+                    data: (gifts) => MonthlyBars(values: monthlyTotalsCents(gifts, now, _months), now: now),
+                    loading: () => const LoadingRows(),
+                    error: (error, stackTrace) => const EmptyNote("Couldn't load giving."),
+                  ),
+                ),
+              );
+              final Widget members = BoardCard(
+                title: 'New members by month',
+                child: SizedBox(
+                  height: 260,
+                  child: asyncUsers.when(
+                    data: (_) => MonthlyBars(values: memberValues, now: now, money: false),
+                    loading: () => const LoadingRows(),
+                    error: (error, stackTrace) => const EmptyNote("Couldn't load members."),
+                  ),
+                ),
+              );
+              if (c.maxWidth < 900) {
+                return Column(
+                  children: [
+                    giving,
+                    const SizedBox(height: AppSpacing.lg),
+                    members,
+                  ],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(flex: 3, child: giving),
+                  const SizedBox(width: AppSpacing.lg),
+                  Expanded(flex: 2, child: members),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: AppSpacing.lg),
+          BoardCard(
+            title: 'Where the giving went',
+            trailing: total == null || total == 0
+                ? null
+                : Text(
+                    '${formatAmountCents(total)} in total',
+                    style: Theme.of(
+                      context,
+                    ).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+            child: current == null
+                ? (asyncGifts.hasError ? const EmptyNote("Couldn't load giving.") : const LoadingRows())
+                : _FundBreakdown(gifts: current),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One row per fund, largest first, with a share bar.
+class _FundBreakdown extends StatelessWidget {
+  const _FundBreakdown({required this.gifts});
+
+  final List<AdminGift> gifts;
+
+  @override
+  Widget build(BuildContext context) {
+    if (gifts.isEmpty) return const EmptyNote('No giving in this period.');
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    final Map<String, (int, int)> byFund = {};
+    for (final g in gifts) {
+      final String name = g.fundName ?? 'General giving';
+      final (int cents, int count) = byFund[name] ?? (0, 0);
+      byFund[name] = (cents + g.amountCents, count + 1);
+    }
+    final List<MapEntry<String, (int, int)>> rows = byFund.entries.toList()
+      ..sort((a, b) => b.value.$1.compareTo(a.value.$1));
+    final int total = rows.fold(0, (a, e) => a + e.value.$1);
+
+    return Column(
+      children: [
+        for (final e in rows)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                SizedBox(
+                  width: 220,
+                  child: Text(
+                    e.key,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                ),
                 Expanded(
-                  child: _ChartSection(
-                    title: 'Giving — Last $_monthsRange Months',
-                    child: _GivingChart(monthsRange: _monthsRange),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: LinearProgressIndicator(
+                      value: total == 0 ? 0 : e.value.$1 / total,
+                      minHeight: 8,
+                      backgroundColor: scheme.surfaceContainerHigh,
+                      color: scheme.primary,
+                    ),
                   ),
                 ),
                 const SizedBox(width: AppSpacing.lg),
-                Expanded(
-                  child: _ChartSection(
-                    title: 'New Members — Last $_monthsRange Months',
-                    child: _NewUsersChart(monthsRange: _monthsRange),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChartSection extends StatelessWidget {
-  const _ChartSection({required this.title, required this.child});
-
-  final String title;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    return PremiumCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: AppSpacing.lg),
-          Expanded(child: child),
-        ],
-      ),
-    );
-  }
-}
-
-class _GivingChart extends ConsumerWidget {
-  const _GivingChart({required this.monthsRange});
-
-  final int monthsRange;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(allGiftsProvider);
-    return async.when(
-      data: (gifts) {
-        final months = _lastMonths(monthsRange);
-        final values = months
-            .map(
-              (month) => gifts
-                  .where(
-                    (g) =>
-                        g.status == GiftStatus.succeeded &&
-                        g.createdAt.year == month.year &&
-                        g.createdAt.month == month.month,
-                  )
-                  .fold<int>(0, (sum, g) => sum + g.amountCents) /
-                  100,
-            )
-            .toList();
-        return _SimpleBarChart(
-          labels: months.map((m) => _monthAbbrevs[m.month - 1]).toList(),
-          values: values,
-          valueLabel: (v) => '\$${v.toStringAsFixed(0)}',
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stackTrace) => const _ChartError(),
-    );
-  }
-}
-
-class _NewUsersChart extends ConsumerWidget {
-  const _NewUsersChart({required this.monthsRange});
-
-  final int monthsRange;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(adminUsersProvider);
-    return async.when(
-      data: (users) {
-        final months = _lastMonths(monthsRange);
-        final values = months
-            .map(
-              (month) => users
-                  .where(
-                    (u) =>
-                        u.createdAt.year == month.year &&
-                        u.createdAt.month == month.month,
-                  )
-                  .length
-                  .toDouble(),
-            )
-            .toList();
-        return _SimpleBarChart(
-          labels: months.map((m) => _monthAbbrevs[m.month - 1]).toList(),
-          values: values,
-          valueLabel: (v) => v.toStringAsFixed(0),
-        );
-      },
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, stackTrace) => const _ChartError(),
-    );
-  }
-}
-
-class _ChartError extends StatelessWidget {
-  const _ChartError();
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Text(
-        "Couldn't load this chart.",
-        style: Theme.of(
-          context,
-        ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-      ),
-    );
-  }
-}
-
-class _SimpleBarChart extends StatelessWidget {
-  const _SimpleBarChart({
-    required this.labels,
-    required this.values,
-    required this.valueLabel,
-  });
-
-  final List<String> labels;
-  final List<double> values;
-  final String Function(double value) valueLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final double maxValue = values.fold(0, (max, v) => v > max ? v : max);
-
-    return BarChart(
-      BarChartData(
-        alignment: BarChartAlignment.spaceAround,
-        maxY: maxValue == 0 ? 1 : maxValue * 1.2,
-        barTouchData: BarTouchData(
-          touchTooltipData: BarTouchTooltipData(
-            getTooltipItem: (group, groupIndex, rod, rodIndex) =>
-                BarTooltipItem(valueLabel(rod.toY), const TextStyle(color: Colors.white)),
-          ),
-        ),
-        titlesData: FlTitlesData(
-          topTitles: const AxisTitles(),
-          rightTitles: const AxisTitles(),
-          leftTitles: const AxisTitles(),
-          bottomTitles: AxisTitles(
-            sideTitles: SideTitles(
-              showTitles: true,
-              reservedSize: 28,
-              getTitlesWidget: (value, meta) {
-                final int index = value.toInt();
-                if (index < 0 || index >= labels.length) return const SizedBox.shrink();
-                return Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xs),
+                SizedBox(
+                  width: 56,
                   child: Text(
-                    labels[index],
-                    style: Theme.of(context).textTheme.labelSmall,
+                    '${total == 0 ? 0 : (e.value.$1 * 100 / total).round()}%',
+                    textAlign: TextAlign.right,
+                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
                   ),
-                );
-              },
-            ),
-          ),
-        ),
-        gridData: const FlGridData(show: false),
-        borderData: FlBorderData(show: false),
-        barGroups: [
-          for (var i = 0; i < values.length; i++)
-            BarChartGroupData(
-              x: i,
-              barRods: [
-                BarChartRodData(
-                  toY: values[i],
-                  color: scheme.primary,
-                  width: 18,
-                  borderRadius: BorderRadius.circular(4),
+                ),
+                SizedBox(
+                  width: 120,
+                  child: Text(
+                    formatAmountCents(e.value.$1),
+                    textAlign: TextAlign.right,
+                    style: text.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  width: 80,
+                  child: Text(
+                    '${e.value.$2} ${e.value.$2 == 1 ? 'gift' : 'gifts'}',
+                    textAlign: TextAlign.right,
+                    style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                  ),
                 ),
               ],
             ),
-        ],
-      ),
+          ),
+      ],
     );
   }
 }

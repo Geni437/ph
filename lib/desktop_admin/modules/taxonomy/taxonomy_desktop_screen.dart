@@ -11,6 +11,7 @@ import '../../widgets/admin_bulk_action_bar.dart';
 import '../../widgets/admin_data_table.dart';
 import '../../widgets/admin_desktop_toast.dart';
 import '../../widgets/admin_form_dialog.dart';
+import '../../widgets/admin_status_chip.dart';
 
 /// Every pure lookup table in [adminCatalogTables] in one place, reached
 /// from a real top-level sidebar entry — on mobile these same 5 tables
@@ -21,12 +22,10 @@ class TaxonomyDesktopScreen extends ConsumerStatefulWidget {
   const TaxonomyDesktopScreen({super.key});
 
   @override
-  ConsumerState<TaxonomyDesktopScreen> createState() =>
-      _TaxonomyDesktopScreenState();
+  ConsumerState<TaxonomyDesktopScreen> createState() => _TaxonomyDesktopScreenState();
 }
 
-class _TaxonomyDesktopScreenState
-    extends ConsumerState<TaxonomyDesktopScreen> {
+class _TaxonomyDesktopScreenState extends ConsumerState<TaxonomyDesktopScreen> {
   CatalogTableSpec _activeSpec = adminCatalogTables.first;
   Set<String> _selectedIds = {};
 
@@ -40,9 +39,7 @@ class _TaxonomyDesktopScreenState
   Future<void> _openForm({Map<String, dynamic>? existingRow}) {
     return showAdminFormDialog(
       context: context,
-      title: existingRow == null
-          ? 'New ${_activeSpec.singularLabel}'
-          : 'Edit ${_activeSpec.singularLabel}',
+      title: existingRow == null ? 'New ${_activeSpec.singularLabel}' : 'Edit ${_activeSpec.singularLabel}',
       child: AdminCatalogForm(
         spec: _activeSpec,
         existingRow: existingRow,
@@ -82,35 +79,39 @@ class _TaxonomyDesktopScreenState
   @override
   Widget build(BuildContext context) {
     final asyncRows = ref.watch(catalogRowsProvider(_activeSpec));
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final String plural = _activeSpec.pluralLabel.toLowerCase();
 
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.xl),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Wrap(
-            spacing: AppSpacing.sm,
-            children: [
-              for (final spec in adminCatalogTables)
-                ChoiceChip(
-                  label: Text(spec.pluralLabel),
-                  selected: spec.tableKey == _activeSpec.tableKey,
-                  onSelected: (_) => _selectSpec(spec),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.lg),
+          // One chip per lookup table, only once there is more than one.
+          if (adminCatalogTables.length > 1) ...[
+            Wrap(
+              spacing: AppSpacing.sm,
+              children: [
+                for (final spec in adminCatalogTables)
+                  ChoiceChip(
+                    label: Text(spec.pluralLabel),
+                    selected: spec.tableKey == _activeSpec.tableKey,
+                    onSelected: (_) => _selectSpec(spec),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.lg),
+          ],
           Row(
             children: [
-              Text(
-                _activeSpec.pluralLabel,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const Spacer(),
-              FilledButton.icon(
-                icon: const Icon(Icons.add),
-                label: Text('New ${_activeSpec.singularLabel}'),
-                onPressed: _openForm,
+              Icon(Icons.info_outline, size: 18, color: scheme.onSurfaceVariant),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Members browse the library by these $plural. Click a row to rename it; '
+                  'the order sets how they appear in the app.',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                ),
               ),
             ],
           ),
@@ -132,40 +133,55 @@ class _TaxonomyDesktopScreenState
               data: (rows) => AdminDataTable<Map<String, dynamic>>(
                 rows: rows,
                 rowId: (row) => row['id'] as String,
-                searchableText: (row) =>
-                    row[_activeSpec.titleColumn]?.toString() ?? '',
+                searchableText: (row) => row[_activeSpec.titleColumn]?.toString() ?? '',
+                searchHint: 'Search $plural',
                 selectable: true,
                 selectedIds: _selectedIds,
                 onSelectionChanged: (ids) => setState(() => _selectedIds = ids),
                 onRowTap: (row) => _openForm(existingRow: row),
-                emptyMessage:
-                    'No ${_activeSpec.pluralLabel.toLowerCase()} yet.',
+                emptyMessage: 'No $plural yet.',
+                actions: [
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text('New ${_activeSpec.singularLabel.toLowerCase()}'),
+                    onPressed: _openForm,
+                  ),
+                ],
                 columns: [
                   for (final field in _activeSpec.fields)
                     DataTableColumnSpec<Map<String, dynamic>>(
                       label: field.label,
-                      comparator: (a, b) => Comparable.compare(
-                        (a[field.column] ?? '').toString(),
-                        (b[field.column] ?? '').toString(),
-                      ),
+                      comparator: field.type == CatalogFieldType.sortOrder
+                          ? (a, b) => ((a[field.column] as num?) ?? 0).compareTo((b[field.column] as num?) ?? 0)
+                          : (a, b) => Comparable.compare(
+                              (a[field.column] ?? '').toString(),
+                              (b[field.column] ?? '').toString(),
+                            ),
                       cellBuilder: (row) => switch (field.type) {
-                        CatalogFieldType.boolean => Icon(
+                        CatalogFieldType.boolean =>
                           (row[field.column] as bool? ?? false)
-                              ? Icons.check
-                              : Icons.close,
-                          size: 18,
+                              ? const StatusChip('Yes', tone: ChipTone.good)
+                              : const StatusChip('No'),
+                        CatalogFieldType.sortOrder => NumberCell(row[field.column]?.toString() ?? '—', muted: true),
+                        _ when field.column == _activeSpec.titleColumn => TitleCell(
+                          row[field.column]?.toString() ?? '',
                         ),
-                        _ => Text(row[field.column]?.toString() ?? ''),
+                        _ => ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 420),
+                          child: Text(
+                            (row[field.column]?.toString() ?? '').isEmpty ? '—' : row[field.column].toString(),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
                       },
                     ),
                   DataTableColumnSpec<Map<String, dynamic>>(
                     label: '',
                     cellBuilder: (row) => IconButton(
                       tooltip: 'Delete',
-                      icon: Icon(
-                        Icons.delete_outline,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
+                      icon: Icon(Icons.delete_outline, color: scheme.error),
                       onPressed: () => _deleteOne(row['id'] as String),
                     ),
                   ),
@@ -173,8 +189,15 @@ class _TaxonomyDesktopScreenState
               ),
               loading: () => const Center(child: CircularProgressIndicator()),
               error: (error, stackTrace) => Center(
-                child: Text(
-                  "Couldn't load ${_activeSpec.pluralLabel.toLowerCase()}.",
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text("Couldn't load $plural."),
+                    TextButton(
+                      onPressed: () => ref.invalidate(catalogRowsProvider(_activeSpec)),
+                      child: const Text('Try again'),
+                    ),
+                  ],
                 ),
               ),
             ),
