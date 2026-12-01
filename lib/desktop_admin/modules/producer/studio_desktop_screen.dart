@@ -1364,11 +1364,25 @@ class _ConsoleState extends ConsumerState<_Console> {
                       ),
                     const DropdownMenuItem(value: 'none', child: Text('Muted')),
                   ],
+                  // Closed, the field shows a short name so it fits the panel;
+                  // the open menu and the line below say the rest.
+                  selectedItemBuilder: (context) => [
+                    for (final String label in [
+                      'Program camera',
+                      for (final camera in mixer.cameras) camera.name,
+                      'Muted',
+                    ])
+                      Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ],
                   onChanged: (source) => controller.audio(source: source!),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 Text(
-                  mixer.audioSource == 'none' ? 'The stream is silent.' : 'The camera’s microphone feeds the stream.',
+                  switch (mixer.audioSource) {
+                    'none' => 'The stream is silent.',
+                    'program' => 'Sound follows whichever camera is on Program.',
+                    _ => 'Sound always comes from this camera’s microphone.',
+                  },
                   style: text.bodySmall?.copyWith(
                     color: mixer.audioSource == 'none' ? AppColors.studioWarn : AppColors.studioMuted,
                   ),
