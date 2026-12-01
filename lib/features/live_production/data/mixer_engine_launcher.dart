@@ -102,9 +102,13 @@ class MixerEngineLauncher {
   }
 
   /// The engine loads GStreamer's DLLs at start, so its `bin` folder must be on PATH.
-  /// The installer's root variable or the default per-user location is used when present.
+  /// The copy the installer ships next to the app comes first; otherwise a
+  /// separately installed GStreamer (its root variable or the default per-user
+  /// location).
   static Map<String, String>? _gstreamerEnvironment() {
     final Map<String, String> env = Platform.environment;
+    final Map<String, String>? bundled = _bundledGstreamer(env);
+    if (bundled != null) return bundled;
     final List<String?> roots = [
       env['GSTREAMER_1_0_ROOT_MSVC_X86_64'],
       if (env['LOCALAPPDATA'] != null) '${env['LOCALAPPDATA']}\\Programs\\gstreamer\\1.0\\msvc_x86_64',
@@ -118,6 +122,23 @@ class MixerEngineLauncher {
       }
     }
     return null; // Rely on the system PATH.
+  }
+
+  /// `<app>\gstreamer`, as laid out by installer\windows_admin_setup.iss. Its
+  /// plugins and plugin scanner are named explicitly, and it keeps its own
+  /// plugin registry, so another GStreamer on the same PC can't get mixed in.
+  static Map<String, String>? _bundledGstreamer(Map<String, String> env) {
+    final String root = '${File(Platform.resolvedExecutable).parent.path}\\gstreamer';
+    if (!File('$root\\bin\\gstreamer-1.0-0.dll').existsSync()) return null;
+    final String cache = '${env['LOCALAPPDATA'] ?? root}\\Awaken Admin';
+    Directory(cache).createSync(recursive: true);
+    return {
+      'PATH': '$root\\bin;${env['PATH'] ?? ''}',
+      'GST_PLUGIN_SYSTEM_PATH_1_0': '$root\\lib\\gstreamer-1.0',
+      'GST_PLUGIN_PATH_1_0': '',
+      'GST_PLUGIN_SCANNER_1_0': '$root\\libexec\\gstreamer-1.0\\gst-plugin-scanner.exe',
+      'GST_REGISTRY_1_0': '$cache\\gstreamer-registry.bin',
+    };
   }
 
   static String _randomKey() {
