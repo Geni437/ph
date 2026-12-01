@@ -1,15 +1,19 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../../core/config/app_config.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
-import '../../../../core/widgets/premium_button.dart';
-import '../../../../core/widgets/premium_scaffold.dart';
+import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_toast.dart';
 import '../../../giving/presentation/providers/funds_provider.dart';
 import '../../../giving/presentation/providers/giving_form_provider.dart';
@@ -17,15 +21,17 @@ import '../../domain/entities/prophetic_seed_campaign.dart';
 import '../providers/prophetic_seed_campaign_provider.dart';
 import '../providers/prophetic_seed_prayer_controller.dart';
 import '../widgets/prayer_request_sheet.dart';
-import '../widgets/seed_programme_sheet.dart';
 
-/// "My Prophetic Seed 2026" — the 2026/2027 giving + prayer campaign
-/// screen, reached from a banner on Home. A fixed branded/dark campaign
-/// treatment regardless of the app's light/dark theme, same reasoning as
-/// `HeroCard` elsewhere. No real campaign imagery exists yet
-/// (`prophetic-seed-assets.zip` was never provided), so every image slot
-/// below uses its documented fallback colour as the actual background for
-/// now — swapping in `Image.asset`s later needs no layout changes.
+const String _reminderPrefsKey = 'prophetic_seed_reminder_set';
+
+/// How far the page overlaps the cover, and its corner radius.
+const double _sheetLip = 28;
+
+/// "My Prophetic Seed": the year-end giving and prayer campaign, reached from
+/// Home. A full-bleed hero that folds into the app bar, then one clear
+/// action (sow), a second (pray), the service details and the theme
+/// scripture. Campaign text comes from the admin-edited
+/// `prophetic_seed_campaign` row.
 class PropheticSeedScreen extends ConsumerStatefulWidget {
   const PropheticSeedScreen({super.key});
 
@@ -34,23 +40,55 @@ class PropheticSeedScreen extends ConsumerStatefulWidget {
 }
 
 class _PropheticSeedScreenState extends ConsumerState<PropheticSeedScreen> {
+  final ScrollController _scroll = ScrollController();
+  bool _collapsed = false;
   bool _prayerSent = false;
+  bool? _reminder;
 
-  Future<void> _giveMySeed() async {
+  @override
+  void initState() {
+    super.initState();
+    _scroll.addListener(_onScroll);
+    unawaited(_loadReminder());
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  double _heroHeight(BuildContext context) => (MediaQuery.sizeOf(context).height * 0.5).clamp(340.0, 480.0);
+
+  void _onScroll() {
+    final bool collapsed =
+        _scroll.offset > _heroHeight(context) - kToolbarHeight - MediaQuery.paddingOf(context).top - 24;
+    if (collapsed != _collapsed) setState(() => _collapsed = collapsed);
+  }
+
+  Future<void> _loadReminder() async {
+    final SharedPreferences prefs = await SharedPreferences.getInstance();
+    if (mounted) setState(() => _reminder = prefs.getBool(_reminderPrefsKey) ?? false);
+  }
+
+  Future<void> _setReminder(bool on) async {
+    setState(() => _reminder = on);
+    await (await SharedPreferences.getInstance()).setBool(_reminderPrefsKey, on);
+    if (mounted) showPremiumToast(context, on ? 'We’ll remind you before the service' : 'Reminder off');
+  }
+
+  Future<void> _sow() async {
     try {
       final funds = await ref.read(fundsProvider.future);
       final seedFund = funds.where((f) => f.name == 'Prophetic Seed').firstOrNull;
-      if (seedFund != null) {
-        ref.read(givingFormProvider.notifier).setFund(seedFund.id);
-      }
+      if (seedFund != null) ref.read(givingFormProvider.notifier).setFund(seedFund.id);
     } on Object {
-      // Give still works without a preselected fund -- the member just
-      // picks one on the Give screen themselves.
+      // Give still works without a preselected fund: the member picks one.
     }
     if (mounted) context.go(AppRoutes.giving);
   }
 
-  Future<void> _openPrayerSheet() async {
+  Future<void> _pray() async {
     final bool submitted = await showPrayerRequestSheet(context);
     if (submitted && mounted) {
       setState(() => _prayerSent = true);
@@ -60,89 +98,318 @@ class _PropheticSeedScreenState extends ConsumerState<PropheticSeedScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final PropheticSeedCampaign? campaign = ref
-        .watch(propheticSeedCampaignProvider)
-        .value;
+    final PropheticSeedCampaign? campaign = ref.watch(propheticSeedCampaignProvider).value;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final String title = campaign?.heroTitle ?? 'My Prophetic Seed 2026';
 
-    return PremiumScaffold(
-      title: 'My Prophetic Seed 2026',
-      actions: [
-        IconButton(
-          tooltip: 'Share campaign link',
-          icon: const Icon(LucideIcons.share2),
-          onPressed: () => showPremiumToast(context, 'Campaign link copied'),
-        ),
-      ],
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _SeedHero(campaign: campaign),
-              const SizedBox(height: AppSpacing.lg),
-              Row(
-                children: [
-                  Expanded(
-                    child: _SeedTile(
-                      icon: LucideIcons.creditCard,
-                      title: 'Give My Seed',
-                      subtitle: 'Make your voluntary offering',
-                      gold: true,
-                      backgroundColor: AppColors.navySurfaceWarm,
-                      onTap: _giveMySeed,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _SeedTile(
-                      icon: LucideIcons.handHeart,
-                      title: _prayerSent ? 'Prayer sent ✓' : 'Prayer Request',
-                      subtitle: _prayerSent
-                          ? 'Tap to add another prayer'
-                          : 'Submit your 2027 prayer',
-                      backgroundColor: AppColors.navySurfaceRaised,
-                      onTap: _openPrayerSheet,
-                    ),
-                  ),
-                ],
+    return Scaffold(
+      backgroundColor: scheme.surface,
+      body: CustomScrollView(
+        controller: _scroll,
+        slivers: [
+          SliverAppBar(
+            pinned: true,
+            expandedHeight: _heroHeight(context),
+            // Page colour while the cover shows, so no olive edge peeks out
+            // under its rounded lip; olive once it has folded away.
+            backgroundColor: _collapsed ? (dark ? AppColors.gold : AppColors.goldOnLight) : scheme.surface,
+            foregroundColor: AppColors.darkText,
+            surfaceTintColor: Colors.transparent,
+            systemOverlayStyle: SystemUiOverlayStyle.light,
+            title: AnimatedOpacity(
+              opacity: _collapsed ? 1 : 0,
+              duration: const Duration(milliseconds: 180),
+              child: Text(
+                title,
+                style: GoogleFonts.fraunces(fontSize: 20, fontWeight: FontWeight.w600, color: AppColors.darkText),
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: _SeedTile(
+            ),
+            flexibleSpace: FlexibleSpaceBar(
+              background: _Hero(campaign: campaign, title: title, dark: dark),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: MaxWidthCenter(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  AppSpacing.xl,
+                  AppSpacing.xs,
+                  AppSpacing.xl,
+                  AppSpacing.huge + MediaQuery.paddingOf(context).bottom,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _Actions(prayerSent: _prayerSent, onSow: _sow, onPray: _pray),
+                    const SizedBox(height: AppSpacing.huge),
+                    const _SectionLabel('The service'),
+                    const SizedBox(height: AppSpacing.md),
+                    _ServiceCard(campaign: campaign, reminder: _reminder, onReminder: _setReminder),
+                    const SizedBox(height: AppSpacing.huge),
+                    const _SectionLabel('Theme scripture'),
+                    const SizedBox(height: AppSpacing.lg),
+                    _Scripture(campaign: campaign),
+                    const SizedBox(height: AppSpacing.huge),
+                    const _SectionLabel('Go deeper'),
+                    const SizedBox(height: AppSpacing.md),
+                    _LinkRow(
                       icon: LucideIcons.play,
-                      title: 'The Message',
-                      subtitle: 'Watch and read teachings',
-                      backgroundColor: AppColors.navySurfaceRaised,
+                      title: 'The message',
+                      subtitle: 'Watch and read the teachings',
                       onTap: () => context.go(AppRoutes.sermons),
                     ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _SeedTile(
-                      icon: LucideIcons.calendar,
-                      title: 'Programme',
-                      subtitle: 'Service date, time and details',
-                      backgroundColor: AppColors.navySurfaceWarm,
-                      onTap: () => showSeedProgrammeSheet(
-                        context,
-                        serviceDate: campaign?.serviceDate,
-                        serviceTime: campaign?.serviceTime,
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The campaign cover: olive-to-teal, the logo as a quiet watermark, and the
+/// title set large at the bottom-left. Its lower edge is the page's rounded
+/// top, so the content reads as a sheet laid over the cover.
+class _Hero extends StatelessWidget {
+  const _Hero({required this.campaign, required this.title, required this.dark});
+
+  final PropheticSeedCampaign? campaign;
+  final String title;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    final String subtitle = campaign?.heroSubtitle ?? 'The seed of faith, the year of new beginnings';
+    return DecoratedBox(
+      decoration: BoxDecoration(gradient: dark ? AppColors.sanctuaryGradientDark : AppColors.sanctuaryGradient),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            right: -48,
+            top: MediaQuery.paddingOf(context).top + 8,
+            // A white silhouette: the coloured logo vanishes into the olive.
+            child: Opacity(
+              opacity: 0.12,
+              child: Image.asset(
+                'assets/branding/awaken_logo_foreground.png',
+                width: 260,
+                height: 260,
+                color: Colors.white,
+                colorBlendMode: BlendMode.srcIn,
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.xl, 0, AppSpacing.xl, _sheetLip + AppSpacing.xxl),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Icon(LucideIcons.sprout, size: 16, color: AppColors.goldLight),
+                    const SizedBox(width: AppSpacing.sm),
+                    Flexible(
+                      child: Text(
+                        'Awaken City Church · 2026 into 2027',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.labelLarge?.copyWith(color: AppColors.goldLight, letterSpacing: 0.2),
                       ),
                     ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  title,
+                  style: GoogleFonts.fraunces(
+                    fontSize: 40,
+                    fontWeight: FontWeight.w600,
+                    height: 1.05,
+                    letterSpacing: -0.5,
+                    color: AppColors.darkText,
                   ),
-                ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Text(
+                  subtitle,
+                  style: text.bodyLarge?.copyWith(color: AppColors.darkText.withValues(alpha: 0.86), height: 1.4),
+                ),
+              ],
+            ),
+          ),
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Container(
+              height: _sheetLip,
+              decoration: BoxDecoration(
+                color: scheme.surface,
+                borderRadius: const BorderRadius.vertical(top: Radius.circular(_sheetLip)),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              _ThemeScriptureCard(campaign: campaign),
-              const SizedBox(height: AppSpacing.lg),
-              PremiumButton(
-                label: 'Sow my seed',
-                onPressed: _giveMySeed,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Actions extends StatelessWidget {
+  const _Actions({required this.prayerSent, required this.onSow, required this.onPray});
+
+  final bool prayerSent;
+  final VoidCallback onSow;
+  final VoidCallback onPray;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    const Size size = Size.fromHeight(54);
+    const RoundedRectangleBorder shape = RoundedRectangleBorder(borderRadius: AppRadii.buttonRadius);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FilledButton.icon(
+          onPressed: onSow,
+          style: FilledButton.styleFrom(minimumSize: size, shape: shape, textStyle: text.titleSmall),
+          icon: const Icon(LucideIcons.sprout, size: 20),
+          label: const Text('Sow my seed'),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        OutlinedButton.icon(
+          onPressed: onPray,
+          style: OutlinedButton.styleFrom(
+            minimumSize: size,
+            shape: shape,
+            textStyle: text.titleSmall,
+            side: BorderSide(color: scheme.outlineVariant),
+          ),
+          icon: const Icon(LucideIcons.handHeart, size: 20),
+          label: Text(prayerSent ? 'Send another prayer' : 'Send a prayer request'),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          child: prayerSent
+              ? Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.md),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(LucideIcons.circleCheck, size: 16, color: scheme.primary),
+                      const SizedBox(width: AppSpacing.sm),
+                      Flexible(
+                        child: Text(
+                          'Your prayer was received. We’re standing with you.',
+                          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionLabel extends StatelessWidget {
+  const _SectionLabel(this.label);
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      header: true,
+      child: Text(label, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+class _ServiceCard extends StatelessWidget {
+  const _ServiceCard({required this.campaign, required this.reminder, required this.onReminder});
+
+  final PropheticSeedCampaign? campaign;
+  final bool? reminder;
+  final ValueChanged<bool> onReminder;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Widget divider = Divider(height: 1, indent: 56, color: scheme.outlineVariant.withValues(alpha: 0.6));
+    return Material(
+      color: scheme.surfaceContainer,
+      borderRadius: AppRadii.cardRadius,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          _DetailRow(
+            icon: LucideIcons.calendar,
+            label: 'Date',
+            value: campaign?.serviceDate ?? AppConfig.propheticSeedServiceDate,
+          ),
+          divider,
+          _DetailRow(
+            icon: LucideIcons.clock,
+            label: 'Time',
+            value: campaign?.serviceTime ?? AppConfig.propheticSeedServiceTime,
+          ),
+          divider,
+          const _DetailRow(icon: LucideIcons.mapPin, label: 'Venue', value: 'Windhoek North'),
+          divider,
+          const _DetailRow(icon: LucideIcons.tv, label: 'Online', value: 'YouTube & Facebook'),
+          divider,
+          SwitchListTile(
+            value: reminder ?? false,
+            onChanged: reminder == null ? null : onReminder,
+            contentPadding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.xs, AppSpacing.md, AppSpacing.xs),
+            secondary: Icon(LucideIcons.bell, size: 20, color: scheme.primary),
+            title: Text('Remind me', style: Theme.of(context).textTheme.bodyLarge),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.icon, required this.label, required this.value});
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    return MergeSemantics(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+          child: Row(
+            children: [
+              Icon(icon, size: 20, color: scheme.primary),
+              const SizedBox(width: AppSpacing.lg),
+              Text(label, style: text.bodyLarge?.copyWith(color: scheme.onSurfaceVariant)),
+              const SizedBox(width: AppSpacing.lg),
+              Expanded(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.end,
+                  style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+                ),
               ),
-              const SizedBox(height: AppSpacing.lg),
             ],
           ),
         ),
@@ -151,79 +418,57 @@ class _PropheticSeedScreenState extends ConsumerState<PropheticSeedScreen> {
   }
 }
 
-class _SeedHero extends StatelessWidget {
-  const _SeedHero({required this.campaign});
+/// The year's verse as a pull-quote: serif, a rule on the left, the
+/// reference underneath with a copy action.
+class _Scripture extends StatelessWidget {
+  const _Scripture({required this.campaign});
 
   final PropheticSeedCampaign? campaign;
 
   @override
   Widget build(BuildContext context) {
-    final String title = campaign?.heroTitle ?? 'My Prophetic Seed 2026';
-    final String subtitle =
-        campaign?.heroSubtitle ??
-        'The seed of faith, the year of new beginnings';
-
-    return Container(
-      height: 300,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.xl),
-      decoration: BoxDecoration(
-        color: AppColors.navySurfaceRaised,
-        borderRadius: AppRadii.heroRadius,
-        border: Border.all(color: AppColors.navyBorderRaised),
-      ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    final String reference = campaign?.themeScriptureReference ?? 'Genesis 8:22 · KJV';
+    final String verse =
+        campaign?.themeScriptureText ??
+        'While the earth remaineth, seedtime and harvest, and cold and heat, '
+            'and summer and winter, and day and night shall not cease.';
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'AWAKEN CITY CHURCH',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: AppColors.goldLight,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1.4,
-              fontSize: 12,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.fraunces(
-              fontSize: 40,
-              fontWeight: FontWeight.w600,
-              height: 1.02,
-              color: AppColors.goldLight,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: AppColors.darkTextSecondary,
-              fontWeight: FontWeight.w600,
-              height: 1.3,
-            ),
-          ),
-          const SizedBox(height: AppSpacing.lg),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-            decoration: BoxDecoration(
-              color: AppColors.navyBg.withValues(alpha: 0.7),
-              borderRadius: AppRadii.pillRadius,
-              border: Border.all(color: AppColors.gold.withValues(alpha: 0.6)),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+            width: 3,
+            decoration: BoxDecoration(color: scheme.primary, borderRadius: AppRadii.pillRadius),
+          ),
+          const SizedBox(width: AppSpacing.lg),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  '2026',
-                  style: GoogleFonts.fraunces(fontSize: 17, color: AppColors.goldLight),
+                  verse,
+                  style: GoogleFonts.fraunces(fontSize: 21, height: 1.55, color: scheme.onSurface),
                 ),
-                const Icon(LucideIcons.chevronRight, size: 16, color: AppColors.goldLight),
-                Text(
-                  '2027',
-                  style: GoogleFonts.fraunces(fontSize: 17, color: AppColors.goldLight),
+                const SizedBox(height: AppSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        reference,
+                        style: text.labelLarge?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Copy verse',
+                      icon: Icon(LucideIcons.copy, size: 18, color: scheme.onSurfaceVariant),
+                      onPressed: () async {
+                        await Clipboard.setData(ClipboardData(text: '$verse\n$reference'));
+                        if (context.mounted) showPremiumToast(context, 'Verse copied');
+                      },
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -234,155 +479,49 @@ class _SeedHero extends StatelessWidget {
   }
 }
 
-class _SeedTile extends StatelessWidget {
-  const _SeedTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.backgroundColor,
-    required this.onTap,
-    this.gold = false,
-  });
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({required this.icon, required this.title, required this.subtitle, required this.onTap});
 
   final IconData icon;
   final String title;
   final String subtitle;
-  final Color backgroundColor;
-  final bool gold;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadii.lgRadius,
-      child: Container(
-        height: 136,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: AppRadii.lgRadius,
-          border: gold
-              ? Border.all(color: AppColors.gold.withValues(alpha: 0.55))
-              : Border.all(color: AppColors.navyBorder),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 40,
-              height: 40,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: gold ? AppColors.gold : AppColors.gold.withValues(alpha: 0.16),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: 20,
-                color: gold ? AppColors.onGold : AppColors.goldLight,
-              ),
-            ),
-            const Spacer(),
-            Text(
-              title,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: AppColors.darkTextSecondary,
-                fontSize: 12,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ThemeScriptureCard extends StatelessWidget {
-  const _ThemeScriptureCard({required this.campaign});
-
-  final PropheticSeedCampaign? campaign;
-
-  @override
-  Widget build(BuildContext context) {
-    final String reference =
-        campaign?.themeScriptureReference ?? 'Genesis 8:22 · KJV';
-    final String text =
-        campaign?.themeScriptureText ??
-        'While the earth remaineth, seedtime and harvest, and cold and heat, '
-            'and summer and winter, and day and night shall not cease.';
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.navySurfaceWarm,
-        borderRadius: AppRadii.lgRadius,
-        border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    return Material(
+      color: scheme.surfaceContainer,
+      borderRadius: AppRadii.cardRadius,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          child: Row(
             children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: AppRadii.thumbRadius),
+                child: Icon(icon, size: 20, color: scheme.onPrimaryContainer),
+              ),
+              const SizedBox(width: AppSpacing.lg),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'THEME SCRIPTURE',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        color: AppColors.gold,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      reference,
-                      style: GoogleFonts.fraunces(fontSize: 20, color: Colors.white),
-                    ),
+                    Text(title, style: text.titleSmall),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
                   ],
                 ),
               ),
-              InkWell(
-                onTap: () => showPremiumToast(context, '$reference ready to share'),
-                customBorder: const CircleBorder(),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.navyBg.withValues(alpha: 0.5),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.gold.withValues(alpha: 0.4)),
-                  ),
-                  child: const Icon(LucideIcons.share2, size: 18, color: AppColors.goldLight),
-                ),
-              ),
+              Icon(LucideIcons.chevronRight, size: 20, color: scheme.onSurfaceVariant),
             ],
           ),
-          const SizedBox(height: AppSpacing.md),
-          Text(
-            '"$text"',
-            style: GoogleFonts.fraunces(
-              fontSize: 18,
-              height: 1.55,
-              color: AppColors.darkTextBody,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
