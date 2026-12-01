@@ -192,11 +192,88 @@ fn handle_command(engine: &Arc<Engine>, typ: &str, cmd: &Value) -> Option<Result
             engine.fade_to_black(cmd.get("on").and_then(Value::as_bool).unwrap_or(true));
             Ok(())
         }
-        "lowerThird" => engine.set_lower_third(crate::engine::LowerThird {
-            visible: cmd.get("visible").and_then(Value::as_bool).unwrap_or(false),
-            title: s("title").unwrap_or_default(),
-            subtitle: s("subtitle").unwrap_or_default(),
-        }),
+        "lowerThird" => {
+            // Colour is optional: left out, the strap keeps its current one.
+            let current = engine.inner.lock().unwrap().lower_third.color;
+            let color = match parse_color(s("color"), current) {
+                Ok(c) => c,
+                Err(e) => return Some(Err(e)),
+            };
+            engine.set_lower_third(crate::engine::LowerThird {
+                visible: cmd.get("visible").and_then(Value::as_bool).unwrap_or(false),
+                title: s("title").unwrap_or_default(),
+                subtitle: s("subtitle").unwrap_or_default(),
+                color,
+            })
+        }
+        "logo" => {
+            let corner = match s("position") {
+                Some(p) => match crate::engine::Corner::parse(&p) {
+                    Some(c) => Some(c),
+                    None => return Some(Err("position must be topLeft, topRight, bottomLeft or bottomRight".into())),
+                },
+                None => None,
+            };
+            engine.set_logo(
+                cmd.get("visible").and_then(Value::as_bool).unwrap_or(false),
+                s("path"),
+                corner,
+                cmd.get("size").and_then(Value::as_f64),
+                cmd.get("opacity").and_then(Value::as_f64),
+            )
+        }
+        "title" => {
+            let current = engine.inner.lock().unwrap().title.color;
+            let color = match parse_color(s("color"), current) {
+                Ok(c) => c,
+                Err(e) => return Some(Err(e)),
+            };
+            engine.set_title(crate::engine::TitleCard {
+                visible: cmd.get("visible").and_then(Value::as_bool).unwrap_or(false),
+                title: s("title").unwrap_or_default(),
+                subtitle: s("subtitle").unwrap_or_default(),
+                color,
+            })
+        }
+        "social" => {
+            let cur = engine.inner.lock().unwrap().social.clone();
+            let color = match parse_color(s("color"), cur.color) {
+                Ok(c) => c,
+                Err(e) => return Some(Err(e)),
+            };
+            let corner = match s("position") {
+                Some(p) => match crate::engine::Corner::parse(&p) {
+                    Some(c) => c,
+                    None => return Some(Err("position must be topLeft, topRight, bottomLeft or bottomRight".into())),
+                },
+                None => cur.corner,
+            };
+            let handles = match cmd.get("handles").and_then(Value::as_array) {
+                Some(a) => a.iter().filter_map(Value::as_str).map(String::from).collect(),
+                None => cur.handles,
+            };
+            engine.set_social(crate::engine::Social {
+                visible: cmd.get("visible").and_then(Value::as_bool).unwrap_or(false),
+                handles,
+                corner,
+                color,
+            })
+        }
+        "ticker" => {
+            let cur = engine.inner.lock().unwrap().ticker.clone();
+            let color = match parse_color(s("color"), cur.color) {
+                Ok(c) => c,
+                Err(e) => return Some(Err(e)),
+            };
+            engine.set_ticker(crate::engine::Ticker {
+                visible: cmd.get("visible").and_then(Value::as_bool).unwrap_or(false),
+                text: s("text").unwrap_or(cur.text),
+                top: s("position").map(|p| p == "top").unwrap_or(cur.top),
+                speed: cmd.get("speed").and_then(Value::as_u64).map(|v| v.min(3) as u8).unwrap_or(cur.speed),
+                color,
+                offset: 0.0,
+            })
+        }
         "audio" => {
             let source = s("source").unwrap_or_else(|| "program".into());
             let gain = cmd.get("gainDb").and_then(Value::as_f64).unwrap_or(0.0);
@@ -250,4 +327,14 @@ fn handle_command(engine: &Arc<Engine>, typ: &str, cmd: &Value) -> Option<Result
         }
         _ => return None,
     })
+}
+
+/// `#RRGGBB`, or `current` when the command leaves the colour out.
+fn parse_color(c: Option<String>, current: u32) -> Result<u32, String> {
+    let Some(c) = c else { return Ok(current) };
+    let hex = c.trim_start_matches('#');
+    match u32::from_str_radix(hex, 16) {
+        Ok(v) if hex.len() == 6 => Ok(v),
+        _ => Err("color must be #RRGGBB".into()),
+    }
 }

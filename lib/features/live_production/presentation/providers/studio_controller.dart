@@ -123,7 +123,8 @@ class StudioController extends _$StudioController {
     } on MixerEngineNotInstalled catch (error) {
       state = state.copyWith(
         engine: EngineStatus.notInstalled,
-        engineMessage: 'The mixer engine (kingdom_mixer.exe) is not installed on this computer.\n'
+        engineMessage:
+            'The mixer engine (kingdom_mixer.exe) is not installed on this computer.\n'
             'Looked in: ${error.searched.join('\n')}',
       );
       return;
@@ -139,15 +140,17 @@ class StudioController extends _$StudioController {
     client.start();
     state = state.copyWith(engine: EngineStatus.connecting);
 
-    unawaited(endpoint.process?.exitCode.then((code) {
-      if (_endpoint != endpoint) return;
-      final String tail = endpoint.recentLog.isEmpty ? '' : '\n${endpoint.recentLog.join('\n')}';
-      state = state.copyWith(
-        engine: EngineStatus.failed,
-        engineMessage: 'The mixer engine stopped (exit code $code).$tail',
-      );
-      unawaited(_shutdown());
-    }));
+    unawaited(
+      endpoint.process?.exitCode.then((code) {
+        if (_endpoint != endpoint) return;
+        final String tail = endpoint.recentLog.isEmpty ? '' : '\n${endpoint.recentLog.join('\n')}';
+        state = state.copyWith(
+          engine: EngineStatus.failed,
+          engineMessage: 'The mixer engine stopped (exit code $code).$tail',
+        );
+        unawaited(_shutdown());
+      }),
+    );
   }
 
   void _onEvent(MixerEvent event) {
@@ -182,12 +185,52 @@ class StudioController extends _$StudioController {
 
   void fadeToBlack({required bool on}) => _send({'type': 'fadeToBlack', 'on': on});
 
-  void lowerThird({required bool visible, required String title, required String subtitle}) => _send({
-        'type': 'lowerThird',
-        'visible': visible,
-        'title': title,
-        'subtitle': subtitle,
-      });
+  /// [color] is `#RRGGBB`; left null, the strap keeps its current colour.
+  void lowerThird({required bool visible, required String title, required String subtitle, String? color}) => _send({
+    'type': 'lowerThird',
+    'visible': visible,
+    'title': title,
+    'subtitle': subtitle,
+    'color': ?color,
+  });
+
+  /// Shows, hides or changes the logo. Only the fields given change; [path]
+  /// is a PNG or JPEG on this computer, [size] the logo's share of the
+  /// picture width.
+  void logo({required bool visible, String? path, String? position, double? size}) => _send({
+    'type': 'logo',
+    'visible': visible,
+    'path': ?path,
+    'position': ?position,
+    'size': ?size,
+  });
+
+  void title({required bool visible, required String title, required String subtitle, String? color}) => _send({
+    'type': 'title',
+    'visible': visible,
+    'title': title,
+    'subtitle': subtitle,
+    'color': ?color,
+  });
+
+  /// [handles] e.g. `Instagram @awakencity`; [position] a corner.
+  void social({required bool visible, List<String>? handles, String? position, String? color}) => _send({
+    'type': 'social',
+    'visible': visible,
+    'handles': ?handles,
+    'position': ?position,
+    'color': ?color,
+  });
+
+  /// [position] top or bottom; [speed] 1 slow, 2 normal, 3 fast.
+  void ticker({required bool visible, String? text, String? position, int? speed, String? color}) => _send({
+    'type': 'ticker',
+    'visible': visible,
+    'text': ?text,
+    'position': ?position,
+    'speed': ?speed,
+    'color': ?color,
+  });
 
   void audio({required String source, double gainDb = 0}) =>
       _send({'type': 'audio', 'source': source, 'gainDb': gainDb});
@@ -213,14 +256,17 @@ class StudioController extends _$StudioController {
       _wantLive = false;
       return;
     }
-    final result = await ref.read(liveTvSegmentRepositoryProvider).createAndGoLive(
+    final result = await ref
+        .read(liveTvSegmentRepositoryProvider)
+        .createAndGoLive(
           title: 'Live service',
           streamUrl: hlsUrl,
         );
     ref.invalidate(liveTvSegmentsProvider);
     result.fold(
       (failure) => state = state.copyWith(
-        notice: "Streaming to the server, but the members app wasn't switched to it "
+        notice:
+            "Streaming to the server, but the members app wasn't switched to it "
             '(Watch Live). Start it from Live TV → Live Stream instead.',
       ),
       (_) {},
@@ -272,8 +318,9 @@ class StudioController extends _$StudioController {
   static String _publishUrlError(DioException error) {
     return switch (error.response?.statusCode) {
       401 || 403 => "The media server refused this build's admin token, so it can't go live.",
-      503 => "The media server isn't set up for live streaming yet "
-          '(LIVE_RTMP_BASE, LIVE_HLS_BASE and RTMP_PUBLISH_SECRET in its start-api.bat).',
+      503 =>
+        "The media server isn't set up for live streaming yet "
+            '(LIVE_RTMP_BASE, LIVE_HLS_BASE and RTMP_PUBLISH_SECRET in its start-api.bat).',
       400 => 'The media server rejected the stream key.',
       null => "Couldn't reach the media server to start the stream.",
       final int code => 'The media server returned an error ($code) when starting the stream.',

@@ -1,16 +1,20 @@
 import 'dart:async';
 import 'dart:ui' as ui;
 
+import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/theming/app_colors.dart';
 import '../../../core/theming/app_spacing.dart';
 import '../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../features/live_production/data/mixer_protocol.dart';
 import '../../../features/live_production/presentation/providers/studio_controller.dart';
+
+part 'studio_graphics_panel.dart';
 
 final Map<LogicalKeyboardKey, int> _digitKeys = {
   LogicalKeyboardKey.digit1: 1,
@@ -379,7 +383,7 @@ class _ControlRoom extends StatelessWidget {
                 const SizedBox(height: AppSpacing.md),
                 Expanded(flex: 3, child: _Multiview(mixer: mixer)),
                 const SizedBox(height: AppSpacing.md),
-                SizedBox(height: 184, child: _Console(session: session)),
+                SizedBox(height: 212, child: _Console(session: session)),
               ],
             ),
           ),
@@ -390,11 +394,10 @@ class _ControlRoom extends StatelessWidget {
 }
 
 class _Panel extends StatelessWidget {
-  const _Panel({required this.child, this.title, this.trailing});
+  const _Panel({required this.child, this.title});
 
   final Widget child;
   final String? title;
-  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -412,15 +415,17 @@ class _Panel extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    Text(
-                      title!,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                        color: AppColors.studioMuted,
-                        fontWeight: FontWeight.w700,
+                    Flexible(
+                      child: Text(
+                        title!,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                          color: AppColors.studioMuted,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
-                    const Spacer(),
-                    ?trailing,
                   ],
                 ),
                 const SizedBox(height: AppSpacing.sm),
@@ -1276,7 +1281,7 @@ class _Meter extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Console: lower third, audio, output, cameras.
+// Console: graphics, audio, output, cameras.
 
 class _Console extends ConsumerStatefulWidget {
   const _Console({required this.session});
@@ -1288,16 +1293,6 @@ class _Console extends ConsumerStatefulWidget {
 }
 
 class _ConsoleState extends ConsumerState<_Console> {
-  final TextEditingController _title = TextEditingController();
-  final TextEditingController _subtitle = TextEditingController();
-
-  @override
-  void dispose() {
-    _title.dispose();
-    _subtitle.dispose();
-    super.dispose();
-  }
-
   Future<void> _addCamera(int count) async {
     final controller = TextEditingController(text: 'Camera ${count + 1}');
     final String? name = await showDialog<String>(
@@ -1344,77 +1339,7 @@ class _ConsoleState extends ConsumerState<_Console> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Expanded(
-          flex: 5,
-          child: _Panel(
-            title: 'Lower third',
-            trailing: mixer.lowerThirdVisible
-                ? Text(
-                    'On air',
-                    style: text.labelMedium?.copyWith(
-                      color: AppColors.railAccent,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  )
-                : null,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    children: [
-                      TextField(
-                        style: Theme.of(context).textTheme.bodyMedium,
-                        controller: _title,
-                        decoration: const InputDecoration(
-                          hintText: 'Name, e.g. Pastor John',
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      TextField(
-                        style: Theme.of(context).textTheme.bodyMedium,
-                        controller: _subtitle,
-                        decoration: const InputDecoration(
-                          hintText: 'Line two, e.g. Sunday Service',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                SizedBox(
-                  width: 104,
-                  // Both buttons the full column width, so Show and Hide match.
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _ConsoleButton(
-                        label: mixer.lowerThirdVisible ? 'Update' : 'Show',
-                        filled: true,
-                        onPressed: () => controller.lowerThird(
-                          visible: true,
-                          title: _title.text.trim(),
-                          subtitle: _subtitle.text.trim(),
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.sm),
-                      _ConsoleButton(
-                        label: 'Hide',
-                        onPressed: mixer.lowerThirdVisible
-                            ? () => controller.lowerThird(
-                                visible: false,
-                                title: mixer.lowerThirdTitle,
-                                subtitle: mixer.lowerThirdSubtitle,
-                              )
-                            : null,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+        Expanded(flex: 8, child: _GraphicsPanel(mixer: mixer)),
         const SizedBox(width: AppSpacing.md),
         Expanded(
           flex: 3,

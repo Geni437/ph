@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kingdom_platform/desktop_admin/modules/producer/studio_desktop_screen.dart';
 import 'package:kingdom_platform/features/live_production/data/mixer_protocol.dart';
 import 'package:kingdom_platform/features/live_production/presentation/providers/studio_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/live_production/support/fake_mixer_engine.dart';
 
@@ -35,24 +36,52 @@ class _RecordingStudio extends StudioController {
 
   @override
   Future<void> goLive() async => calls.add('goLive');
+
+  @override
+  void lowerThird({required bool visible, required String title, required String subtitle, String? color}) =>
+      calls.add('lowerThird:$visible:$title:$subtitle:$color');
+
+  @override
+  void title({required bool visible, required String title, required String subtitle, String? color}) =>
+      calls.add('title:$visible:$title:$subtitle');
+
+  @override
+  void ticker({required bool visible, String? text, String? position, int? speed, String? color}) =>
+      calls.add('ticker:$visible:$text:$position:$speed');
+
+  @override
+  void social({required bool visible, List<String>? handles, String? position, String? color}) =>
+      calls.add('social:$visible:${handles?.join('|')}:$position');
+
+  @override
+  void logo({required bool visible, String? path, String? position, double? size}) =>
+      calls.add('logo:$visible:$path:$position:$size');
 }
 
 StudioSession _connected({List<Map<String, dynamic>> cameras = const []}) => StudioSession(
-      engine: EngineStatus.connected,
-      mixer: MixerState.fromJson(stateMessage(cameras: cameras, program: 'cam-a', preview: 'cam-b')),
-    );
+  engine: EngineStatus.connected,
+  mixer: MixerState.fromJson(stateMessage(cameras: cameras, program: 'cam-a', preview: 'cam-b')),
+);
 
 void main() {
-  Future<_RecordingStudio> pump(WidgetTester tester, StudioSession session) async {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
+  Future<_RecordingStudio> pump(
+    WidgetTester tester,
+    StudioSession session, {
+    Size size = const Size(1600, 1000),
+  }) async {
     tester.view
-      ..physicalSize = const Size(1600, 1000)
+      ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final studio = _RecordingStudio(session);
-    await tester.pumpWidget(ProviderScope(
-      overrides: [studioControllerProvider.overrideWith(() => studio)],
-      child: const MaterialApp(home: Scaffold(body: StudioDesktopScreen())),
-    ));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [studioControllerProvider.overrideWith(() => studio)],
+        child: const MaterialApp(home: Scaffold(body: StudioDesktopScreen())),
+      ),
+    );
     await tester.pump();
     return studio;
   }
@@ -113,5 +142,76 @@ void main() {
     expect(find.text('The mixer engine isn’t installed'), findsOneWidget);
     await tester.tap(find.text('Try again'));
     expect(studio.calls.where((c) => c == 'start'), hasLength(2));
+  });
+
+  group('graphics', () {
+    testWidgets('has a tab for each graphic, lower third first', (tester) async {
+      await pump(tester, _connected(cameras: twoCameras));
+      for (final tab in ['Ticker', 'Logo', 'Lower third', 'Title', 'Social']) {
+        expect(find.text(tab), findsOneWidget);
+      }
+      expect(find.widgetWithText(TextField, 'Name, e.g. Pastor John'), findsOneWidget);
+    });
+
+    testWidgets('shows a ticker, a title and social handles', (tester) async {
+      final studio = await pump(tester, _connected(cameras: twoCameras));
+      await tester.tap(find.text('Ticker'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'Prayer night Wednesday');
+      await tester.tap(find.text('Fast'));
+      await tester.tap(find.text('Show'));
+      await tester.tap(find.text('Title'));
+      await tester.pump();
+      await tester.enterText(find.widgetWithText(TextField, 'Title, e.g. Welcome to Sunday Service'), 'Welcome');
+      await tester.tap(find.text('Show'));
+      await tester.tap(find.text('Social'));
+      await tester.pump();
+      await tester.enterText(find.byType(TextField).first, 'Instagram @a, YouTube @b');
+      await tester.tap(find.byTooltip('Top left'));
+      await tester.tap(find.text('Show'));
+      await tester.pump();
+      expect(
+        studio.calls,
+        containsAllInOrder([
+          'ticker:false:null:null:3',
+          'ticker:true:Prayer night Wednesday:null:null',
+          'title:true:Welcome:',
+          'social:false:null:topLeft',
+          'social:true:Instagram @a|YouTube @b:null',
+        ]),
+      );
+    });
+
+    testWidgets('a colour picked while the lower third is on air applies at once', (tester) async {
+      final json = stateMessage(cameras: twoCameras, program: 'cam-a', preview: 'cam-b')
+        ..['lowerThird'] = {'visible': true, 'title': 'Pastor', 'subtitle': 'Host', 'color': '#FFFFFF'};
+      final studio = await pump(
+        tester,
+        StudioSession(engine: EngineStatus.connected, mixer: MixerState.fromJson(json)),
+      );
+      expect(find.text('Update'), findsOneWidget);
+      await tester.tap(find.byTooltip('Gold text'));
+      expect(studio.calls, contains('lowerThird:true:Pastor:Host:#E3B25C'));
+    });
+
+    testWidgets('logo: Show waits for an image; corner and size are sent', (tester) async {
+      final studio = await pump(tester, _connected(cameras: twoCameras));
+      await tester.tap(find.text('Logo'));
+      await tester.pump();
+      expect(find.text('Choose image'), findsOneWidget);
+      expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Show')).onPressed, isNull);
+      await tester.tap(find.byTooltip('Bottom left'));
+      await tester.tap(find.text('L'));
+      expect(studio.calls, containsAllInOrder(['logo:false:null:bottomLeft:null', 'logo:false:null:null:0.18']));
+    });
+
+    testWidgets('every tab fits a 1366-wide window', (tester) async {
+      await pump(tester, _connected(cameras: twoCameras), size: const Size(1366, 768));
+      for (final tab in ['Ticker', 'Logo', 'Lower third', 'Title', 'Social']) {
+        await tester.tap(find.text(tab));
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: tab);
+      }
+    });
   });
 }

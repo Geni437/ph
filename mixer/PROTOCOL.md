@@ -52,7 +52,13 @@ used for this: the engine inherits the app's end of its own stdin pipe, so EOF n
 - `{"type":"cut"}`: swap preview and program instantly.
 - `{"type":"auto","durationMs":800}`: crossfade preview into program.
 - `{"type":"fadeToBlack","on":true|false}`
-- `{"type":"lowerThird","visible":true,"title":"Pastor John","subtitle":"Sunday Service"}`
+- `{"type":"lowerThird","visible":true,"title":"Pastor John","subtitle":"Sunday Service","color":"#FFFFFF"}`
+- `{"type":"title","visible":true,"title":"Welcome","subtitle":"Sunday Service","color":"#FFFFFF"}`: a large centred title.
+- `{"type":"ticker","visible":true,"text":"…","position":"bottom","speed":2,"color":"#FFFFFF"}`: scrolls right to left; `position` top|bottom, `speed` 1 slow, 2 normal, 3 fast.
+- `{"type":"social","visible":true,"handles":["Instagram @awakencity"],"position":"bottomRight","color":"#FFFFFF"}`: up to four handles on one line in a corner.
+- `{"type":"logo","visible":true,"path":"C:\…\logo.png","position":"topRight","size":0.12,"opacity":1}`: a PNG or JPEG on this computer, its own transparency kept; `size` is the share of picture width.
+
+All graphics are drawn with no background box: text has an outline and shadow in the opposite tone. Fields left out keep their current value (`color`, `position`, `speed`, `handles`, `text`, `path`, `size`, `opacity`).
 - `{"type":"audio","source":"program"|"<deviceId>"|"none","gainDb":0}`: which camera's
   mic feeds the programme. `program` follows the program camera.
 - `{"type":"output","width":640,"height":360,"videoKbps":280,"audioKbps":64,"fps":30}`
@@ -90,7 +96,8 @@ used for this: the engine inherits the app's end of its own stdin pipe, so EOF n
                "batteryPct":81,"tempC":34.5,"kbps":510,"audioLevelDb":-18.0,
                "stats":{...}}],
    "program":"<deviceId|null>","preview":"<deviceId|null>",
-   "fadeToBlack":false,"lowerThird":{"visible":false,"title":"","subtitle":""},
+   "fadeToBlack":false,"lowerThird":{"visible":false,"title":"","subtitle":"","color":"#FFFFFF"},
+   "logo":{…},"title":{…},"ticker":{…},"social":{…},
    "audio":{"source":"program","gainDb":0},
    "output":{"width":640,"height":360,"videoKbps":400,"audioKbps":64,"fps":30},
    "live":{"state":"off"|"connecting"|"live"|"reconnecting","sinceMs":0,"kbps":0,"droppedFrames":0},

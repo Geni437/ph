@@ -91,16 +91,167 @@ pub struct Inner {
     /// Progress 0..1 of a running AUTO transition (preview fading in over program).
     pub transition: Option<f64>,
     pub lower_third: LowerThird,
+    pub logo: Logo,
+    pub title: TitleCard,
+    pub social: Social,
+    pub ticker: Ticker,
     pub transition_gen: u64,
+}
+
+/// A full-screen title: a large centred line and an optional smaller one.
+#[derive(Clone)]
+pub struct TitleCard {
+    pub visible: bool,
+    pub title: String,
+    pub subtitle: String,
+    pub color: u32,
+}
+
+impl Default for TitleCard {
+    fn default() -> Self {
+        Self { visible: false, title: String::new(), subtitle: String::new(), color: 0xFFFFFF }
+    }
+}
+
+/// Social handles, e.g. "Instagram @awakencity", shown on one line in a corner.
+#[derive(Clone)]
+pub struct Social {
+    pub visible: bool,
+    pub handles: Vec<String>,
+    pub corner: Corner,
+    pub color: u32,
+}
+
+impl Default for Social {
+    fn default() -> Self {
+        Self { visible: false, handles: Vec::new(), corner: Corner::BottomRight, color: 0xFFFFFF }
+    }
+}
+
+/// A line of text scrolling right to left along the top or bottom edge.
+#[derive(Clone)]
+pub struct Ticker {
+    pub visible: bool,
+    pub text: String,
+    pub top: bool,
+    /// 1 slow, 2 normal, 3 fast.
+    pub speed: u8,
+    pub color: u32,
+    /// Current scroll offset in pixels from the left edge.
+    pub offset: f64,
+}
+
+impl Default for Ticker {
+    fn default() -> Self {
+        Self { visible: false, text: String::new(), top: false, speed: 2, color: 0xFFFFFF, offset: 0.0 }
+    }
+}
+
+/// Opaque fill plus an outline in the opposite tone, so text with no box
+/// behind it reads on any picture.
+fn text_colors(color: u32) -> (u32, u32) {
+    let (r, g, b) = ((color >> 16) & 0xFF, (color >> 8) & 0xFF, color & 0xFF);
+    let light = 0.2126 * r as f64 + 0.7152 * g as f64 + 0.0722 * b as f64 > 140.0;
+    (0xFF00_0000 | color, if light { 0xC000_0000 } else { 0xC0FF_FFFF })
+}
+
+fn set_text_color(el: &gst::Element, color: u32) {
+    let (fill, edge) = text_colors(color);
+    el.set_property("color", fill);
+    el.set_property("outline-color", edge);
+}
+
+/// textoverlay reads its text as Pango markup, which can't take raw `<`, `>` or `&`.
+fn escape_markup(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('\'', "&apos;").replace('"', "&quot;")
+}
+
+/// A text layer for the graphics chain: transparent, outlined, off by default.
+fn text_layer(name: &str) -> Result<gst::Element, String> {
+    let t = make("textoverlay", Some(name))?;
+    t.set_property("silent", true);
+    t.set_property("auto-resize", false);
+    t.set_property("shaded-background", false);
+    t.set_property("draw-outline", true);
+    t.set_property("draw-shadow", true);
+    t.set_property("wait-text", false);
+    Ok(t)
 }
 
 /// The name strap drawn over the programme: a title (usually a name) and an
 /// optional second line.
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct LowerThird {
     pub visible: bool,
     pub title: String,
     pub subtitle: String,
+    /// Text colour, 0xRRGGBB. The strap has no box behind it: an outline and
+    /// a soft shadow in the opposite tone keep it readable on any picture.
+    pub color: u32,
+}
+
+impl Default for LowerThird {
+    fn default() -> Self {
+        Self { visible: false, title: String::new(), subtitle: String::new(), color: 0xFFFFFF }
+    }
+}
+
+/// Where the logo sits on the programme.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Corner {
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl Corner {
+    pub fn parse(s: &str) -> Option<Self> {
+        Some(match s {
+            "topLeft" => Self::TopLeft,
+            "topRight" => Self::TopRight,
+            "bottomLeft" => Self::BottomLeft,
+            "bottomRight" => Self::BottomRight,
+            _ => return None,
+        })
+    }
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::TopLeft => "topLeft",
+            Self::TopRight => "topRight",
+            Self::BottomLeft => "bottomLeft",
+            Self::BottomRight => "bottomRight",
+        }
+    }
+}
+
+/// A PNG or JPEG drawn over the programme (transparency kept), e.g. the
+/// church's logo in a corner.
+#[derive(Clone)]
+pub struct Logo {
+    pub visible: bool,
+    /// Image file on this computer; empty until one is chosen.
+    pub path: String,
+    /// Pixel size of the image, read from its header.
+    pub image_size: (u32, u32),
+    pub corner: Corner,
+    /// Logo width as a share of the picture width.
+    pub width_frac: f64,
+    pub opacity: f64,
+}
+
+impl Default for Logo {
+    fn default() -> Self {
+        Self {
+            visible: false,
+            path: String::new(),
+            image_size: (0, 0),
+            corner: Corner::TopRight,
+            width_frac: 0.12,
+            opacity: 1.0,
+        }
+    }
 }
 
 struct AdminLink {
@@ -117,6 +268,10 @@ pub struct Engine {
     out_caps: gst::Element,
     lt_title: gst::Element,
     lt_sub: gst::Element,
+    logo_el: gst::Element,
+    title_el: gst::Element,
+    social_el: gst::Element,
+    ticker_el: gst::Element,
     pm_rate_caps: gst::Element,
     pub vtee: gst::Element,
     pub atee: gst::Element,
@@ -210,13 +365,29 @@ impl Engine {
         for t in [&lt_title, &lt_sub] {
             t.set_property("silent", true);
             t.set_property("auto-resize", false);
-            t.set_property("shaded-background", true);
-            t.set_property("shading-value", 120u32);
+            t.set_property("shaded-background", false);
+            t.set_property("draw-outline", true);
+            t.set_property("draw-shadow", true);
             t.set_property_from_str("valignment", "bottom");
             t.set_property_from_str("halignment", "left");
             t.set_property_from_str("line-alignment", "left");
             t.set_property("wait-text", false);
         }
+        // Logo: an image with its own transparency, blended before the text
+        // so a lower third always reads on top of it. No image yet: it passes
+        // frames through untouched.
+        let logo_el = make("gdkpixbufoverlay", Some("logo"))?;
+        logo_el.set_property("alpha", 0.0f64);
+        let title_el = text_layer("title")?;
+        title_el.set_property_from_str("valignment", "center");
+        title_el.set_property_from_str("halignment", "center");
+        title_el.set_property_from_str("line-alignment", "center");
+        let social_el = text_layer("social")?;
+        social_el.set_property_from_str("wrap-mode", "none");
+        let ticker_el = text_layer("ticker")?;
+        ticker_el.set_property_from_str("halignment", "left");
+        ticker_el.set_property_from_str("wrap-mode", "none");
+        ticker_el.set_property("xpad", 0i32);
         let lt_up = make("d3d11upload", Some("lt_up"))?;
 
         // Program monitor (JPEG kind 0).
@@ -257,7 +428,7 @@ impl Engine {
 
         pipeline
             .add_many([
-                &base_src, &base_caps, &base_up, &comp, &out_caps, &lt_down, &lt_title, &lt_sub, &lt_up, &vtee, &pm_q, &pm_rate, &pm_rate_caps,
+                &base_src, &base_caps, &base_up, &comp, &out_caps, &lt_down, &logo_el, &title_el, &lt_title, &lt_sub, &social_el, &ticker_el, &lt_up, &vtee, &pm_q, &pm_rate, &pm_rate_caps,
                 &pm_conv, &pm_size, &pm_down, &pm_vc, &pm_jpeg, &pm_jq, &pm_sink, &a_src, &a_caps, &amix, &amix_caps,
                 &atee, &a_q, &a_sink,
             ])
@@ -268,7 +439,7 @@ impl Engine {
         base_pad.set_property("width", output.width);
         base_pad.set_property("height", output.height);
         base_up.static_pad("src").unwrap().link(&base_pad).map_err(|e| format!("{e:?}"))?;
-        gst::Element::link_many([&comp, &out_caps, &lt_down, &lt_title, &lt_sub, &lt_up, &vtee]).map_err(|e| e.to_string())?;
+        gst::Element::link_many([&comp, &out_caps, &lt_down, &logo_el, &title_el, &lt_title, &lt_sub, &social_el, &ticker_el, &lt_up, &vtee]).map_err(|e| e.to_string())?;
         gst::Element::link_many([&vtee, &pm_q, &pm_rate, &pm_rate_caps, &pm_conv, &pm_size, &pm_down, &pm_vc, &pm_jpeg, &pm_jq, &pm_sink])
             .map_err(|e| e.to_string())?;
         gst::Element::link_many([&a_src, &a_caps, &amix, &amix_caps, &atee, &a_q, &a_sink]).map_err(|e| e.to_string())?;
@@ -284,6 +455,10 @@ impl Engine {
             out_caps,
             lt_title,
             lt_sub,
+            logo_el,
+            title_el,
+            social_el,
+            ticker_el,
             pm_rate_caps: pm_rate_caps.clone(),
             vtee,
             atee,
@@ -305,6 +480,10 @@ impl Engine {
                 transition: None,
                 transition_gen: 0,
                 lower_third: LowerThird::default(),
+                logo: Logo::default(),
+                title: TitleCard::default(),
+                social: Social::default(),
+                ticker: Ticker::default(),
             }),
             admin: Mutex::new(None),
             devices: Mutex::new(devices),
@@ -380,6 +559,17 @@ impl Engine {
                 tick.tick().await;
                 let Some(engine) = weak.upgrade() else { return };
                 engine.per_second();
+            }
+        });
+        // Ticker scroll: moves the text a few pixels every output frame.
+        let weak = Arc::downgrade(self);
+        self.rt.spawn(async move {
+            let mut tick = tokio::time::interval(std::time::Duration::from_millis(33));
+            tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+            loop {
+                tick.tick().await;
+                let Some(engine) = weak.upgrade() else { return };
+                engine.step_ticker(0.033);
             }
         });
         Ok(())
@@ -548,7 +738,38 @@ impl Engine {
             "program": inner.program,
             "preview": inner.preview,
             "fadeToBlack": inner.fade_to_black,
-            "lowerThird": {"visible": inner.lower_third.visible, "title": inner.lower_third.title, "subtitle": inner.lower_third.subtitle},
+            "lowerThird": {
+                "visible": inner.lower_third.visible,
+                "title": inner.lower_third.title,
+                "subtitle": inner.lower_third.subtitle,
+                "color": format!("#{:06X}", inner.lower_third.color),
+            },
+            "logo": {
+                "visible": inner.logo.visible,
+                "path": inner.logo.path,
+                "position": inner.logo.corner.as_str(),
+                "size": inner.logo.width_frac,
+                "opacity": inner.logo.opacity,
+            },
+            "title": {
+                "visible": inner.title.visible,
+                "title": inner.title.title,
+                "subtitle": inner.title.subtitle,
+                "color": format!("#{:06X}", inner.title.color),
+            },
+            "social": {
+                "visible": inner.social.visible,
+                "handles": inner.social.handles,
+                "position": inner.social.corner.as_str(),
+                "color": format!("#{:06X}", inner.social.color),
+            },
+            "ticker": {
+                "visible": inner.ticker.visible,
+                "text": inner.ticker.text,
+                "position": if inner.ticker.top { "top" } else { "bottom" },
+                "speed": inner.ticker.speed,
+                "color": format!("#{:06X}", inner.ticker.color),
+            },
             "audio": {"source": inner.audio_source, "gainDb": inner.gain_db},
             "output": {"width": o.width, "height": o.height, "videoKbps": o.video_kbps, "audioKbps": o.audio_kbps, "fps": o.fps},
             "live": {
@@ -884,6 +1105,7 @@ impl Engine {
             visible: lt.visible,
             title: lt.title.trim().chars().take(80).collect(),
             subtitle: lt.subtitle.trim().chars().take(120).collect(),
+            color: lt.color & 0xFFFFFF,
         };
         let height = inner.output.height;
         let lt = inner.lower_third.clone();
@@ -902,17 +1124,194 @@ impl Engine {
         let inset_x = (h * 0.08).round() as i32;
         let bottom = (h * 0.09).round() as i32;
         let has_sub = !lt.subtitle.is_empty();
+        set_text_color(&self.lt_title, lt.color);
+        set_text_color(&self.lt_sub, lt.color);
         let title_bottom = if has_sub { bottom + (sub_pt as f64 * 2.1).round() as i32 } else { bottom };
         self.lt_title.set_property("font-desc", format!("Sans Bold {title_pt}"));
         self.lt_title.set_property("xpad", inset_x);
         self.lt_title.set_property("ypad", title_bottom);
-        self.lt_title.set_property("text", &lt.title);
+        self.lt_title.set_property("text", escape_markup(&lt.title));
         self.lt_title.set_property("silent", !lt.visible);
         self.lt_sub.set_property("font-desc", format!("Sans {sub_pt}"));
         self.lt_sub.set_property("xpad", inset_x);
         self.lt_sub.set_property("ypad", bottom);
-        self.lt_sub.set_property("text", &lt.subtitle);
+        self.lt_sub.set_property("text", escape_markup(&lt.subtitle));
         self.lt_sub.set_property("silent", !lt.visible || !has_sub);
+    }
+
+    /// Shows, hides, moves or replaces the logo. A new `path` is checked
+    /// (PNG or JPEG, readable) before the old image is dropped.
+    pub fn set_logo(&self, visible: bool, path: Option<String>, corner: Option<Corner>, size: Option<f64>, opacity: Option<f64>) -> Result<(), String> {
+        let mut inner = self.inner.lock().unwrap();
+        let mut logo = inner.logo.clone();
+        if let Some(path) = path.map(|p| p.trim().to_string()).filter(|p| !p.is_empty() && *p != logo.path) {
+            logo.image_size = image_size(&path)?;
+            logo.path = path;
+            self.logo_el.set_property("location", &logo.path);
+        }
+        if visible && logo.path.is_empty() {
+            return Err("choose a logo image first".into());
+        }
+        logo.visible = visible;
+        if let Some(c) = corner {
+            logo.corner = c;
+        }
+        if let Some(s) = size {
+            logo.width_frac = s.clamp(0.04, 0.4);
+        }
+        if let Some(o) = opacity {
+            logo.opacity = o.clamp(0.1, 1.0);
+        }
+        inner.logo = logo.clone();
+        let out = inner.output;
+        drop(inner);
+        self.draw_logo(&logo, out);
+        self.send_state();
+        Ok(())
+    }
+
+    /// Places the logo in its corner, inset 4% of the picture height, sized
+    /// as a share of the width with the image's own aspect ratio.
+    fn draw_logo(&self, logo: &Logo, out: OutputCfg) {
+        let (iw, ih) = logo.image_size;
+        if !logo.visible || iw == 0 || ih == 0 {
+            self.logo_el.set_property("alpha", 0.0f64);
+            return;
+        }
+        let w = (out.width as f64 * logo.width_frac).round().max(8.0);
+        let h = (w * ih as f64 / iw as f64).round().min(out.height as f64 * 0.5).max(4.0);
+        let w = (h * iw as f64 / ih as f64).round();
+        let m = (out.height as f64 * 0.04).round();
+        let x = match logo.corner {
+            Corner::TopLeft | Corner::BottomLeft => m,
+            Corner::TopRight | Corner::BottomRight => out.width as f64 - w - m,
+        };
+        let y = match logo.corner {
+            Corner::TopLeft | Corner::TopRight => m,
+            Corner::BottomLeft | Corner::BottomRight => out.height as f64 - h - m,
+        };
+        self.logo_el.set_property("overlay-width", w as i32);
+        self.logo_el.set_property("overlay-height", h as i32);
+        self.logo_el.set_property("offset-x", x.max(0.0) as i32);
+        self.logo_el.set_property("offset-y", y.max(0.0) as i32);
+        self.logo_el.set_property("alpha", logo.opacity);
+    }
+
+    pub fn set_title(&self, t: TitleCard) -> Result<(), String> {
+        if t.visible && t.title.trim().is_empty() {
+            return Err("a title needs some text".into());
+        }
+        let mut inner = self.inner.lock().unwrap();
+        inner.title = TitleCard {
+            visible: t.visible,
+            title: t.title.trim().chars().take(80).collect(),
+            subtitle: t.subtitle.trim().chars().take(120).collect(),
+            color: t.color & 0xFFFFFF,
+        };
+        let (t, out) = (inner.title.clone(), inner.output);
+        drop(inner);
+        self.draw_title(&t, out);
+        self.send_state();
+        Ok(())
+    }
+
+    fn draw_title(&self, t: &TitleCard, out: OutputCfg) {
+        let h = out.height as f64;
+        let mut markup = format!("<b>{}</b>", escape_markup(&t.title));
+        if !t.subtitle.is_empty() {
+            // Pango sizes are 1/1024 pt; the second line is ~45% of the first.
+            let sub = ((h * 0.032) * 1024.0).round() as i64;
+            markup.push_str(&format!("\n<span size=\"{sub}\">{}</span>", escape_markup(&t.subtitle)));
+        }
+        self.title_el.set_property("font-desc", format!("Sans {}", (h * 0.075).round().max(10.0) as i32));
+        self.title_el.set_property("text", &markup);
+        set_text_color(&self.title_el, t.color);
+        self.title_el.set_property("silent", !t.visible);
+    }
+
+    pub fn set_social(&self, sc: Social) -> Result<(), String> {
+        let handles: Vec<String> =
+            sc.handles.iter().map(|h| h.trim().chars().take(60).collect::<String>()).filter(|h| !h.is_empty()).take(4).collect();
+        if sc.visible && handles.is_empty() {
+            return Err("add at least one handle".into());
+        }
+        let mut inner = self.inner.lock().unwrap();
+        inner.social = Social { visible: sc.visible, handles, corner: sc.corner, color: sc.color & 0xFFFFFF };
+        let (sc, out) = (inner.social.clone(), inner.output);
+        drop(inner);
+        self.draw_social(&sc, out);
+        self.send_state();
+        Ok(())
+    }
+
+    fn draw_social(&self, sc: &Social, out: OutputCfg) {
+        let h = out.height as f64;
+        let m = (h * 0.05).round() as i32;
+        let (v, a) = match sc.corner {
+            Corner::TopLeft => ("top", "left"),
+            Corner::TopRight => ("top", "right"),
+            Corner::BottomLeft => ("bottom", "left"),
+            Corner::BottomRight => ("bottom", "right"),
+        };
+        self.social_el.set_property_from_str("valignment", v);
+        self.social_el.set_property_from_str("halignment", a);
+        self.social_el.set_property("xpad", m);
+        self.social_el.set_property("ypad", m);
+        self.social_el.set_property("font-desc", format!("Sans Bold {}", (h * 0.03).round().max(7.0) as i32));
+        self.social_el.set_property("text", escape_markup(&sc.handles.join("    ")));
+        set_text_color(&self.social_el, sc.color);
+        self.social_el.set_property("silent", !sc.visible || sc.handles.is_empty());
+    }
+
+    pub fn set_ticker(&self, t: Ticker) -> Result<(), String> {
+        let text: String = t.text.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(500).collect();
+        if t.visible && text.is_empty() {
+            return Err("a ticker needs some text".into());
+        }
+        let mut inner = self.inner.lock().unwrap();
+        let restart = !inner.ticker.visible || inner.ticker.text != text;
+        let offset = if restart { inner.output.width as f64 } else { inner.ticker.offset };
+        inner.ticker = Ticker { visible: t.visible, text, top: t.top, speed: t.speed.clamp(1, 3), color: t.color & 0xFFFFFF, offset };
+        let (t, out) = (inner.ticker.clone(), inner.output);
+        drop(inner);
+        self.draw_ticker(&t, out);
+        self.send_state();
+        Ok(())
+    }
+
+    fn draw_ticker(&self, t: &Ticker, out: OutputCfg) {
+        let h = out.height as f64;
+        self.ticker_el.set_property_from_str("valignment", if t.top { "top" } else { "bottom" });
+        self.ticker_el.set_property("ypad", (h * 0.03).round() as i32);
+        self.ticker_el.set_property("font-desc", format!("Sans Bold {}", (h * 0.034).round().max(7.0) as i32));
+        self.ticker_el.set_property("text", escape_markup(&t.text));
+        self.ticker_el.set_property("deltax", t.offset.round() as i32);
+        set_text_color(&self.ticker_el, t.color);
+        self.ticker_el.set_property("silent", !t.visible);
+    }
+
+    /// Moves the ticker left; once it has fully left the picture it comes
+    /// back in from the right edge.
+    fn step_ticker(&self, dt: f64) {
+        let mut inner = self.inner.lock().unwrap();
+        if !inner.ticker.visible {
+            return;
+        }
+        let w = inner.output.width as f64;
+        // Slow, normal, fast: a picture width every 12, 8 or 5 seconds.
+        let secs = match inner.ticker.speed {
+            1 => 12.0,
+            3 => 5.0,
+            _ => 8.0,
+        };
+        let text_w = self.ticker_el.property::<u32>("text-width") as f64;
+        let mut x = inner.ticker.offset - w / secs * dt;
+        if x < -text_w.max(1.0) {
+            x = w;
+        }
+        inner.ticker.offset = x;
+        drop(inner);
+        self.ticker_el.set_property("deltax", x.round() as i32);
     }
 
     pub fn set_audio(&self, source: String, gain_db: f64) {
@@ -943,8 +1342,14 @@ impl Engine {
             }
         }
         let lt = inner.lower_third.clone();
+        let logo = inner.logo.clone();
+        let (title, social, ticker) = (inner.title.clone(), inner.social.clone(), inner.ticker.clone());
         drop(inner);
         self.draw_lower_third(&lt, cfg.height);
+        self.draw_logo(&logo, cfg);
+        self.draw_title(&title, cfg);
+        self.draw_social(&social, cfg);
+        self.draw_ticker(&ticker, cfg);
         self.send_state();
         Ok(())
     }
@@ -1056,4 +1461,39 @@ mod tests {
         assert!(!due(Some(Instant::now()), 5));
         assert!(due(Some(Instant::now() - std::time::Duration::from_millis(200)), 5));
     }
+}
+
+/// Width and height of a PNG or JPEG, read from its header.
+fn image_size(path: &str) -> Result<(u32, u32), String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("can't open the logo: {e}"))?;
+    if bytes.len() > 24 && bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        let w = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
+        let h = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
+        return if w > 0 && h > 0 { Ok((w, h)) } else { Err("the logo image is empty".into()) };
+    }
+    if bytes.starts_with(&[0xFF, 0xD8]) {
+        // Walk the JPEG segments to the first start-of-frame marker.
+        let mut i = 2;
+        while i + 9 < bytes.len() {
+            if bytes[i] != 0xFF {
+                i += 1;
+                continue;
+            }
+            let marker = bytes[i + 1];
+            if marker == 0xFF {
+                i += 1;
+                continue;
+            }
+            let len = u16::from_be_bytes([bytes[i + 2], bytes[i + 3]]) as usize;
+            let sof = matches!(marker, 0xC0..=0xCF) && !matches!(marker, 0xC4 | 0xC8 | 0xCC);
+            if sof {
+                let h = u16::from_be_bytes([bytes[i + 5], bytes[i + 6]]) as u32;
+                let w = u16::from_be_bytes([bytes[i + 7], bytes[i + 8]]) as u32;
+                return if w > 0 && h > 0 { Ok((w, h)) } else { Err("the logo image is empty".into()) };
+            }
+            i += 2 + len;
+        }
+        return Err("couldn't read the JPEG's size".into());
+    }
+    Err("the logo must be a PNG or JPEG".into())
 }

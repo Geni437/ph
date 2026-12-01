@@ -17,15 +17,15 @@ class MixerCamera {
   });
 
   factory MixerCamera.fromJson(Map<String, dynamic> json) => MixerCamera(
-        deviceId: json['deviceId'] as String,
-        name: (json['name'] as String?) ?? 'Camera',
-        connected: (json['connected'] as bool?) ?? false,
-        tier: (json['tier'] as String?) ?? 'low',
-        batteryPct: (json['batteryPct'] as num?)?.toInt(),
-        tempC: (json['tempC'] as num?)?.toDouble(),
-        kbps: (json['kbps'] as num?)?.toInt(),
-        audioLevelDb: (json['audioLevelDb'] as num?)?.toDouble(),
-      );
+    deviceId: json['deviceId'] as String,
+    name: (json['name'] as String?) ?? 'Camera',
+    connected: (json['connected'] as bool?) ?? false,
+    tier: (json['tier'] as String?) ?? 'low',
+    batteryPct: (json['batteryPct'] as num?)?.toInt(),
+    tempC: (json['tempC'] as num?)?.toDouble(),
+    kbps: (json['kbps'] as num?)?.toInt(),
+    audioLevelDb: (json['audioLevelDb'] as num?)?.toDouble(),
+  );
 
   final String deviceId;
   final String name;
@@ -47,12 +47,12 @@ class MixerOutput {
   });
 
   factory MixerOutput.fromJson(Map<String, dynamic> json) => MixerOutput(
-        width: (json['width'] as num?)?.toInt() ?? 640,
-        height: (json['height'] as num?)?.toInt() ?? 360,
-        videoKbps: (json['videoKbps'] as num?)?.toInt() ?? 400,
-        audioKbps: (json['audioKbps'] as num?)?.toInt() ?? 64,
-        fps: (json['fps'] as num?)?.toInt() ?? 30,
-      );
+    width: (json['width'] as num?)?.toInt() ?? 640,
+    height: (json['height'] as num?)?.toInt() ?? 360,
+    videoKbps: (json['videoKbps'] as num?)?.toInt() ?? 400,
+    audioKbps: (json['audioKbps'] as num?)?.toInt() ?? 64,
+    fps: (json['fps'] as num?)?.toInt() ?? 30,
+  );
 
   final int width;
   final int height;
@@ -61,13 +61,13 @@ class MixerOutput {
   final int fps;
 
   Map<String, dynamic> toCommand() => {
-        'type': 'output',
-        'width': width,
-        'height': height,
-        'videoKbps': videoKbps,
-        'audioKbps': audioKbps,
-        'fps': fps,
-      };
+    'type': 'output',
+    'width': width,
+    'height': height,
+    'videoKbps': videoKbps,
+    'audioKbps': audioKbps,
+    'fps': fps,
+  };
 
   bool sameAs(MixerOutput other) =>
       width == other.width &&
@@ -87,11 +87,11 @@ class MixerLive {
   });
 
   factory MixerLive.fromJson(Map<String, dynamic> json) => MixerLive(
-        state: (json['state'] as String?) ?? 'off',
-        sinceMs: (json['sinceMs'] as num?)?.toInt() ?? 0,
-        kbps: (json['kbps'] as num?)?.toInt() ?? 0,
-        droppedFrames: (json['droppedFrames'] as num?)?.toInt() ?? 0,
-      );
+    state: (json['state'] as String?) ?? 'off',
+    sinceMs: (json['sinceMs'] as num?)?.toInt() ?? 0,
+    kbps: (json['kbps'] as num?)?.toInt() ?? 0,
+    droppedFrames: (json['droppedFrames'] as num?)?.toInt() ?? 0,
+  );
 
   final String state;
   final int sinceMs;
@@ -110,6 +110,11 @@ class MixerState {
     required this.lowerThirdVisible,
     required this.lowerThirdTitle,
     required this.lowerThirdSubtitle,
+    required this.lowerThirdColor,
+    required this.logo,
+    required this.title,
+    required this.social,
+    required this.ticker,
     required this.audioSource,
     required this.audioGainDb,
     required this.output,
@@ -133,6 +138,11 @@ class MixerState {
       lowerThirdVisible: (lowerThird['visible'] as bool?) ?? false,
       lowerThirdTitle: (lowerThird['title'] as String?) ?? '',
       lowerThirdSubtitle: (lowerThird['subtitle'] as String?) ?? '',
+      lowerThirdColor: (lowerThird['color'] as String?) ?? '#FFFFFF',
+      logo: MixerLogo.fromJson((json['logo'] as Map?)?.cast<String, dynamic>() ?? const {}),
+      title: MixerTitle.fromJson((json['title'] as Map?)?.cast<String, dynamic>() ?? const {}),
+      social: MixerSocial.fromJson((json['social'] as Map?)?.cast<String, dynamic>() ?? const {}),
+      ticker: MixerTicker.fromJson((json['ticker'] as Map?)?.cast<String, dynamic>() ?? const {}),
       audioSource: (audio['source'] as String?) ?? 'program',
       audioGainDb: (audio['gainDb'] as num?)?.toDouble() ?? 0,
       output: MixerOutput.fromJson((json['output'] as Map?)?.cast<String, dynamic>() ?? const {}),
@@ -149,12 +159,105 @@ class MixerState {
   final bool lowerThirdVisible;
   final String lowerThirdTitle;
   final String lowerThirdSubtitle;
+
+  /// `#RRGGBB`.
+  final String lowerThirdColor;
+  final MixerLogo logo;
+  final MixerTitle title;
+  final MixerSocial social;
+  final MixerTicker ticker;
   final String audioSource;
   final double audioGainDb;
   final MixerOutput output;
   final MixerLive live;
   final double? cpuPct;
   final String? encoder;
+}
+
+/// The logo drawn over the programme.
+class MixerLogo {
+  const MixerLogo({required this.visible, required this.path, required this.position, required this.size});
+
+  factory MixerLogo.fromJson(Map<String, dynamic> json) => MixerLogo(
+    visible: (json['visible'] as bool?) ?? false,
+    path: (json['path'] as String?) ?? '',
+    position: (json['position'] as String?) ?? 'topRight',
+    size: (json['size'] as num?)?.toDouble() ?? 0.12,
+  );
+
+  final bool visible;
+
+  /// Image file on this computer; empty until one is chosen.
+  final String path;
+
+  /// topLeft, topRight, bottomLeft or bottomRight.
+  final String position;
+
+  /// Share of the picture width.
+  final double size;
+}
+
+/// A full-screen title card.
+class MixerTitle {
+  const MixerTitle({required this.visible, required this.title, required this.subtitle, required this.color});
+
+  factory MixerTitle.fromJson(Map<String, dynamic> json) => MixerTitle(
+    visible: (json['visible'] as bool?) ?? false,
+    title: (json['title'] as String?) ?? '',
+    subtitle: (json['subtitle'] as String?) ?? '',
+    color: (json['color'] as String?) ?? '#FFFFFF',
+  );
+
+  final bool visible;
+  final String title;
+  final String subtitle;
+  final String color;
+}
+
+/// Social handles shown on one line in a corner.
+class MixerSocial {
+  const MixerSocial({required this.visible, required this.handles, required this.position, required this.color});
+
+  factory MixerSocial.fromJson(Map<String, dynamic> json) => MixerSocial(
+    visible: (json['visible'] as bool?) ?? false,
+    handles: [for (final h in (json['handles'] as List?) ?? const []) h as String],
+    position: (json['position'] as String?) ?? 'bottomRight',
+    color: (json['color'] as String?) ?? '#FFFFFF',
+  );
+
+  final bool visible;
+  final List<String> handles;
+  final String position;
+  final String color;
+}
+
+/// Text scrolling along the top or bottom edge.
+class MixerTicker {
+  const MixerTicker({
+    required this.visible,
+    required this.text,
+    required this.position,
+    required this.speed,
+    required this.color,
+  });
+
+  factory MixerTicker.fromJson(Map<String, dynamic> json) => MixerTicker(
+    visible: (json['visible'] as bool?) ?? false,
+    text: (json['text'] as String?) ?? '',
+    position: (json['position'] as String?) ?? 'bottom',
+    speed: (json['speed'] as num?)?.toInt() ?? 2,
+    color: (json['color'] as String?) ?? '#FFFFFF',
+  );
+
+  final bool visible;
+  final String text;
+
+  /// top or bottom.
+  final String position;
+
+  /// 1 slow, 2 normal, 3 fast.
+  final int speed;
+  final String color;
 }
 
 /// A device the engine just paired; [url] is shown as a QR code for the camera app.
@@ -209,10 +312,10 @@ class MixerFrame {
 
   /// Key in the frame store: `program`, `preview`, or the camera's deviceId.
   String get key => switch (kind) {
-        MixerFrameKind.program => 'program',
-        MixerFrameKind.preview => 'preview',
-        MixerFrameKind.camera => deviceId,
-      };
+    MixerFrameKind.program => 'program',
+    MixerFrameKind.preview => 'preview',
+    MixerFrameKind.camera => deviceId,
+  };
 }
 
 /// Output presets offered to the operator.
