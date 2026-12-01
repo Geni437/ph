@@ -192,7 +192,11 @@ fn handle_command(engine: &Arc<Engine>, typ: &str, cmd: &Value) -> Option<Result
             engine.fade_to_black(cmd.get("on").and_then(Value::as_bool).unwrap_or(true));
             Ok(())
         }
-        "lowerThird" => Err("not implemented yet".into()),
+        "lowerThird" => engine.set_lower_third(crate::engine::LowerThird {
+            visible: cmd.get("visible").and_then(Value::as_bool).unwrap_or(false),
+            title: s("title").unwrap_or_default(),
+            subtitle: s("subtitle").unwrap_or_default(),
+        }),
         "audio" => {
             let source = s("source").unwrap_or_else(|| "program".into());
             let gain = cmd.get("gainDb").and_then(Value::as_f64).unwrap_or(0.0);

@@ -90,7 +90,17 @@ pub struct Inner {
     pub monitor_fps: u32,
     /// Progress 0..1 of a running AUTO transition (preview fading in over program).
     pub transition: Option<f64>,
+    pub lower_third: LowerThird,
     pub transition_gen: u64,
+}
+
+/// The name strap drawn over the programme: a title (usually a name) and an
+/// optional second line.
+#[derive(Clone, Default)]
+pub struct LowerThird {
+    pub visible: bool,
+    pub title: String,
+    pub subtitle: String,
 }
 
 struct AdminLink {
@@ -105,6 +115,8 @@ pub struct Engine {
     base_caps: gst::Element,
     base_pad: gst::Pad,
     out_caps: gst::Element,
+    lt_title: gst::Element,
+    lt_sub: gst::Element,
     pm_rate_caps: gst::Element,
     pub vtee: gst::Element,
     pub atee: gst::Element,
@@ -189,6 +201,24 @@ impl Engine {
         let vtee = make("tee", Some("vtee"))?;
         vtee.set_property("allow-not-linked", true);
 
+        // Lower third: drawn on the mixed picture in system memory (the
+        // D3D11 compositor doesn't blend per-pixel alpha from an uploaded
+        // layer), so it reaches the PGM monitor and the stream alike.
+        let lt_down = make("d3d11download", Some("lt_down"))?;
+        let lt_title = make("textoverlay", Some("lt_title"))?;
+        let lt_sub = make("textoverlay", Some("lt_sub"))?;
+        for t in [&lt_title, &lt_sub] {
+            t.set_property("silent", true);
+            t.set_property("auto-resize", false);
+            t.set_property("shaded-background", true);
+            t.set_property("shading-value", 120u32);
+            t.set_property_from_str("valignment", "bottom");
+            t.set_property_from_str("halignment", "left");
+            t.set_property_from_str("line-alignment", "left");
+            t.set_property("wait-text", false);
+        }
+        let lt_up = make("d3d11upload", Some("lt_up"))?;
+
         // Program monitor (JPEG kind 0).
         let pm_q = make("queue", Some("pm_q"))?;
         pm_q.set_property_from_str("leaky", "downstream");
@@ -227,7 +257,7 @@ impl Engine {
 
         pipeline
             .add_many([
-                &base_src, &base_caps, &base_up, &comp, &out_caps, &vtee, &pm_q, &pm_rate, &pm_rate_caps,
+                &base_src, &base_caps, &base_up, &comp, &out_caps, &lt_down, &lt_title, &lt_sub, &lt_up, &vtee, &pm_q, &pm_rate, &pm_rate_caps,
                 &pm_conv, &pm_size, &pm_down, &pm_vc, &pm_jpeg, &pm_jq, &pm_sink, &a_src, &a_caps, &amix, &amix_caps,
                 &atee, &a_q, &a_sink,
             ])
@@ -238,7 +268,7 @@ impl Engine {
         base_pad.set_property("width", output.width);
         base_pad.set_property("height", output.height);
         base_up.static_pad("src").unwrap().link(&base_pad).map_err(|e| format!("{e:?}"))?;
-        gst::Element::link_many([&comp, &out_caps, &vtee]).map_err(|e| e.to_string())?;
+        gst::Element::link_many([&comp, &out_caps, &lt_down, &lt_title, &lt_sub, &lt_up, &vtee]).map_err(|e| e.to_string())?;
         gst::Element::link_many([&vtee, &pm_q, &pm_rate, &pm_rate_caps, &pm_conv, &pm_size, &pm_down, &pm_vc, &pm_jpeg, &pm_jq, &pm_sink])
             .map_err(|e| e.to_string())?;
         gst::Element::link_many([&a_src, &a_caps, &amix, &amix_caps, &atee, &a_q, &a_sink]).map_err(|e| e.to_string())?;
@@ -252,6 +282,8 @@ impl Engine {
             base_caps,
             base_pad,
             out_caps,
+            lt_title,
+            lt_sub,
             pm_rate_caps: pm_rate_caps.clone(),
             vtee,
             atee,
@@ -272,6 +304,7 @@ impl Engine {
                 monitor_fps: 5,
                 transition: None,
                 transition_gen: 0,
+                lower_third: LowerThird::default(),
             }),
             admin: Mutex::new(None),
             devices: Mutex::new(devices),
@@ -515,7 +548,7 @@ impl Engine {
             "program": inner.program,
             "preview": inner.preview,
             "fadeToBlack": inner.fade_to_black,
-            "lowerThird": {"visible": false, "title": "", "subtitle": ""},
+            "lowerThird": {"visible": inner.lower_third.visible, "title": inner.lower_third.title, "subtitle": inner.lower_third.subtitle},
             "audio": {"source": inner.audio_source, "gainDb": inner.gain_db},
             "output": {"width": o.width, "height": o.height, "videoKbps": o.video_kbps, "audioKbps": o.audio_kbps, "fps": o.fps},
             "live": {
@@ -841,6 +874,47 @@ impl Engine {
         self.apply();
     }
 
+    /// Shows, hides or changes the lower third. Text is plain (no markup).
+    pub fn set_lower_third(&self, lt: LowerThird) -> Result<(), String> {
+        if lt.visible && lt.title.trim().is_empty() {
+            return Err("a lower third needs a title".into());
+        }
+        let mut inner = self.inner.lock().unwrap();
+        inner.lower_third = LowerThird {
+            visible: lt.visible,
+            title: lt.title.trim().chars().take(80).collect(),
+            subtitle: lt.subtitle.trim().chars().take(120).collect(),
+        };
+        let height = inner.output.height;
+        let lt = inner.lower_third.clone();
+        drop(inner);
+        self.draw_lower_third(&lt, height);
+        self.send_state();
+        Ok(())
+    }
+
+    /// Sizes and places the two lines for the current output height: the
+    /// title sits above the second line, both inset from the bottom-left.
+    fn draw_lower_third(&self, lt: &LowerThird, height: i32) {
+        let h = height as f64;
+        let title_pt = (h * 0.042).round().max(8.0) as i32;
+        let sub_pt = (h * 0.028).round().max(6.0) as i32;
+        let inset_x = (h * 0.08).round() as i32;
+        let bottom = (h * 0.09).round() as i32;
+        let has_sub = !lt.subtitle.is_empty();
+        let title_bottom = if has_sub { bottom + (sub_pt as f64 * 2.1).round() as i32 } else { bottom };
+        self.lt_title.set_property("font-desc", format!("Sans Bold {title_pt}"));
+        self.lt_title.set_property("xpad", inset_x);
+        self.lt_title.set_property("ypad", title_bottom);
+        self.lt_title.set_property("text", &lt.title);
+        self.lt_title.set_property("silent", !lt.visible);
+        self.lt_sub.set_property("font-desc", format!("Sans {sub_pt}"));
+        self.lt_sub.set_property("xpad", inset_x);
+        self.lt_sub.set_property("ypad", bottom);
+        self.lt_sub.set_property("text", &lt.subtitle);
+        self.lt_sub.set_property("silent", !lt.visible || !has_sub);
+    }
+
     pub fn set_audio(&self, source: String, gain_db: f64) {
         let mut inner = self.inner.lock().unwrap();
         inner.audio_source = source;
@@ -868,7 +942,9 @@ impl Engine {
                 pad.set_property("height", cfg.height);
             }
         }
+        let lt = inner.lower_third.clone();
         drop(inner);
+        self.draw_lower_third(&lt, cfg.height);
         self.send_state();
         Ok(())
     }
