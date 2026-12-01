@@ -212,7 +212,17 @@ class _SermonDetailBody extends StatelessWidget {
             ),
             if (sermon.categoryName != null) ...[
               const SizedBox(height: AppSpacing.sm),
-              Chip(label: Text(sermon.categoryName!)),
+              // A small tonal tag, not a bordered chip that reads like a button.
+              DecoratedBox(
+                decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: AppRadii.pillRadius),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+                  child: Text(
+                    sermon.categoryName!,
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.onPrimaryContainer),
+                  ),
+                ),
+              ),
             ],
             if (sermon.description != null) ...[
               const SizedBox(height: AppSpacing.lg),

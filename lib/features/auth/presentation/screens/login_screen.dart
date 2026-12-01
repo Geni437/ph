@@ -55,7 +55,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final AsyncValue<void> state = ref.watch(loginViewModelProvider);
 
     return AuthScaffold(
-      title: 'Sign In',
+      title: 'Sign in',
       child: Form(
         key: _formKey,
         child: Column(
@@ -96,7 +96,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             const SizedBox(height: AppSpacing.md),
             PremiumButton(
-              label: 'Sign In',
+              label: 'Sign in',
               isLoading: state.isLoading,
               onPressed: _submit,
             ),

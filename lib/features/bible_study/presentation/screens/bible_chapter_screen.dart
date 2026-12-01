@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/routing/app_routes.dart';
-import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
@@ -21,8 +21,7 @@ class BibleChapterScreen extends ConsumerWidget {
   final String book;
   final int chapter;
 
-  int get _chapterCount =>
-      bibleBooks.firstWhere((b) => b.$1 == book).$2;
+  int get _chapterCount => bibleBooks.firstWhere((b) => b.$1 == book).$2;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -41,13 +40,13 @@ class BibleChapterScreen extends ConsumerWidget {
               Expanded(
                 child: asyncPassage.when(
                   data: (passage) => SingleChildScrollView(
-                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.xl),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         for (final verse in passage.verses)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
                             child: HighlightableVerseText(
                               book: book,
                               chapter: chapter,
@@ -56,7 +55,7 @@ class BibleChapterScreen extends ConsumerWidget {
                           ),
                         const SizedBox(height: AppSpacing.lg),
                         Text(
-                          'Text from bible-api.com${passage.translationName.isEmpty ? '' : ' (${passage.translationName})'}.',
+                          passage.translationName.isEmpty ? 'Text from bible-api.com' : passage.translationName,
                           style: textTheme.labelSmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -91,46 +90,72 @@ class BibleChapterScreen extends ConsumerWidget {
                   ),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: hasPrevious
-                            ? () => context.pushReplacement(
-                                AppRoutes.bibleChapter(book, chapter - 1),
-                              )
-                            : null,
-                        style: OutlinedButton.styleFrom(
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: AppRadii.lgRadius,
-                          ),
-                        ),
-                        child: const Text('Previous'),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: hasNext
-                            ? () => context.pushReplacement(
-                                AppRoutes.bibleChapter(book, chapter + 1),
-                              )
-                            : null,
-                        style: FilledButton.styleFrom(
-                          shape: const RoundedRectangleBorder(
-                            borderRadius: AppRadii.lgRadius,
-                          ),
-                        ),
-                        child: const Text('Next'),
-                      ),
-                    ),
-                  ],
-                ),
+              _ChapterBar(
+                book: book,
+                chapter: chapter,
+                count: _chapterCount,
+                hasPrevious: hasPrevious,
+                hasNext: hasNext,
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Previous and next chapter either side of "Genesis 7 of 50"; tapping the
+/// middle goes back to the book's chapter list.
+class _ChapterBar extends StatelessWidget {
+  const _ChapterBar({
+    required this.book,
+    required this.chapter,
+    required this.count,
+    required this.hasPrevious,
+    required this.hasNext,
+  });
+
+  final String book;
+  final int chapter;
+  final int count;
+  final bool hasPrevious;
+  final bool hasNext;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6))),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+        child: Row(
+          children: [
+            IconButton.filledTonal(
+              tooltip: 'Previous chapter',
+              onPressed: hasPrevious ? () => context.pushReplacement(AppRoutes.bibleChapter(book, chapter - 1)) : null,
+              icon: const Icon(LucideIcons.chevronLeft),
+            ),
+            Expanded(
+              child: TextButton(
+                onPressed: () => context.pop(),
+                child: Text(
+                  '$book $chapter of $count',
+                  style: text.titleSmall?.copyWith(color: scheme.onSurface),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+            IconButton.filledTonal(
+              tooltip: 'Next chapter',
+              onPressed: hasNext ? () => context.pushReplacement(AppRoutes.bibleChapter(book, chapter + 1)) : null,
+              icon: const Icon(LucideIcons.chevronRight),
+            ),
+          ],
         ),
       ),
     );

@@ -56,7 +56,7 @@ class HighlightableVerseText extends ConsumerWidget {
             // Per design-handoff/DESIGN_SPEC.md §4 "Verse": body text
             // reads in the normal reading color — gold is reserved for
             // the superscript verse number only.
-            style: textTheme.bodyLarge?.copyWith(height: 1.65),
+            style: textTheme.bodyLarge?.copyWith(height: 1.7, fontWeight: FontWeight.w400, fontSize: 19),
             children: [
               TextSpan(
                 text: '${verse.number} ',

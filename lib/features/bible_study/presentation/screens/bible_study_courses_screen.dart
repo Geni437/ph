@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/routing/app_routes.dart';
+import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/checklist_item.dart';
@@ -44,19 +45,18 @@ class BibleStudyCoursesScreen extends ConsumerWidget {
             }
             return asyncLessons.when(
               data: (allLessons) {
-                final CourseProgress current = progress.where((p) => p.completedLessons < p.totalLessons).firstOrNull ??
+                final CourseProgress current =
+                    progress.where((p) => p.completedLessons < p.totalLessons).firstOrNull ??
                     progress.firstOrNull ??
                     CourseProgress(course: courses.first, totalLessons: 0, completedLessons: 0);
-                final List<BibleStudyLesson> courseLessons = allLessons
-                    .where((l) => l.courseId == current.course.id)
-                    .toList()
-                  ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
+                final List<BibleStudyLesson> courseLessons =
+                    allLessons.where((l) => l.courseId == current.course.id).toList()
+                      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
                 final int dayIndex = current.completedLessons.clamp(
                   0,
                   courseLessons.isEmpty ? 0 : courseLessons.length - 1,
                 );
-                final BibleStudyLesson? today =
-                    courseLessons.isEmpty ? null : courseLessons[dayIndex];
+                final BibleStudyLesson? today = courseLessons.isEmpty ? null : courseLessons[dayIndex];
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(
@@ -113,6 +113,8 @@ class BibleStudyCoursesScreen extends ConsumerWidget {
   }
 }
 
+/// The member's current plan: cover image (or the brand gradient), title
+/// and how far they are, on one card.
 class _PlanHeroCard extends StatelessWidget {
   const _PlanHeroCard({required this.progress});
 
@@ -120,78 +122,83 @@ class _PlanHeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
-    final double fraction = progress.totalLessons == 0
-        ? 0
-        : (progress.completedLessons / progress.totalLessons).clamp(0.0, 1.0);
+    final TextTheme text = Theme.of(context).textTheme;
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
+    final int done = progress.completedLessons;
+    final int total = progress.totalLessons;
+    final double fraction = total == 0 ? 0 : (done / total).clamp(0.0, 1.0);
+    final String status = total == 0
+        ? 'Days coming soon'
+        : (done == 0
+              ? '$total days · not started'
+              : (done >= total ? 'Finished · $total days' : 'Day $done of $total done'));
+    final String? image = progress.course.imageUrl;
+    const Color ink = AppColors.darkText;
 
     return ClipRRect(
-      borderRadius: AppRadii.heroRadius,
-      child: Container(
-        padding: const EdgeInsets.all(AppSpacing.heroPadding),
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: AppRadii.heroRadius,
-          border: Border.all(color: scheme.outline),
-        ),
-        child: Stack(
-          children: [
-            // DESIGN_SPEC.md §1: logo at 100-130px on hero/live cards.
-            Positioned(
-              right: -24,
-              top: -21,
-              child: Opacity(
-                opacity: 0.85,
-                child: Image.asset(
-                  'assets/branding/awaken_logo_icon.png',
-                  width: 130,
-                  height: 130,
+      borderRadius: AppRadii.cardRadius,
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: (image != null && image.isNotEmpty)
+                ? Image.network(image, fit: BoxFit.cover, errorBuilder: (context, error, stack) => const SizedBox())
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: dark ? AppColors.sanctuaryGradientDark : AppColors.sanctuaryGradient,
+                    ),
+                    child: Align(
+                      alignment: const Alignment(1.15, -1.3),
+                      child: Opacity(
+                        opacity: 0.18,
+                        child: Image.asset('assets/branding/awaken_logo_foreground.png', width: 170, height: 170),
+                      ),
+                    ),
+                  ),
+          ),
+          const Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x14000000), Color(0x8C000000)],
                 ),
               ),
             ),
-            Column(
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.xl,
+              AppSpacing.xxxl + AppSpacing.lg,
+              AppSpacing.xl,
+              AppSpacing.xl,
+            ),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const OverlineText('In progress'),
-                const SizedBox(height: AppSpacing.sm),
-                // Right padding keeps the title clear of the watermark
-                // logo in the top-right corner of the card. Must clear the
-                // image's full bounding box (130 wide, offset right:-24 of
-                // the Stack, so its left edge sits at StackWidth-106).
-                Padding(
-                  padding: const EdgeInsets.only(right: 118),
-                  child: Text(
-                    progress.course.title,
-                    style: GoogleFonts.fraunces(
-                      fontSize: 26,
-                      fontWeight: FontWeight.w600,
-                      height: 1.1,
-                      color: scheme.tertiary,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
                 Text(
-                  'Day ${progress.completedLessons} of ${progress.totalLessons} complete',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  progress.course.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.headlineSmall?.copyWith(color: ink, fontSize: 24, height: 1.2),
                 ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(status, style: text.bodyMedium?.copyWith(color: ink.withValues(alpha: 0.88))),
                 const SizedBox(height: AppSpacing.md),
                 ClipRRect(
-                  borderRadius: AppRadii.smRadius,
+                  borderRadius: AppRadii.pillRadius,
                   child: LinearProgressIndicator(
                     value: fraction,
                     minHeight: 6,
-                    backgroundColor: scheme.onSurface.withValues(alpha: 0.12),
-                    color: scheme.primary,
+                    backgroundColor: ink.withValues(alpha: 0.25),
+                    color: AppColors.railAccent,
                   ),
                 ),
               ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -213,9 +220,7 @@ class _TodaysDevotionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final String preview = lesson.body.length > 220
-        ? '${lesson.body.substring(0, 220).trim()}…'
-        : lesson.body;
+    final String preview = lesson.body.length > 220 ? '${lesson.body.substring(0, 220).trim()}…' : lesson.body;
     final LessonStepArgs args = LessonStepArgs(
       course: course,
       lesson: lesson,
@@ -259,7 +264,7 @@ class _TodaysDevotionCard extends StatelessWidget {
             children: [
               Expanded(
                 child: PremiumButton(
-                  label: 'Read devotion',
+                  label: 'Read now',
                   onPressed: () => context.push(
                     AppRoutes.bibleStudyLesson(course.id, lesson.id),
                     extra: args,
@@ -269,7 +274,7 @@ class _TodaysDevotionCard extends StatelessWidget {
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: PremiumButton(
-                  label: 'Listen · 5 min',
+                  label: 'Listen',
                   variant: PremiumButtonVariant.tertiary,
                   onPressed: () => context.push(
                     AppRoutes.bibleStudyLesson(course.id, lesson.id),
@@ -404,9 +409,7 @@ class _TodayChecklist extends ConsumerWidget {
             title: 'Where do you feel most disconnected this week?',
             meta: 'Private journal',
             done: reflectDone,
-            onTap: () => ref
-                .read(planChecklistStepProvider(lesson.id, 'reflect').notifier)
-                .toggle(),
+            onTap: () => ref.read(planChecklistStepProvider(lesson.id, 'reflect').notifier).toggle(),
           ),
         ),
         _ChecklistCard(
@@ -415,9 +418,7 @@ class _TodayChecklist extends ConsumerWidget {
             title: 'Guided prayer',
             meta: '3 min audio',
             done: prayDone,
-            onTap: () => ref
-                .read(planChecklistStepProvider(lesson.id, 'pray').notifier)
-                .toggle(),
+            onTap: () => ref.read(planChecklistStepProvider(lesson.id, 'pray').notifier).toggle(),
           ),
         ),
         if (!lessonDone)
@@ -425,9 +426,8 @@ class _TodayChecklist extends ConsumerWidget {
             padding: const EdgeInsets.only(top: AppSpacing.xs),
             child: PremiumButton(
               label: 'Mark Day $dayNumber complete',
-              onPressed: () => ref
-                  .read(lessonCompletionViewModelProvider(lesson.id).notifier)
-                  .setCompleted(completed: true),
+              onPressed: () =>
+                  ref.read(lessonCompletionViewModelProvider(lesson.id).notifier).setCompleted(completed: true),
             ),
           ),
       ],
@@ -537,9 +537,7 @@ class _DiscoverTile extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   decoration: BoxDecoration(
-                    color: started
-                        ? scheme.primary
-                        : scheme.onSurface.withValues(alpha: 0.08),
+                    color: started ? scheme.primary : scheme.onSurface.withValues(alpha: 0.08),
                     borderRadius: AppRadii.pillRadius,
                   ),
                   child: Text(

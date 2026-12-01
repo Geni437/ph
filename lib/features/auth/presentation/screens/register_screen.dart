@@ -82,7 +82,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final AsyncValue<void> state = ref.watch(registerViewModelProvider);
 
     return AuthScaffold(
-      title: 'Create Account',
+      title: 'Create an account',
       child: Form(
         key: _formKey,
         child: Column(
@@ -150,7 +150,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             ),
             const SizedBox(height: AppSpacing.xl),
             PremiumButton(
-              label: 'Create Account',
+              label: 'Create account',
               isLoading: state.isLoading,
               onPressed: _submit,
             ),

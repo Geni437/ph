@@ -19,9 +19,13 @@ import 'premium_bottom_nav_bar.dart';
 /// Plans, Give — account access lives behind a header icon on Home
 /// instead of its own tab.
 class AppShellScaffold extends ConsumerWidget {
-  const AppShellScaffold({required this.navigationShell, super.key});
+  const AppShellScaffold({required this.navigationShell, this.location = '', super.key});
 
   final StatefulNavigationShell navigationShell;
+
+  /// The current route path; Live Service turned sideways is full-screen
+  /// video, so the tab bar steps aside there.
+  final String location;
 
   static const List<PremiumNavItem> _items = [
     PremiumNavItem(
@@ -53,29 +57,41 @@ class AppShellScaffold extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A solid strip in the page colour behind the status bar, so scrolling
+    // content never runs under the clock; the tab screens below lay out
+    // from just under it.
+    final double topInset = MediaQuery.paddingOf(context).top;
+    final bool fullScreenVideo =
+        location == AppRoutes.live && MediaQuery.orientationOf(context) == Orientation.landscape;
     return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          MiniAudioPlayerBar(
-            onTap: () {
-              final sermon = ref.read(audioPlayerViewModelProvider).sermon;
-              if (sermon != null) {
-                unawaited(context.push(AppRoutes.sermonDetail(sermon.id)));
-              }
-            },
-          ),
-          PremiumBottomNavBar(
-            items: _items,
-            currentIndex: navigationShell.currentIndex,
-            onTap: (index) => navigationShell.goBranch(
-              index,
-              initialLocation: index == navigationShell.currentIndex,
-            ),
-          ),
-        ],
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      body: Padding(
+        padding: EdgeInsets.only(top: topInset),
+        child: MediaQuery.removePadding(context: context, removeTop: true, child: navigationShell),
       ),
+      bottomNavigationBar: fullScreenVideo
+          ? null
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                MiniAudioPlayerBar(
+                  onTap: () {
+                    final sermon = ref.read(audioPlayerViewModelProvider).sermon;
+                    if (sermon != null) {
+                      unawaited(context.push(AppRoutes.sermonDetail(sermon.id)));
+                    }
+                  },
+                ),
+                PremiumBottomNavBar(
+                  items: _items,
+                  currentIndex: navigationShell.currentIndex,
+                  onTap: (index) => navigationShell.goBranch(
+                    index,
+                    initialLocation: index == navigationShell.currentIndex,
+                  ),
+                ),
+              ],
+            ),
     );
   }
 }

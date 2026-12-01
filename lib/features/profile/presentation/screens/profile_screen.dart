@@ -150,15 +150,18 @@ class _SignedOutProfileScreen extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xl),
-                PremiumButton(
-                  label: 'Sign In',
-                  onPressed: () => context.push(AppRoutes.login),
+                SizedBox(
+                  width: double.infinity,
+                  child: PremiumButton(label: 'Sign in', onPressed: () => context.push(AppRoutes.login)),
                 ),
                 const SizedBox(height: AppSpacing.md),
-                PremiumButton(
-                  label: 'Create Account',
-                  variant: PremiumButtonVariant.secondary,
-                  onPressed: () => context.push(AppRoutes.register),
+                SizedBox(
+                  width: double.infinity,
+                  child: PremiumButton(
+                    label: 'Create an account',
+                    variant: PremiumButtonVariant.secondary,
+                    onPressed: () => context.push(AppRoutes.register),
+                  ),
                 ),
               ],
             ),

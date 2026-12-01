@@ -38,16 +38,13 @@ class FollowMinistrySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Row(
-      children: [
-        for (int i = 0; i < _tiles.length; i++) ...[
-          if (i != 0) const SizedBox(width: AppSpacing.sm),
-          Expanded(child: _Tile(icon: _tiles[i].$1, label: _tiles[i].$2, url: _tiles[i].$3)),
-        ],
-      ],
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [for (final t in _tiles) _Tile(icon: t.$1, label: t.$2, url: t.$3)],
     );
   }
 }
 
+/// A round icon button with its label underneath, opening the platform.
 class _Tile extends StatelessWidget {
   const _Tile({required this.icon, required this.label, required this.url});
 
@@ -58,30 +55,32 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-      borderRadius: AppRadii.cardSmRadius,
-      child: Container(
-        height: 72,
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainer,
-          borderRadius: AppRadii.cardSmRadius,
-          border: Border.all(color: scheme.outlineVariant),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 24, color: scheme.onSurface),
-            const SizedBox(height: 6),
-            Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                fontSize: 12,
-                color: scheme.onSurface,
+    return Semantics(
+      button: true,
+      label: 'Follow on $label',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+        borderRadius: AppRadii.cardSmRadius,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
+          child: Column(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(color: scheme.surfaceContainer, shape: BoxShape.circle),
+                child: Icon(icon, size: 22, color: scheme.onSurface),
               ),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                label,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
         ),
       ),
     );

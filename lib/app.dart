@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -32,12 +33,24 @@ class KingdomPlatformApp extends ConsumerWidget {
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       routerConfig: router,
-      builder: (context, child) => Column(
-        children: [
-          const ConnectivityBanner(),
-          Expanded(child: child ?? const SizedBox.shrink()),
-        ],
-      ),
+      builder: (context, child) {
+        // Edge-to-edge: a transparent status bar with icons that suit the
+        // theme, and a system navigation bar matching the app's tab bar.
+        final ThemeData theme = Theme.of(context);
+        final bool dark = theme.brightness == Brightness.dark;
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+            statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+            systemNavigationBarColor: theme.colorScheme.surfaceContainer,
+            systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+            systemStatusBarContrastEnforced: false,
+            systemNavigationBarContrastEnforced: false,
+          ),
+          child: ConnectivityBanner(child: child ?? const SizedBox.shrink()),
+        );
+      },
     );
   }
 }

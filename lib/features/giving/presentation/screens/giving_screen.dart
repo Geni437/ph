@@ -54,9 +54,7 @@ class GivingScreen extends ConsumerWidget {
               _Header(onHistory: () => context.push(AppRoutes.givingHistory)),
               const SizedBox(height: AppSpacing.xl),
               Expanded(
-                child: purchase.status == GivingPurchaseStatus.success
-                    ? const _ThankYou()
-                    : const _GivingForm(),
+                child: purchase.status == GivingPurchaseStatus.success ? const _ThankYou() : const _GivingForm(),
               ),
             ],
           ),
@@ -75,10 +73,7 @@ class _Header extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final GivingFormState form = ref.watch(givingFormProvider);
     final List<Fund> funds = ref.watch(fundsProvider).value ?? const [];
-    final String? fundName = funds
-        .where((f) => f.id == form.fundId)
-        .map((f) => f.name)
-        .firstOrNull;
+    final String? fundName = funds.where((f) => f.id == form.fundId).map((f) => f.name).firstOrNull;
 
     return Row(
       children: [
@@ -126,11 +121,7 @@ class _ThankYou extends ConsumerWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final GivingFormState form = ref.watch(givingFormProvider);
     final List<Fund> funds = ref.watch(fundsProvider).value ?? const [];
-    final String fundName = funds
-        .where((f) => f.id == form.fundId)
-        .map((f) => f.name)
-        .firstOrNull ??
-        'ministry';
+    final String fundName = funds.where((f) => f.id == form.fundId).map((f) => f.name).firstOrNull ?? 'ministry';
 
     return SingleChildScrollView(
       child: Container(
@@ -213,7 +204,8 @@ class _GivingForm extends ConsumerWidget {
     final GivingFormState form = ref.watch(givingFormProvider);
     final GivingPurchaseState purchase = ref.watch(givingPurchaseControllerProvider);
     final asyncFunds = ref.watch(fundsProvider);
-    final bool canSubmit = form.canSubmit &&
+    final bool canSubmit =
+        form.canSubmit &&
         purchase.status != GivingPurchaseStatus.purchasing &&
         purchase.status != GivingPurchaseStatus.verifying;
 
@@ -248,16 +240,14 @@ class _GivingForm extends ConsumerWidget {
               PremiumSegment(value: GivingFrequency.monthly, label: 'Monthly'),
             ],
             selected: form.frequency,
-            onChanged: (frequency) =>
-                ref.read(givingFormProvider.notifier).setFrequency(frequency),
+            onChanged: (frequency) => ref.read(givingFormProvider.notifier).setFrequency(frequency),
           ),
           const SizedBox(height: AppSpacing.xl),
           const SectionKicker('Pay with'),
           const SizedBox(height: AppSpacing.sm),
           const _PaymentMethodGrid(),
           const SizedBox(height: AppSpacing.xl),
-          if (purchase.status == GivingPurchaseStatus.error &&
-              purchase.errorMessage != null)
+          if (purchase.status == GivingPurchaseStatus.error && purchase.errorMessage != null)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.md),
               child: Text(
@@ -272,9 +262,9 @@ class _GivingForm extends ConsumerWidget {
             label: form.frequency == GivingFrequency.oneTime
                 ? 'Give ${formatAmountCents(form.amountCents)}'
                 : 'Give ${formatAmountCents(form.amountCents)}'
-                    '${givingFrequencyCtaSuffix(form.frequency)}',
-            isLoading: purchase.status == GivingPurchaseStatus.purchasing ||
-                purchase.status == GivingPurchaseStatus.verifying,
+                      '${givingFrequencyCtaSuffix(form.frequency)}',
+            isLoading:
+                purchase.status == GivingPurchaseStatus.purchasing || purchase.status == GivingPurchaseStatus.verifying,
             onPressed: canSubmit
                 ? () {
                     // No login wall elsewhere in the app, but a gift still
@@ -282,8 +272,7 @@ class _GivingForm extends ConsumerWidget {
                     // receipt to -- ask for sign-in only at this point of
                     // actual need, not before.
                     final AuthStatus authStatus =
-                        ref.read(authStateChangesProvider).value ??
-                            const AuthStatus.unknown();
+                        ref.read(authStateChangesProvider).value ?? const AuthStatus.unknown();
                     if (authStatus is! AuthStatusAuthenticated) {
                       unawaited(context.push(AppRoutes.login));
                       return;
@@ -321,6 +310,7 @@ class _GivingForm extends ConsumerWidget {
   }
 }
 
+/// The chosen amount, large and unboxed.
 class _AmountDisplay extends StatelessWidget {
   const _AmountDisplay({required this.form});
 
@@ -329,40 +319,33 @@ class _AmountDisplay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.xl,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.surfaceContainer,
-        borderRadius: AppRadii.heroRadius,
-        border: Border.all(color: scheme.outlineVariant),
-      ),
+    final bool empty = form.amountCents == 0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppSpacing.lg),
       child: Column(
         children: [
-          Text(
-            'Your gift',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
+          Text('Your gift', style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
           const SizedBox(height: AppSpacing.xs),
           Text(
-            form.amountCents == 0
-                ? '—'
-                : formatAmountCents(form.amountCents),
+            empty ? 'Choose an amount' : formatAmountCents(form.amountCents),
+            textAlign: TextAlign.center,
             style: GoogleFonts.fraunces(
-              fontSize: 54,
+              fontSize: empty ? 28 : 56,
               fontWeight: FontWeight.w600,
-              height: 1.05,
-              color: scheme.tertiary,
+              height: 1.1,
+              color: empty ? scheme.onSurfaceVariant : scheme.onSurface,
             ),
           ),
         ],
       ),
     );
   }
+}
+
+/// "$5.00" reads as "$5" on a chip.
+String _chipAmount(int cents) {
+  final String full = formatAmountCents(cents);
+  return cents % 100 == 0 ? full.replaceAll(RegExp(r'[.,]00$'), '') : full;
 }
 
 class _PresetGrid extends ConsumerWidget {
@@ -372,32 +355,26 @@ class _PresetGrid extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
+    final List<int> amounts = GivingProductCatalog.tierAmountsCents;
+    return Row(
       children: [
-        for (final amountCents in GivingProductCatalog.tierAmountsCents)
-          SizedBox(
-            width: (MediaQuery.sizeOf(context).width - AppSpacing.lg * 2 - AppSpacing.sm * 3) / 4,
+        for (int i = 0; i < amounts.length; i++) ...[
+          if (i != 0) const SizedBox(width: AppSpacing.sm),
+          Expanded(
             child: _PresetChip(
-              label: formatAmountCents(amountCents),
-              selected: selectedAmountCents == amountCents,
-              onTap: () => ref
-                  .read(givingFormProvider.notifier)
-                  .setAmountCents(amountCents),
+              label: _chipAmount(amounts[i]),
+              selected: selectedAmountCents == amounts[i],
+              onTap: () => ref.read(givingFormProvider.notifier).setAmountCents(amounts[i]),
             ),
           ),
+        ],
       ],
     );
   }
 }
 
 class _PresetChip extends StatelessWidget {
-  const _PresetChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+  const _PresetChip({required this.label, required this.selected, required this.onTap});
 
   final String label;
   final bool selected;
@@ -406,22 +383,29 @@ class _PresetChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadii.mdRadius,
-      child: Container(
-        height: 48,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: selected ? scheme.primary : scheme.surfaceContainer,
-          borderRadius: AppRadii.mdRadius,
-          border: selected ? null : Border.all(color: scheme.outlineVariant),
-        ),
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-            color: selected ? scheme.onPrimary : scheme.onSurface,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+    return Semantics(
+      selected: selected,
+      button: true,
+      child: Material(
+        color: selected ? scheme.primary : scheme.surfaceContainer,
+        borderRadius: AppRadii.pillRadius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadii.pillRadius,
+          child: SizedBox(
+            height: 48,
+            child: Center(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: selected ? scheme.onPrimary : scheme.onSurface,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -429,6 +413,7 @@ class _PresetChip extends StatelessWidget {
   }
 }
 
+/// The funds as one list with a radio mark, so each description reads in full.
 class _FundGrid extends ConsumerWidget {
   const _FundGrid({required this.funds, required this.selectedFundId});
 
@@ -441,25 +426,25 @@ class _FundGrid extends ConsumerWidget {
     if (funds.isEmpty) {
       return Text(
         'No giving funds are set up yet.',
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-          color: scheme.onSurfaceVariant,
-        ),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
       );
     }
-    return Wrap(
-      spacing: AppSpacing.sm,
-      runSpacing: AppSpacing.sm,
-      children: [
-        for (final fund in funds)
-          SizedBox(
-            width: (MediaQuery.sizeOf(context).width - AppSpacing.lg * 2 - AppSpacing.sm) / 2,
-            child: _FundTile(
-              fund: fund,
-              selected: fund.id == selectedFundId,
-              onTap: () => ref.read(givingFormProvider.notifier).setFund(fund.id),
+    return Material(
+      color: scheme.surfaceContainer,
+      borderRadius: AppRadii.cardSmRadius,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (int i = 0; i < funds.length; i++) ...[
+            if (i != 0) Divider(height: 1, indent: AppSpacing.lg, color: scheme.outlineVariant),
+            _FundTile(
+              fund: funds[i],
+              selected: funds[i].id == selectedFundId,
+              onTap: () => ref.read(givingFormProvider.notifier).setFund(funds[i].id),
             ),
-          ),
-      ],
+          ],
+        ],
+      ),
     );
   }
 }
@@ -474,46 +459,36 @@ class _FundTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadii.inputRadius,
-      child: Container(
-        height: 64,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        alignment: Alignment.centerLeft,
-        decoration: BoxDecoration(
-          color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
-          borderRadius: AppRadii.inputRadius,
-          border: Border.all(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              fund.name,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w800,
-                fontSize: 15,
-                color: selected ? scheme.onPrimaryContainer : scheme.onSurface,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-            if (fund.description?.isNotEmpty == true)
-              Text(
-                fund.description!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                  fontSize: 12,
+    final TextTheme text = Theme.of(context).textTheme;
+    return Semantics(
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      button: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(fund.name, style: text.titleSmall?.copyWith(fontSize: 16)),
+                    if (fund.description?.isNotEmpty == true) ...[
+                      const SizedBox(height: 2),
+                      Text(fund.description!, style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant)),
+                    ],
+                  ],
                 ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
               ),
-          ],
+              const SizedBox(width: AppSpacing.md),
+              Icon(
+                selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                color: selected ? scheme.primary : scheme.outline,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -530,23 +505,24 @@ class _PaymentMethodGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
     return Container(
-      height: 48,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      decoration: BoxDecoration(
-        color: scheme.primary,
-        borderRadius: AppRadii.mdRadius,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+      decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: AppRadii.cardSmRadius),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(LucideIcons.shieldCheck, size: 18, color: scheme.onPrimary),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-            'Google Play',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: scheme.onPrimary,
-              fontWeight: FontWeight.w800,
+          Icon(LucideIcons.shieldCheck, size: 20, color: scheme.primary),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Google Play', style: text.titleSmall?.copyWith(fontSize: 16)),
+                Text(
+                  'Your saved Google Play payment method',
+                  style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
             ),
           ),
         ],

@@ -44,8 +44,7 @@ const Set<String> _authRoutes = {
 final GlobalKey<NavigatorState> _homeNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'home',
 );
-final GlobalKey<NavigatorState> _messagesNavigatorKey =
-    GlobalKey<NavigatorState>(debugLabel: 'messages');
+final GlobalKey<NavigatorState> _messagesNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'messages');
 final GlobalKey<NavigatorState> _bibleNavigatorKey = GlobalKey<NavigatorState>(
   debugLabel: 'bible',
 );
@@ -104,7 +103,7 @@ GoRouter appRouter(Ref ref) {
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
-            AppShellScaffold(navigationShell: navigationShell),
+            AppShellScaffold(navigationShell: navigationShell, location: state.uri.path),
         branches: [
           // Home — the dashboard, Live Service (pushed), and account
           // access (Profile, pushed from the header, not its own tab).
@@ -174,9 +173,7 @@ GoRouter appRouter(Ref ref) {
                       final String book = Uri.decodeComponent(
                         state.pathParameters['book']!,
                       );
-                      final int chapterCount = bibleBooks
-                          .firstWhere((b) => b.$1 == book)
-                          .$2;
+                      final int chapterCount = bibleBooks.firstWhere((b) => b.$1 == book).$2;
                       return BibleChaptersScreen(
                         book: book,
                         chapterCount: chapterCount,

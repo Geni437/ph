@@ -28,12 +28,7 @@ class DesktopAdminApp extends ConsumerWidget {
       theme: DesktopTheme.light,
       darkTheme: DesktopTheme.dark,
       routerConfig: router,
-      builder: (context, child) => Column(
-        children: [
-          const ConnectivityBanner(),
-          Expanded(child: child ?? const SizedBox.shrink()),
-        ],
-      ),
+      builder: (context, child) => ConnectivityBanner(child: child ?? const SizedBox.shrink()),
     );
   }
 }

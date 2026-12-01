@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -17,7 +18,6 @@ import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/hero_card.dart';
 import '../../../../core/widgets/hls_video_player.dart';
-import '../../../../core/widgets/premium_segmented_control.dart';
 import '../../../../core/widgets/premium_toast.dart';
 import '../../../../core/widgets/youtube_fullscreen_orientation_mixin.dart';
 import '../../../church_hub/domain/entities/live_tv_segment.dart';
@@ -63,8 +63,24 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> with YoutubeF
   final TextEditingController _chatController = TextEditingController();
   bool _sending = false;
 
+  bool _immersive = false;
+
+  /// One player for both orientations: the key keeps it (and the stream it
+  /// is playing) alive when rotating moves it to a different place in the
+  /// layout, instead of tearing it down and reconnecting.
+  final GlobalKey _playerKey = GlobalKey(debugLabel: 'live-player');
+
+  /// Sideways is full-screen video: the system bars hide until the phone
+  /// turns back (or the screen closes).
+  void _setImmersive(bool on) {
+    if (on == _immersive) return;
+    _immersive = on;
+    unawaited(SystemChrome.setEnabledSystemUIMode(on ? SystemUiMode.immersiveSticky : SystemUiMode.edgeToEdge));
+  }
+
   @override
   void dispose() {
+    if (_immersive) unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
     unawaited(_controller?.close());
     _reprobe?.cancel();
     _chatController.dispose();
@@ -164,6 +180,9 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> with YoutubeF
 
     return Scaffold(
       backgroundColor: scheme.surface,
+      // The app shell around this screen already makes room for the
+      // keyboard; resizing here too took the space off twice (overflow).
+      resizeToAvoidBottomInset: false,
       body: asyncSegments.when(
         data: (segments) => _buildBody(context, segments),
         loading: () => const Center(child: CircularProgressIndicator()),
@@ -191,80 +210,99 @@ class _WatchLiveScreenState extends ConsumerState<WatchLiveScreen> with YoutubeF
     }
     final bool showingTvChannel = live == null && Env.tvChannelHlsUrl != null;
 
-    return Column(
-      children: [
-        _PlayerHeader(
-          live: live,
-          controller: _controller,
-          onEnsureController: _ensureController,
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  live?.title ?? (showingTvChannel ? 'Awaken TV · 24/7' : 'Sunday Service'),
-                  style: Theme.of(context).textTheme.headlineSmall,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  showingTvChannel
-                      ? 'Sermons, worship and teaching between services'
-                      : 'Awaken City Church · Windhoek North · 09:00',
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                _ActionGrid(
-                  saved: _saved,
-                  onNotes: () => setState(() => _panel = _ServicePanel.notes),
-                  onGive: () => context.go(AppRoutes.giving),
-                  onShare: () => showPremiumToast(context, 'Copied'),
-                  onToggleSave: () => setState(() => _saved = !_saved),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                PremiumSegmentedControl<_ServicePanel>(
-                  segments: const [
-                    PremiumSegment(value: _ServicePanel.chat, label: 'Live chat'),
-                    PremiumSegment(value: _ServicePanel.notes, label: 'My notes'),
-                    PremiumSegment(value: _ServicePanel.info, label: 'Service info'),
-                  ],
-                  selected: _panel,
-                  onChanged: (panel) => setState(() => _panel = panel),
-                ),
-                const SizedBox(height: AppSpacing.md),
-                switch (_panel) {
-                  _ServicePanel.chat => _ChatPanel(live: live),
-                  _ServicePanel.notes =>
-                    live == null ? const _PanelNote('Notes open when a service is live.') : _NotesPanel(live: live),
-                  _ServicePanel.info => const _InfoPanel(),
-                },
-                const SizedBox(height: AppSpacing.md),
-              ],
+    // Turned sideways, the screen is the video: there's no room for the
+    // panels under a fixed-height player, so the player fills it instead.
+    _setImmersive(MediaQuery.orientationOf(context) == Orientation.landscape);
+    if (MediaQuery.orientationOf(context) == Orientation.landscape) {
+      return _PlayerHeader(
+        key: _playerKey,
+        live: live,
+        controller: _controller,
+        onEnsureController: _ensureController,
+        fill: true,
+      );
+    }
+
+    // Portrait: measured from the space this screen actually gets (which
+    // shrinks while the keyboard is open), never from fixed sizes. The picture
+    // is 16:9 of the width under the title row, the controls sit in one row,
+    // and the chosen panel fills whatever is left.
+    final bool keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final bool showComposer = _panel == _ServicePanel.chat && live != null;
+    final String title = live?.title ?? (showingTvChannel ? 'Awaken TV · 24/7' : 'Sunday Service');
+    final String subtitle = showingTvChannel
+        ? 'Sermons, worship and teaching between services'
+        : 'Awaken City Church · Windhoek North';
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double ideal = constraints.maxWidth * 9 / 16 + _PlayerHeader.titleHeight;
+        // Keep room for the controls, a few lines of the panel and the composer.
+        final double keep = (keyboardOpen ? 0 : 56) + 56 + (showComposer ? 64 : 0) + 96;
+        final double headerHeight = (constraints.maxHeight - keep).clamp(0.0, ideal);
+        return Column(
+          children: [
+            _PlayerHeader(
+              key: _playerKey,
+              live: live,
+              controller: _controller,
+              onEnsureController: _ensureController,
+              height: headerHeight,
             ),
-          ),
-        ),
-        _Composer(
-          controller: _chatController,
-          enabled: live != null && !_sending,
-          hint: live == null ? 'Chat opens when a service is live' : 'Say where you’re watching from…',
-          onSend: () => _send(live),
-        ),
-      ],
+            if (!keyboardOpen)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+                child: _TitleBlock(title: title, subtitle: subtitle, live: live != null),
+              ),
+            _ControlRow(
+              panel: _panel,
+              onPanel: (panel) => setState(() => _panel = panel),
+              saved: _saved,
+              onGive: () => context.go(AppRoutes.giving),
+              onShare: () => showPremiumToast(context, 'Copied'),
+              onToggleSave: () => setState(() => _saved = !_saved),
+            ),
+            Divider(height: 1, color: scheme.outlineVariant),
+            Expanded(
+              child: switch (_panel) {
+                _ServicePanel.chat => _ChatPanel(live: live),
+                _ServicePanel.notes =>
+                  live == null ? const _PanelNote('Notes open when a service is live.') : _NotesPanel(live: live),
+                _ServicePanel.info => const _InfoPanel(),
+              },
+            ),
+            if (showComposer)
+              _Composer(
+                controller: _chatController,
+                enabled: !_sending,
+                hint: 'Message',
+                onSend: () => _send(live),
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
 class _PlayerHeader extends StatelessWidget {
   const _PlayerHeader({
+    super.key,
     required this.live,
     required this.controller,
     required this.onEnsureController,
+    this.fill = false,
+    this.height = 272,
   });
 
+  /// The back button and church name above the picture.
+  static const double titleHeight = 52;
+
+  /// Total height in portrait (title row + picture); ignored when [fill].
+  final double height;
+
+  /// Fill the available height (landscape) instead of the fixed header.
+  final bool fill;
   final LiveTvSegment? live;
   final YoutubePlayerController? controller;
   final void Function(String videoId) onEnsureController;
@@ -297,24 +335,24 @@ class _PlayerHeader extends StatelessWidget {
       );
     }
 
-    return SizedBox(
-      height: 272,
+    // One dark band for the header and the picture, like a video app.
+    return Container(
+      height: fill ? null : height,
+      clipBehavior: Clip.hardEdge,
+      decoration: const BoxDecoration(color: AppColors.studioGround),
       child: Stack(
         children: [
           Positioned(
             left: 0,
             right: 0,
-            top: 52,
-            height: 220,
-            child: player,
+            top: titleHeight,
+            bottom: 0,
+            child: Center(child: player),
           ),
           Positioned(
             left: 8,
             right: 8,
-            // top:4 alone sat directly under the status bar (no AppBar/
-            // SafeArea on this full-bleed player header) and clipped the
-            // back button and title against the clock/battery icons.
-            top: 4 + MediaQuery.of(context).padding.top,
+            top: 4 + MediaQuery.paddingOf(context).top,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
@@ -323,15 +361,15 @@ class _PlayerHeader extends StatelessWidget {
                   height: 44,
                   child: IconButton(
                     tooltip: 'Back to home',
-                    icon: const Icon(LucideIcons.chevronLeft, color: Colors.white),
+                    icon: const Icon(LucideIcons.chevronLeft, color: AppColors.studioInk),
                     onPressed: () => context.go(AppRoutes.home),
                   ),
                 ),
                 Text(
                   'Awaken City Church',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: AppColors.darkTextSecondary,
+                    color: AppColors.studioInk,
                   ),
                 ),
                 const SizedBox(width: 44),
@@ -344,56 +382,45 @@ class _PlayerHeader extends StatelessWidget {
   }
 }
 
-class _ActionGrid extends StatelessWidget {
-  const _ActionGrid({
-    required this.saved,
-    required this.onNotes,
-    required this.onGive,
-    required this.onShare,
-    required this.onToggleSave,
-  });
+/// The service name and where it's from, kept to two short lines.
+class _TitleBlock extends StatelessWidget {
+  const _TitleBlock({required this.title, required this.subtitle, required this.live});
 
-  final bool saved;
-  final VoidCallback onNotes;
-  final VoidCallback onGive;
-  final VoidCallback onShare;
-  final VoidCallback onToggleSave;
+  final String title;
+  final String subtitle;
+  final bool live;
 
   @override
   Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
     return Row(
       children: [
-        Expanded(
-          child: _ActionTile(
-            icon: LucideIcons.notebook,
-            label: 'Notes',
-            onTap: onNotes,
+        if (live) ...[
+          DecoratedBox(
+            decoration: const BoxDecoration(color: AppColors.onAirLight, borderRadius: AppRadii.pillRadius),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 2),
+              child: Text(
+                'LIVE',
+                style: text.labelSmall?.copyWith(color: AppColors.darkText, fontWeight: FontWeight.w800),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
+          const SizedBox(width: AppSpacing.sm),
+        ],
         Expanded(
-          child: _ActionTile(
-            icon: LucideIcons.heart,
-            label: 'Give',
-            gold: true,
-            onTap: onGive,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _ActionTile(
-            icon: LucideIcons.share2,
-            label: 'Share',
-            onTap: onShare,
-          ),
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: _ActionTile(
-            icon: LucideIcons.bookmark,
-            label: saved ? 'Saved' : 'Save',
-            selected: saved,
-            onTap: onToggleSave,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: text.titleMedium),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+            ],
           ),
         ),
       ],
@@ -401,57 +428,105 @@ class _ActionGrid extends StatelessWidget {
   }
 }
 
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.gold = false,
-    this.selected = false,
+/// One row: the panel tabs (Chat · Notes · Info) on the left, then Give,
+/// Share and Save. It scrolls sideways on narrow screens rather than
+/// squeezing anything.
+class _ControlRow extends StatelessWidget {
+  const _ControlRow({
+    required this.panel,
+    required this.onPanel,
+    required this.saved,
+    required this.onGive,
+    required this.onShare,
+    required this.onToggleSave,
   });
 
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool gold;
-  final bool selected;
+  final _ServicePanel panel;
+  final ValueChanged<_ServicePanel> onPanel;
+  final bool saved;
+  final VoidCallback onGive;
+  final VoidCallback onShare;
+  final VoidCallback onToggleSave;
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final Color bg = gold
-        ? scheme.primary
-        : selected
-        ? scheme.tertiaryContainer
-        : scheme.surfaceContainer;
-    final Color fg = gold
-        ? scheme.onPrimary
-        : selected
-        ? scheme.tertiary
-        : scheme.onSurface;
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius: AppRadii.inputRadius,
-      child: Container(
-        height: 60,
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: AppRadii.inputRadius,
-          border: gold ? null : Border.all(color: selected ? scheme.primary : scheme.outlineVariant),
+    Widget tab(_ServicePanel value, String label) {
+      final bool on = panel == value;
+      return Padding(
+        padding: const EdgeInsets.only(right: AppSpacing.xs),
+        child: ChoiceChip(
+          selected: on,
+          showCheckmark: false,
+          onSelected: (_) => onPanel(value),
+          label: Text(label),
+          labelStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontSize: 13,
+            color: on ? scheme.onPrimaryContainer : scheme.onSurface,
+          ),
+          selectedColor: scheme.primaryContainer,
+          backgroundColor: scheme.surfaceContainer,
+          side: BorderSide.none,
+          shape: const StadiumBorder(),
+          visualDensity: VisualDensity.compact,
         ),
+      );
+    }
+
+    Widget action(String tooltip, IconData icon, VoidCallback onTap, {bool on = false}) => IconButton(
+      tooltip: tooltip,
+      onPressed: onTap,
+      isSelected: on,
+      icon: Icon(icon, size: 20, color: on ? scheme.primary : scheme.onSurface),
+    );
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          tab(_ServicePanel.chat, 'Chat'),
+          tab(_ServicePanel.notes, 'Notes'),
+          tab(_ServicePanel.info, 'Info'),
+          const SizedBox(width: AppSpacing.xs),
+          action('Give', LucideIcons.heart, onGive),
+          action('Share', LucideIcons.share2, onShare),
+          action(
+            saved ? 'Saved' : 'Save',
+            saved ? LucideIcons.bookmarkCheck : LucideIcons.bookmark,
+            onToggleSave,
+            on: saved,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A short message centred in a panel that has nothing to show yet.
+class _PanelNote extends StatelessWidget {
+  const _PanelNote(this.message, {this.icon});
+
+  final String message;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.xl),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 20, color: fg),
-            const SizedBox(height: 4),
+            if (icon != null) ...[
+              Icon(icon, size: 32, color: scheme.onSurfaceVariant),
+              const SizedBox(height: AppSpacing.sm),
+            ],
             Text(
-              label,
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                fontSize: 12,
-                fontWeight: gold ? FontWeight.w800 : FontWeight.w700,
-                color: fg,
-              ),
+              message,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ],
         ),
@@ -460,37 +535,22 @@ class _ActionTile extends StatelessWidget {
   }
 }
 
-/// A one-line explanation in place of a panel that has nothing to show.
-class _PanelNote extends StatelessWidget {
-  const _PanelNote(this.message);
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
-      child: Text(
-        message,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
-      ),
-    );
-  }
-}
-
-/// The live service's chat: the latest messages, newest at the bottom.
+/// The live chat, laid out like a messaging app: newest at the bottom, the
+/// member's own messages on the right in olive, everyone else's on the left
+/// with their initial; consecutive messages from one person are grouped.
 class _ChatPanel extends ConsumerWidget {
   const _ChatPanel({required this.live});
 
   final LiveTvSegment? live;
 
-  static const int _shown = 30;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final LiveTvSegment? segment = live;
     if (segment == null) {
-      return const _PanelNote('Chat opens when a service is live. Say hello and where you’re watching from.');
+      return const _PanelNote(
+        'Chat opens when a service is live. Say hello and where you’re watching from.',
+        icon: LucideIcons.messageCircle,
+      );
     }
     final String? me = ref.watch(signedInUserIdProvider);
     return ref
@@ -498,83 +558,127 @@ class _ChatPanel extends ConsumerWidget {
         .when(
           data: (messages) {
             if (messages.isEmpty) {
-              return const _PanelNote('No messages yet. Be the first to say where you’re watching from.');
+              return const _PanelNote(
+                'No messages yet. Be the first to say where you’re watching from.',
+                icon: LucideIcons.messageCircle,
+              );
             }
-            final List<LiveChatMessage> visible = messages.length > _shown
-                ? messages.sublist(messages.length - _shown)
-                : messages;
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [for (final message in visible) _ChatBubble(message: message, mine: message.userId == me)],
+            bool sameSender(LiveChatMessage a, LiveChatMessage b) =>
+                a.userId == b.userId && b.createdAt.difference(a.createdAt).inMinutes.abs() < 5;
+            return ListView.builder(
+              reverse: true,
+              padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, AppSpacing.sm),
+              itemCount: messages.length,
+              itemBuilder: (context, i) {
+                // reverse: index 0 is the newest message.
+                final int idx = messages.length - 1 - i;
+                final LiveChatMessage m = messages[idx];
+                final LiveChatMessage? before = idx > 0 ? messages[idx - 1] : null;
+                final LiveChatMessage? after = idx < messages.length - 1 ? messages[idx + 1] : null;
+                return _ChatBubble(
+                  message: m,
+                  mine: m.userId == me,
+                  firstInGroup: before == null || !sameSender(before, m),
+                  lastInGroup: after == null || !sameSender(m, after),
+                );
+              },
             );
           },
-          loading: () => const Padding(
-            padding: EdgeInsets.all(AppSpacing.lg),
-            child: Center(child: CircularProgressIndicator()),
-          ),
+          loading: () => const Center(child: CircularProgressIndicator()),
           error: (error, stackTrace) => const _PanelNote("Couldn't load the chat. Check your connection."),
         );
   }
 }
 
 class _ChatBubble extends StatelessWidget {
-  const _ChatBubble({required this.message, required this.mine});
+  const _ChatBubble({
+    required this.message,
+    required this.mine,
+    required this.firstInGroup,
+    required this.lastInGroup,
+  });
 
   final LiveChatMessage message;
   final bool mine;
+  final bool firstInGroup;
+  final bool lastInGroup;
 
-  String get _initials {
-    final List<String> parts = message.authorName.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    if (parts.isEmpty) return '?';
-    final String first = parts.first.substring(0, 1);
-    final String last = parts.length > 1 ? parts.last.substring(0, 1) : '';
-    return (first + last).toUpperCase();
+  String get _initial {
+    final String name = message.authorName.trim();
+    return name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
   }
 
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final TimeOfDay time = TimeOfDay.fromDateTime(message.createdAt.toLocal());
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Row(
+    final TextTheme text = Theme.of(context).textTheme;
+    final String time = TimeOfDay.fromDateTime(message.createdAt.toLocal()).format(context);
+    final Color bg = mine ? scheme.primary : scheme.surfaceContainerHigh;
+    final Color fg = mine ? scheme.onPrimary : scheme.onSurface;
+    const Radius big = Radius.circular(18);
+    const Radius tail = Radius.circular(4);
+    final BorderRadius radius = BorderRadius.only(
+      topLeft: big,
+      topRight: big,
+      bottomLeft: !mine && lastInGroup ? tail : big,
+      bottomRight: mine && lastInGroup ? tail : big,
+    );
+    const double avatar = 28;
+
+    final Widget bubble = Container(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.md, AppSpacing.xs + 2),
+      decoration: BoxDecoration(color: bg, borderRadius: radius),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: mine ? scheme.secondary : scheme.primary, shape: BoxShape.circle),
-            child: Text(
-              _initials,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: mine ? scheme.onSecondary : scheme.onPrimary,
-                fontWeight: FontWeight.w800,
+          if (!mine && firstInGroup)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
+              child: Text(
+                message.authorName,
+                style: text.labelMedium?.copyWith(color: scheme.primary, fontWeight: FontWeight.w700),
               ),
             ),
+          Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: AppSpacing.sm,
+            children: [
+              Text(message.body, style: text.bodyMedium?.copyWith(color: fg, height: 1.35)),
+              Text(time, style: text.labelSmall?.copyWith(color: fg.withValues(alpha: 0.7), fontSize: 11)),
+            ],
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: mine ? 'You' : message.authorName),
-                      TextSpan(
-                        text: '  ${time.format(context)}',
-                        style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w500),
-                      ),
-                    ],
-                  ),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w800, fontSize: 13),
-                ),
-                Text(
-                  message.body,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-                ),
-              ],
+        ],
+      ),
+    );
+
+    return Padding(
+      padding: EdgeInsets.only(top: firstInGroup ? AppSpacing.sm : 2),
+      child: Row(
+        mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          if (!mine) ...[
+            if (lastInGroup)
+              CircleAvatar(
+                radius: avatar / 2,
+                backgroundColor: scheme.primaryContainer,
+                child: Text(_initial, style: text.labelMedium?.copyWith(color: scheme.onPrimaryContainer)),
+              )
+            else
+              const SizedBox(width: avatar),
+            const SizedBox(width: AppSpacing.xs + 2),
+          ],
+          // Bubbles take at most ~78% of the width, like messaging apps.
+          Flexible(
+            child: FractionallySizedBox(
+              widthFactor: 1,
+              alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+                child: Align(alignment: mine ? Alignment.centerRight : Alignment.centerLeft, child: bubble),
+              ),
             ),
           ),
         ],
@@ -642,12 +746,21 @@ class _NotesPanelState extends ConsumerState<_NotesPanel> {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool signedIn = ref.watch(signedInUserIdProvider) != null;
     if (!signedIn) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const _PanelNote('Sign in to take notes. They’re saved to your account so you can come back to them.'),
-          TextButton(onPressed: () => context.push(AppRoutes.login), child: const Text('Sign in')),
-        ],
+      return Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Sign in to take notes. They’re saved to your account so you can come back to them.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              ),
+              TextButton(onPressed: () => context.push(AppRoutes.login), child: const Text('Sign in')),
+            ],
+          ),
+        ),
       );
     }
     final asyncNote = ref.watch(serviceNoteForSegmentProvider(widget.live.id));
@@ -662,40 +775,39 @@ class _NotesPanelState extends ConsumerState<_NotesPanel> {
       _SaveState.failed => "Couldn't save. We'll try again when you keep typing.",
       _SaveState.idle => 'Saved to your account as you type',
     };
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('MY SERMON NOTES', style: Theme.of(context).textTheme.labelMedium?.copyWith(color: scheme.primary)),
-        const SizedBox(height: AppSpacing.sm),
-        TextField(
-          controller: _controller,
-          enabled: _loaded || asyncNote.hasError,
-          onChanged: _onChanged,
-          maxLines: 6,
-          style: Theme.of(context).textTheme.bodyMedium,
-          decoration: InputDecoration(
-            hintText: _loaded || asyncNote.hasError ? 'Write what God is speaking to you…' : 'Loading your notes…',
-            hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            filled: true,
-            fillColor: scheme.surfaceContainer,
-            border: OutlineInputBorder(
-              borderRadius: AppRadii.inputRadius,
-              borderSide: BorderSide(color: scheme.outlineVariant),
-            ),
-            enabledBorder: OutlineInputBorder(
-              borderRadius: AppRadii.inputRadius,
-              borderSide: BorderSide(color: scheme.outlineVariant),
+    // The note fills the panel and grows with it; nothing has a fixed height.
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _controller,
+              enabled: _loaded || asyncNote.hasError,
+              onChanged: _onChanged,
+              expands: true,
+              maxLines: null,
+              textAlignVertical: TextAlignVertical.top,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.5),
+              decoration: InputDecoration(
+                hintText: _loaded || asyncNote.hasError ? 'Write what God is speaking to you…' : 'Loading your notes…',
+                hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                filled: true,
+                fillColor: scheme.surfaceContainer,
+                border: const OutlineInputBorder(borderRadius: AppRadii.inputRadius, borderSide: BorderSide.none),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: AppSpacing.sm),
-        Text(
-          status,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: _saveState == _SaveState.failed ? scheme.error : scheme.onSurfaceVariant,
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            status,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: _saveState == _SaveState.failed ? scheme.error : scheme.onSurfaceVariant,
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -706,8 +818,8 @@ class _InfoPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final List<ServiceTime> times = ref.watch(serviceTimesProvider).value ?? const [];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return ListView(
+      padding: const EdgeInsets.all(AppSpacing.lg),
       children: [
         for (final time in times)
           Padding(
@@ -769,6 +881,8 @@ class _InfoRow extends StatelessWidget {
   }
 }
 
+/// The message box, messaging-app style: a rounded field that grows to a
+/// few lines, and a round send button.
 class _Composer extends StatelessWidget {
   const _Composer({required this.controller, required this.enabled, required this.hint, required this.onSend});
 
@@ -780,57 +894,43 @@ class _Composer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.lg),
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: scheme.surfaceContainer,
-        border: Border(top: BorderSide(color: scheme.outlineVariant)),
+        color: scheme.surface,
+        border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6))),
       ),
-      child: SafeArea(
-        top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.sm, AppSpacing.sm, AppSpacing.sm),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Expanded(
               child: TextField(
                 controller: controller,
                 enabled: enabled,
                 maxLength: 500,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => onSend(),
+                minLines: 1,
+                maxLines: 4,
+                keyboardType: TextInputType.multiline,
+                textCapitalization: TextCapitalization.sentences,
                 style: Theme.of(context).textTheme.bodyMedium,
                 decoration: InputDecoration(
                   hintText: hint,
                   counterText: '',
-                  hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  isDense: true,
+                  hintStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
                   filled: true,
-                  fillColor: scheme.surfaceContainer,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
-                  border: OutlineInputBorder(
-                    borderRadius: AppRadii.pillRadius,
-                    borderSide: BorderSide(color: scheme.outlineVariant),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: AppRadii.pillRadius,
-                    borderSide: BorderSide(color: scheme.outlineVariant),
-                  ),
+                  fillColor: scheme.surfaceContainerHigh,
+                  contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.md),
+                  border: const OutlineInputBorder(borderRadius: AppRadii.xlRadius, borderSide: BorderSide.none),
                 ),
               ),
             ),
-            const SizedBox(width: AppSpacing.sm),
-            InkWell(
-              onTap: enabled ? onSend : null,
-              customBorder: const CircleBorder(),
-              child: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: enabled ? scheme.primary : scheme.outlineVariant,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(LucideIcons.send, size: 20, color: scheme.onPrimary, semanticLabel: 'Send'),
-              ),
+            const SizedBox(width: AppSpacing.xs),
+            IconButton.filled(
+              tooltip: 'Send',
+              onPressed: enabled ? onSend : null,
+              icon: const Icon(LucideIcons.sendHorizontal, size: 20),
             ),
           ],
         ),

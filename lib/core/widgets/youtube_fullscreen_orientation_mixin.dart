@@ -31,13 +31,11 @@ mixin YoutubeFullscreenOrientationMixin {
     }
   }
 
+  /// Hands orientation back to the system (an empty list), so the phone's
+  /// own rotation setting applies again; locking to portrait here left the
+  /// whole app unable to rotate after one visit to a video.
   void restoreOrientation() {
-    unawaited(
-      SystemChrome.setPreferredOrientations([
-        DeviceOrientation.portraitUp,
-        DeviceOrientation.portraitDown,
-      ]),
-    );
+    unawaited(SystemChrome.setPreferredOrientations(const []));
     unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
   }
 }

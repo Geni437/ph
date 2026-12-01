@@ -1,16 +1,16 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/routing/app_routes.dart';
+import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
-import '../../../../core/widgets/overline_text.dart';
 import '../../domain/entities/sermon.dart';
 import '../providers/categories_provider.dart';
 import '../providers/sermons_filter_provider.dart';
@@ -61,22 +61,13 @@ class SermonsScreen extends ConsumerWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Messages', style: Theme.of(context).textTheme.headlineLarge),
-                    Image.asset(
-                      'assets/branding/awaken_logo_icon.png',
-                      width: 44,
-                      height: 44,
-                    ),
-                  ],
+                Semantics(
+                  header: true,
+                  child: Text('Messages', style: Theme.of(context).textTheme.headlineLarge),
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 _SearchField(
-                  onChanged: (value) => ref
-                      .read(sermonsFilterProvider.notifier)
-                      .setSearchQuery(value),
+                  onChanged: (value) => ref.read(sermonsFilterProvider.notifier).setSearchQuery(value),
                 ),
                 const SizedBox(height: AppSpacing.xl),
                 const CategoryChips(),
@@ -114,105 +105,107 @@ class SermonsScreen extends ConsumerWidget {
   }
 }
 
+/// The featured (or newest) message as a 16:9 media card: its thumbnail, or
+/// the brand gradient when it has none, with the title over a dark fade.
 class _FeaturedCard extends ConsumerWidget {
   const _FeaturedCard();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final TextTheme text = Theme.of(context).textTheme;
+    final bool dark = Theme.of(context).brightness == Brightness.dark;
     final List<Sermon> sermons = ref.watch(sermonsProvider).value ?? const [];
     final Sermon? featured = sermons.cast<Sermon?>().firstWhere(
-          (s) => s!.isFeatured,
-          orElse: () => sermons.firstOrNull,
-        );
+      (s) => s!.isFeatured,
+      orElse: () => sermons.firstOrNull,
+    );
     if (featured == null) return const SizedBox.shrink();
-
-    return InkWell(
-      onTap: () => context.push(AppRoutes.sermonDetail(featured.id)),
-      borderRadius: AppRadii.heroRadius,
-      child: Container(
-        height: 200,
-        padding: const EdgeInsets.all(AppSpacing.heroPadding),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: scheme.surfaceContainerHigh,
-          borderRadius: AppRadii.heroRadius,
-          border: Border.all(color: scheme.outline),
+    final String? thumb = featured.thumbnailUrl;
+    final String meta = '${featured.series ?? 'Sunday Service'} · ${formatSermonDate(featured.publishedAt)}';
+    final Widget fallback = DecoratedBox(
+      decoration: BoxDecoration(gradient: dark ? AppColors.sanctuaryGradientDark : AppColors.sanctuaryGradient),
+      child: Align(
+        alignment: const Alignment(0.9, -0.6),
+        child: Opacity(
+          opacity: 0.22,
+          child: Image.asset('assets/branding/awaken_logo_foreground.png', width: 140, height: 140),
         ),
-        child: Stack(
-          children: [
-            // DESIGN_SPEC.md §1: logo at 100-130px on hero/live cards — the
-            // previous 190px pushed well past spec and forced excessive
-            // right padding on the title just to clear it.
-            Positioned(
-              right: -20,
-              top: -14,
-              child: Opacity(
-                opacity: 0.9,
-                child: Image.asset(
-                  'assets/branding/awaken_logo_icon.png',
-                  width: 130,
-                  height: 130,
-                ),
-              ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      ),
+    );
+
+    return Semantics(
+      button: true,
+      label: 'Featured: ${featured.title}. $meta. Watch now',
+      excludeSemantics: true,
+      child: Material(
+        borderRadius: AppRadii.cardRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => context.push(AppRoutes.sermonDetail(featured.id)),
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Stack(
+              fit: StackFit.expand,
               children: [
-                const OverlineText('Featured service'),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Right padding keeps the title clear of the watermark
-                    // logo in the top-right corner. Must clear the image's
-                    // full bounding box (130 wide, offset right:-20, so its
-                    // left edge sits at CardWidth-110) — with no padding at
-                    // all the title ran straight under the logo.
-                    Padding(
-                      padding: const EdgeInsets.only(right: 122),
-                      child: Text(
-                        featured.title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: GoogleFonts.fraunces(
-                          fontSize: 38,
-                          fontWeight: FontWeight.w600,
-                          height: 1,
-                          color: scheme.tertiary,
+                if (thumb != null && thumb.isNotEmpty)
+                  CachedNetworkImage(
+                    imageUrl: thumb,
+                    fit: BoxFit.cover,
+                    errorWidget: (context, url, error) => fallback,
+                  )
+                else
+                  fallback,
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: [0.35, 1],
+                      colors: [Color(0x00000000), Color(0xCC000000)],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: AppSpacing.lg,
+                  right: AppSpacing.lg,
+                  bottom: AppSpacing.lg,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              featured.title,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.titleLarge?.copyWith(color: AppColors.darkText, fontSize: 22, height: 1.2),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              meta,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(color: AppColors.darkText.withValues(alpha: 0.85)),
+                            ),
+                          ],
                         ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${featured.series ?? 'Sunday Service'} · '
-                      '${formatSermonDate(featured.publishedAt)}',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                      const SizedBox(width: AppSpacing.md),
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: const BoxDecoration(color: AppColors.darkText, shape: BoxShape.circle),
+                        child: const Icon(LucideIcons.play, size: 20, color: AppColors.lightText),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(LucideIcons.play, size: 16, color: scheme.onSurface),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Watch now',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13,
-                            color: scheme.onSurface,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -254,8 +247,7 @@ class _LatestList extends StatelessWidget {
             ),
           )
         else
-          for (final sermon in sermons)
-            SermonVideoRow(sermon: sermon, onTap: () => onTap(sermon)),
+          for (final sermon in sermons) SermonVideoRow(sermon: sermon, onTap: () => onTap(sermon)),
       ],
     );
   }

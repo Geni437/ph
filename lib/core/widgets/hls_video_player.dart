@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 
 import '../config/env.dart';
 import '../network/lan_media_source.dart';
+import '../theming/app_colors.dart';
 
 /// Plays an HLS (`.m3u8`) stream: the live service, the 24/7 TV channel
 /// ([isLive] true) and hosted programmes (VOD ladders, [isLive] false).
@@ -119,9 +120,11 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
     _onLan = lanKnown ?? false;
     final String url = _onLan ? lan! : _publicUrl;
     if (lan != null && lanKnown == null) {
-      unawaited(LanMediaSource.probe(lan).then((ok) {
-        if (ok && _isCurrent(generation) && !_onLan) _switchToLan();
-      }));
+      unawaited(
+        LanMediaSource.probe(lan).then((ok) {
+          if (ok && _isCurrent(generation) && !_onLan) _switchToLan();
+        }),
+      );
     }
     _log('open ${_onLan ? 'LAN' : 'public'}');
     final video = _TrackedVideoController(Uri.parse(url));
@@ -148,9 +151,8 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
             DeviceOrientation.landscapeLeft,
             DeviceOrientation.landscapeRight,
           ],
-          deviceOrientationsAfterFullScreen: const [
-            DeviceOrientation.portraitUp,
-          ],
+          // Back to whatever the phone allows, not locked to portrait.
+          deviceOrientationsAfterFullScreen: DeviceOrientation.values,
         );
       });
       await video.play();
@@ -161,9 +163,8 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
     }
   }
 
-  String get _publicUrl => kDebugMode && Env.debugHlsUrlOverride.isNotEmpty
-      ? Env.debugHlsUrlOverride
-      : widget.streamUrl;
+  String get _publicUrl =>
+      kDebugMode && Env.debugHlsUrlOverride.isNotEmpty ? Env.debugHlsUrlOverride : widget.streamUrl;
 
   String? get _lanUrl => LanMediaSource.lanCandidate(_publicUrl);
 
@@ -185,8 +186,7 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
     // Not every platform reports the window (AVPlayer may give 0 or an
     // indefinite value); then keep the player's own default join point.
     if (window <= Duration.zero || window > const Duration(minutes: 10)) return;
-    final int maxBehindMs =
-        (window.inMilliseconds * (1 - _minWindowBehindFraction)).round();
+    final int maxBehindMs = (window.inMilliseconds * (1 - _minWindowBehindFraction)).round();
     final int behindMs = math.min(_liveDelay.inMilliseconds, maxBehindMs);
     final Duration target = window - Duration(milliseconds: behindMs);
     _log('join: window=${window.inSeconds}s, ${behindMs ~/ 1000}s behind live');
@@ -202,15 +202,16 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
       if (_bufferedAhead(video.value) >= need) break;
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
-    _log('preroll: ${_bufferedAhead(video.value).inMilliseconds}ms ahead '
-        'after ${waited.elapsedMilliseconds}ms');
+    _log(
+      'preroll: ${_bufferedAhead(video.value).inMilliseconds}ms ahead '
+      'after ${waited.elapsedMilliseconds}ms',
+    );
   }
 
   static Duration _bufferedAhead(VideoPlayerValue value) {
     Duration ahead = Duration.zero;
     for (final range in value.buffered) {
-      if (range.start <= value.position + const Duration(milliseconds: 500) &&
-          range.end > value.position) {
+      if (range.start <= value.position + const Duration(milliseconds: 500) && range.end > value.position) {
         final Duration d = range.end - value.position;
         if (d > ahead) ahead = d;
       }
@@ -261,8 +262,7 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
     if (value.isBuffering) {
       _bufferingSince ??= DateTime.now();
       _probeLanOnStall();
-      if (widget.isLive &&
-          DateTime.now().difference(_bufferingSince!) > _stuckBufferingLive) {
+      if (widget.isLive && DateTime.now().difference(_bufferingSince!) > _stuckBufferingLive) {
         _log('stuck buffering, rejoining');
         _scheduleReopen();
       }
@@ -283,10 +283,12 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
     if (_onLan || lan == null || _stallProbeRunning) return;
     _stallProbeRunning = true;
     final int generation = _generation;
-    unawaited(LanMediaSource.probe(lan).then((ok) {
-      _stallProbeRunning = false;
-      if (ok && _isCurrent(generation) && !_onLan) _switchToLan();
-    }));
+    unawaited(
+      LanMediaSource.probe(lan).then((ok) {
+        _stallProbeRunning = false;
+        if (ok && _isCurrent(generation) && !_onLan) _switchToLan();
+      }),
+    );
   }
 
   // Debug-only playback event log (pause/resume/buffering transitions).
@@ -299,9 +301,11 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
     if (value.isPlaying != _lastPlaying || value.isBuffering != _lastBuffering) {
       _lastPlaying = value.isPlaying;
       _lastBuffering = value.isBuffering;
-      _log('playing=${value.isPlaying} buffering=${value.isBuffering} '
-          'pos=${value.position.inMilliseconds} '
-          'ahead=${_bufferedAhead(value).inMilliseconds}');
+      _log(
+        'playing=${value.isPlaying} buffering=${value.isBuffering} '
+        'pos=${value.position.inMilliseconds} '
+        'ahead=${_bufferedAhead(value).inMilliseconds}',
+      );
     }
   }
 
@@ -311,16 +315,15 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
 
     if (_failed) {
       return AspectRatio(
         aspectRatio: 16 / 9,
         child: ColoredBox(
-          color: scheme.surfaceContainerHighest,
+          color: AppColors.studioGround,
           child: Center(
-            child: Text("Couldn't load this video.", style: text.bodySmall),
+            child: Text("Couldn't load this video.", style: text.bodySmall?.copyWith(color: AppColors.studioInk)),
           ),
         ),
       );
@@ -331,16 +334,17 @@ class _HlsVideoPlayerState extends State<HlsVideoPlayer> {
     if (_connecting || chewie == null || video == null) {
       return AspectRatio(
         aspectRatio: 16 / 9,
+        // Video areas stay dark while loading, like the picture they hold.
         child: ColoredBox(
-          color: scheme.surfaceContainerHighest,
+          color: AppColors.studioGround,
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const CircularProgressIndicator(),
+                const CircularProgressIndicator(color: AppColors.studioInk),
                 if (_reconnecting) ...[
                   const SizedBox(height: 12),
-                  Text('Reconnecting…', style: text.bodySmall),
+                  Text('Reconnecting…', style: text.bodySmall?.copyWith(color: AppColors.studioInk)),
                 ],
               ],
             ),
