@@ -326,7 +326,7 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
                       },
                     ),
                     DataTableColumnSpec<AdminUser>(
-                      label: '',
+                      label: 'Actions',
                       cellBuilder: (u) => _UserActions(
                         user: u,
                         isSelf: u.id == currentUserId,
@@ -402,8 +402,23 @@ class _UserActions extends StatelessWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return PopupMenuButton<VoidCallback>(
       tooltip: 'Manage ${user.displayName ?? user.email ?? 'member'}',
-      icon: Icon(Icons.more_horiz, color: scheme.onSurfaceVariant),
       onSelected: (action) => action(),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs + 2),
+        decoration: BoxDecoration(
+          border: Border.all(color: scheme.outline),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.manage_accounts_outlined, size: 18, color: scheme.primary),
+            const SizedBox(width: AppSpacing.xs),
+            Text('Manage', style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.primary)),
+            Icon(Icons.expand_more, size: 18, color: scheme.primary),
+          ],
+        ),
+      ),
       itemBuilder: (context) => [
         PopupMenuItem(value: onEdit, child: const _MenuRow(Icons.edit_outlined, 'Edit details')),
         PopupMenuItem(value: onPassword, child: const _MenuRow(Icons.key_outlined, 'Set a new password')),
