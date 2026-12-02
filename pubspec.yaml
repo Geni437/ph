@@ -2,7 +2,7 @@ name: kingdom_platform
 description: "Awaken City Church — church app."
 publish_to: 'none'
 
-version: 1.0.0+11
+version: 1.0.0+12
 
 environment:
   sdk: ^3.11.4
@@ -31,6 +31,7 @@ dependencies:
   google_fonts: ^8.2.1
   image_picker: ^1.2.3
   in_app_purchase: ^3.3.0
+  in_app_purchase_android: ^0.5.0
   just_audio: ^0.10.6
   lucide_icons_flutter: ^4.0.3
   path_provider: ^2.1.6

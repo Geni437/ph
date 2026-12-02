@@ -22,6 +22,20 @@ abstract final class GivingProductCatalog {
     return '${prefix}_$amountCents';
   }
 
+  /// The frequency a gift product id stands for, or null when [productId]
+  /// is not one of ours.
+  static GivingFrequency? frequencyOf(String productId) {
+    for (final GivingFrequency frequency in GivingFrequency.values) {
+      for (final int amountCents in tierAmountsCents) {
+        if (productIdFor(frequency: frequency, amountCents: amountCents) ==
+            productId) {
+          return frequency;
+        }
+      }
+    }
+    return null;
+  }
+
   static List<String> get allProductIds => [
     for (final frequency in GivingFrequency.values)
       for (final amountCents in tierAmountsCents)
