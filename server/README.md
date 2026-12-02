@@ -32,6 +32,7 @@ psql -U media_api -d media_server -f db\init\001_init.sql
 psql -U media_api -d media_server -f db\init\002_add_radio_track_content_type.sql
 psql -U media_api -d media_server -f db\init\003_add_tv_schedule.sql
 psql -U media_api -d media_server -f db\init\004_add_media_hls_renditions.sql
+psql -U media_api -d media_server -f db\init\005_add_radio_schedule.sql
 ```
 Use the same password here as whatever you put in `server\windows\start-api.bat`'s
 `DATABASE_URL`. On an existing install, apply only the files in `db\init\` you haven't
@@ -206,64 +207,50 @@ interval (`-g 60`) and two local stand-in RTMP listeners playing the role of
 Facebook/YouTube — both received the stream within the same second, and HLS
 kept producing clean, correctly-timed 2-second segments throughout.
 
-## Radio (Phase 4)
+## Radio
 
-Independent of the video pipeline (per the original spec: radio can be live
-without the video mixer or TV channel running) — `server/radio`, its own
-RTMP listener (default port 1937) and process.
+`server/radio` is the 24/7 radio station, built like the TV channel (Phase 5): one
+continuous audio publish into media-relay at `rtmp://.../radio/channel`, fed by a
+short-lived FFmpeg per track, programme or live source. Members listen at:
+```
+https://<media-live hostname>/hls/radio/channel/index.m3u8
+```
+(`GET /api/radio/now` returns it as `listenUrl`). media-relay keeps `radio/*` HLS-only.
 
-**Architecture decision, recorded here rather than assumed**: the plan
-originally named Icecast + Liquidsoap. Liquidsoap is skipped — its Windows
-distribution is a static zip with no native installer, and Windows-specific
-crashes (SRT) were still being fixed as recently as 2025/2026. Instead, the
-same FFmpeg + `node-media-server` combination already proven on this stack
-in Phases 1-3 does the job: FFmpeg can act as an Icecast *source client*
-directly (`icecast://` protocol, confirmed present via `ffmpeg -protocols`
-in the same gyan.dev build used elsewhere here), so the only genuinely new
-code is a small state machine deciding whether a live source or the
-playlist should be feeding the output right now. Icecast itself is
-unchanged — still needed, still installed separately (see below).
+What airs, in priority order:
+1. **A presenter's microphone**: the admin app's Radio > Go live publishes stream key
+   `radio` (`POST /api/live/publish-url {"streamKey":"radio"}`, then RTMP on the LAN or
+   the WebSocket ingest from anywhere). media-relay never restreams `live/radio` to
+   Facebook/YouTube.
+2. **The Broadcast Studio's sound** (`live/main`), while "Same as the Studio" is on
+   (`PUT /api/radio/settings {"followStudio":true}`).
+3. **The scheduled recording** whose start has passed and which hasn't finished; joined
+   mid-way after a restart, cut off by the next entry. A *live* schedule entry only
+   labels the slot for the programme guide; until someone actually goes live, the
+   rotation keeps playing.
+4. **The rotation**: uploads with `contentType: radio_track`, in turn, each cut at the
+   next recording's start.
+5. Otherwise silence.
 
-**How it works**: everything publishes into one `/radio/output` RTMP path
-on the internal RTMP listener. Normally, a chain of per-track FFmpeg
-processes (reading `media_items` rows with `content_type = 'radio_track'`,
-Phase 1's upload pipeline reused rather than a separate one — see
-`db/init/002_add_radio_track_content_type.sql`) publish there one after
-another. When an external source publishes to `rtmp://<server>:1937/radio/live`
-(an admin starting a live broadcast — any RTMP-capable source, no dedicated
-client needed), the current track stops and a copy-relay from `/radio/live`
-takes over instead; when that live source disconnects, the relay stops and
-the playlist resumes. A single always-on FFmpeg process pulls `/radio/output`
-and pushes it to Icecast (`ICECAST_URL` env var — a full `icecast://` URL,
-password and mount point included), auto-restarting after a short delay
-whenever it exits, which happens naturally for the moment between one
-publisher stopping and the next starting.
+A live source takes over within ~3 s of starting (plus what was already buffered), and
+the station returns to the schedule ~5 s after it stops. Every source is loudness-
+normalised (EBU R128, -16 LUFS) and encoded to 96k AAC stereo (`RADIO_AUDIO_KBPS`).
 
-**Verified locally**: the playlist chain (track A → track B automatically),
-and the live-override state machine (a pushed live source correctly pauses
-the playlist and takes over output; on disconnect, the playlist correctly
-resumes) — including the same stale-event race `media-relay` has: a live
-session's unique id is tracked so a `donePublish` arriving ~30s late (NMS's
-publish grace period, the same behaviour found in `media-relay`) can't tear
-down a session that already reconnected. **Not independently verified**:
-the final Icecast push against a *real* Icecast server — FFmpeg's
-`icecast://` output was confirmed to carry real audio data successfully
-during this testing, but a hand-rolled Node stand-in server couldn't
-reliably replicate Icecast's exact PUT/100-continue wire behaviour for
-repeatable automated testing. Test this leg against the real Icecast
-install below before relying on it for a real broadcast.
+API (writes need `API_AUTH_TOKEN`, like the TV schedule):
+- `GET /api/radio/schedule`: the programme, each entry with its recording's title and
+  length.
+- `POST /api/radio/schedule` `{ title, description?, isLive, mediaItemId? (recorded),
+  durationMinutes? (live), dayOfWeek? | airDate?, startTime }`.
+- `DELETE /api/radio/schedule/:id`
+- `GET /api/radio/now`: `{ kind: live|studio|scheduled|rotation|off, title, startedAt,
+  followStudio, listenUrl }`. `off` also when the station hasn't reported for 2 minutes.
+- `PUT /api/radio/settings` `{ followStudio }`
 
-### Installing Icecast itself
-
-Official Windows installer from icecast.org (search "icecast download
-windows" — the direct download path changes per release). Icecast's own
-Windows build does not install as a Windows service; wrap it with NSSM the
-same way as the other services here, pointing at its installed `icecast.exe`
-with its config file as an argument.
-
-**Port**: Icecast's config (`icecast.xml`, the `<listen-socket><port>` value)
-must NOT be set to 8000 — media-relay already listens there on this box. Use
-something else (e.g. 8010) and match it in `ICECAST_URL`.
+Setup: apply `db\init\005_add_radio_schedule.sql`, then `server\windows\start-radio.bat`
+(`RADIO_TIMEZONE`, and `RTMP_PUBLISH_SECRET` equal to media-relay's). Icecast and the
+radio's old RTMP port 1937 are no longer used. `GET http://localhost:8003/status` shows
+what's on and what's next. `radio/scripts/station-test.mjs` checks all of the above
+against a running stack.
 
 ## 24/7 TV channel (Phase 5)
 

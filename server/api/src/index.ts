@@ -5,6 +5,7 @@ import { config, filesDir } from './config.js';
 import { mediaRoutes } from './routes/media.js';
 import { sweepAbandonedUploads, uploadRoutes } from './routes/uploads.js';
 import { tvRoutes } from './routes/tv.js';
+import { radioRoutes } from './routes/radio.js';
 import { liveRoutes } from './routes/live.js';
 import { attachLiveIngest } from './live_ingest.js';
 import { pool } from './db/pool.js';
@@ -35,6 +36,7 @@ await app.register(fastifyStatic, {
 await app.register(uploadRoutes);
 await app.register(mediaRoutes);
 await app.register(tvRoutes);
+await app.register(radioRoutes);
 await app.register(liveRoutes);
 
 app.get('/health', async () => {
