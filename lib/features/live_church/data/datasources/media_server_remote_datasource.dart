@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 
 import '../../../../core/config/env.dart';
 import '../../domain/entities/hosted_playback.dart';
+import '../../domain/entities/radio.dart';
 import '../../domain/entities/tv_channel.dart';
 
 /// Talks to the self-hosted media server (`server/api`) — Phase 1 of the
@@ -294,6 +295,64 @@ class MediaServerRemoteDataSource {
   Future<void> deleteTvScheduleEntry(String id) async {
     await _dio.delete<void>(
       '$_baseUrl/api/tv/schedule/$id',
+      options: Options(headers: _authHeaders),
+    );
+  }
+
+  Future<List<RadioScheduleEntry>> listRadioSchedule() async {
+    final response = await _dio.get<List<dynamic>>('$_baseUrl/api/radio/schedule');
+    return response.data!
+        .map((json) => RadioScheduleEntry.fromJson(json as Map<String, dynamic>))
+        .toList();
+  }
+
+  /// A recorded entry plays [mediaItemId]; a live one ([isLive]) marks when a
+  /// presenter or the service is expected, for [durationMinutes]. Exactly one
+  /// of [dayOfWeek] (weekly, 0 = Sunday) or [airDate] (`YYYY-MM-DD`).
+  Future<RadioScheduleEntry> createRadioScheduleEntry({
+    required String title,
+    required bool isLive,
+    required String startTime,
+    String? description,
+    String? mediaItemId,
+    int? durationMinutes,
+    int? dayOfWeek,
+    String? airDate,
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '$_baseUrl/api/radio/schedule',
+      data: {
+        'title': title,
+        'isLive': isLive,
+        'startTime': startTime,
+        'description': ?description,
+        'mediaItemId': ?mediaItemId,
+        'durationMinutes': ?durationMinutes,
+        'dayOfWeek': ?dayOfWeek,
+        'airDate': ?airDate,
+      },
+      options: Options(headers: _authHeaders),
+    );
+    return RadioScheduleEntry.fromJson(response.data!);
+  }
+
+  Future<void> deleteRadioScheduleEntry(String id) async {
+    await _dio.delete<void>(
+      '$_baseUrl/api/radio/schedule/$id',
+      options: Options(headers: _authHeaders),
+    );
+  }
+
+  Future<RadioNow> getRadioNow() async {
+    final response = await _dio.get<Map<String, dynamic>>('$_baseUrl/api/radio/now');
+    return RadioNow.fromJson(response.data!);
+  }
+
+  /// While on, the radio carries the Studio's sound whenever the Studio is live.
+  Future<void> setRadioFollowStudio({required bool followStudio}) async {
+    await _dio.put<void>(
+      '$_baseUrl/api/radio/settings',
+      data: {'followStudio': followStudio},
       options: Options(headers: _authHeaders),
     );
   }

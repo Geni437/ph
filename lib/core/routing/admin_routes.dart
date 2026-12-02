@@ -22,6 +22,9 @@ abstract final class AdminRoutes {
 
   /// Desktop admin only: the live-production producer screen.
   static const String studio = '/studio';
+
+  /// Desktop admin only: the 24/7 radio (on air, going live, programme).
+  static const String radio = '/radio';
   static const String serviceTimeNew = '/live-stream/service-times/new';
   static String serviceTimeEdit(String id) =>
       '/live-stream/service-times/$id';

@@ -90,7 +90,7 @@ class MixerEngineLauncher {
           '--parent-pid',
           '$pid',
         ],
-        environment: _gstreamerEnvironment(),
+        environment: gstreamerEnvironment(),
       );
     } on ProcessException catch (error) {
       throw MixerEngineFailedToStart('Could not start the mixer engine: ${error.message}');
@@ -105,7 +105,9 @@ class MixerEngineLauncher {
   /// The copy the installer ships next to the app comes first; otherwise a
   /// separately installed GStreamer (its root variable or the default per-user
   /// location).
-  static Map<String, String>? _gstreamerEnvironment() {
+  ///
+  /// Also used to run GStreamer's own tools (the radio microphone).
+  static Map<String, String>? gstreamerEnvironment() {
     final Map<String, String> env = Platform.environment;
     final Map<String, String>? bundled = _bundledGstreamer(env);
     if (bundled != null) return bundled;
@@ -139,6 +141,15 @@ class MixerEngineLauncher {
       'GST_PLUGIN_SCANNER_1_0': '$root\\libexec\\gstreamer-1.0\\gst-plugin-scanner.exe',
       'GST_REGISTRY_1_0': '$cache\\gstreamer-registry.bin',
     };
+  }
+
+  /// The `bin` folder of the GStreamer the engine uses (bundled first), or
+  /// null when none is installed.
+  static String? gstreamerBinDir() {
+    final String? path = gstreamerEnvironment()?['PATH'];
+    if (path == null) return null;
+    final String first = path.split(';').first;
+    return File('$first\\gst-launch-1.0.exe').existsSync() ? first : null;
   }
 
   static String _randomKey() {

@@ -47,6 +47,11 @@ final List<DesktopNavItem> desktopNavItems = [
     route: AdminRoutes.liveStream,
   ),
   const DesktopNavItem(
+    label: 'Radio',
+    icon: Icons.radio_outlined,
+    route: AdminRoutes.radio,
+  ),
+  const DesktopNavItem(
     section: 'Content',
     label: 'Sermons & Messages',
     icon: Icons.mic_outlined,

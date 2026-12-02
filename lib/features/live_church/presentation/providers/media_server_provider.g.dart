@@ -214,3 +214,83 @@ final class TvScheduleProvider
 }
 
 String _$tvScheduleHash() => r'3792b4fd9e341939c917dce46c75b305e97828c9';
+
+@ProviderFor(radioSchedule)
+final radioScheduleProvider = RadioScheduleProvider._();
+
+final class RadioScheduleProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<RadioScheduleEntry>>,
+          List<RadioScheduleEntry>,
+          FutureOr<List<RadioScheduleEntry>>
+        >
+    with
+        $FutureModifier<List<RadioScheduleEntry>>,
+        $FutureProvider<List<RadioScheduleEntry>> {
+  RadioScheduleProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'radioScheduleProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$radioScheduleHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<RadioScheduleEntry>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<RadioScheduleEntry>> create(Ref ref) {
+    return radioSchedule(ref);
+  }
+}
+
+String _$radioScheduleHash() => r'4f7993b621900c0afd8efd8975c36ac9a6b41d79';
+
+/// What's on the radio now; refreshed every 15 s while watched.
+
+@ProviderFor(radioNow)
+final radioNowProvider = RadioNowProvider._();
+
+/// What's on the radio now; refreshed every 15 s while watched.
+
+final class RadioNowProvider
+    extends
+        $FunctionalProvider<AsyncValue<RadioNow>, RadioNow, FutureOr<RadioNow>>
+    with $FutureModifier<RadioNow>, $FutureProvider<RadioNow> {
+  /// What's on the radio now; refreshed every 15 s while watched.
+  RadioNowProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'radioNowProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$radioNowHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<RadioNow> $createElement($ProviderPointer pointer) =>
+      $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<RadioNow> create(Ref ref) {
+    return radioNow(ref);
+  }
+}
+
+String _$radioNowHash() => r'9f0fdfa1d3eeafeeb57371b56d754acddd0f307f';
