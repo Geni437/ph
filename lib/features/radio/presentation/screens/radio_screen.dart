@@ -98,7 +98,12 @@ class _NowPlayingCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final TextTheme text = Theme.of(context).textTheme;
-    final RadioNow? now = ref.watch(radioNowProvider).value;
+    final asyncNow = ref.watch(radioNowProvider);
+    // Unreachable (offline, or a server without the radio) reads as off air,
+    // never as an endless "Tuning in…".
+    final RadioNow? now = asyncNow.hasError && !asyncNow.hasValue
+        ? const RadioNow(kind: RadioOnAirKind.off, title: '', followStudio: false)
+        : asyncNow.value;
     final RadioPlayerState player = ref.watch(radioPlayerControllerProvider);
     final controller = ref.read(radioPlayerControllerProvider.notifier);
     final bool live = now?.kind.isLive ?? false;

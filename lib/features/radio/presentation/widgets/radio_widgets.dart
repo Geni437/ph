@@ -23,7 +23,11 @@ class RadioHomeRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
-    final RadioNow? now = ref.watch(radioNowProvider).value;
+    final asyncNow = ref.watch(radioNowProvider);
+    // Unreachable (offline, or a server without the radio) reads as off air.
+    final RadioNow? now = asyncNow.hasError && !asyncNow.hasValue
+        ? const RadioNow(kind: RadioOnAirKind.off, title: '', followStudio: false)
+        : asyncNow.value;
     final RadioPlayerState player = ref.watch(radioPlayerControllerProvider);
     final bool canPlay =
         now != null && now.kind != RadioOnAirKind.off && now.listenUrl != null;
