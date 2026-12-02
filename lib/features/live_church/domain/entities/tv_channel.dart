@@ -6,24 +6,66 @@ class MediaServerItem {
     required this.contentType,
     required this.status,
     this.durationSeconds,
+    this.description,
+    this.sortOrder,
+    this.filePath,
+    this.fileSizeBytes,
+    this.createdAt,
   });
 
   factory MediaServerItem.fromJson(Map<String, dynamic> json) => MediaServerItem(
-        id: json['id'] as String,
-        title: json['title'] as String,
-        contentType: json['content_type'] as String,
-        status: json['status'] as String,
-        durationSeconds: json['duration_seconds'] as int?,
-      );
+    id: json['id'] as String,
+    title: json['title'] as String,
+    contentType: json['content_type'] as String,
+    status: json['status'] as String,
+    durationSeconds: json['duration_seconds'] as int?,
+    description: json['description'] as String?,
+    sortOrder: (json['sort_order'] as num?)?.toInt(),
+    filePath: json['file_path'] as String?,
+    fileSizeBytes: int.tryParse('${json['file_size_bytes'] ?? ''}'),
+    createdAt: json['created_at'] == null ? null : DateTime.tryParse(json['created_at'] as String),
+  );
 
   final String id;
   final String title;
   final String contentType;
   final String status;
   final int? durationSeconds;
+  final String? description;
+
+  /// Play/list order within its type (rotation, filler, cartwall); null = after
+  /// the ordered ones, oldest first.
+  final int? sortOrder;
+  final String? filePath;
+  final int? fileSizeBytes;
+  final DateTime? createdAt;
 
   bool get isReady => status == 'ready';
   bool get isFiller => contentType == 'tv_filler';
+
+  /// Sorts items the way the station plays them.
+  static int playOrder(MediaServerItem a, MediaServerItem b) {
+    final int byOrder = (a.sortOrder ?? 1 << 30).compareTo(b.sortOrder ?? 1 << 30);
+    if (byOrder != 0) return byOrder;
+    return (a.createdAt ?? DateTime(0)).compareTo(b.createdAt ?? DateTime(0));
+  }
+}
+
+/// Where a media item is used, shown before deleting it.
+class MediaUsage {
+  const MediaUsage({required this.tvSchedule, required this.radioSchedule, required this.radioQueue});
+
+  factory MediaUsage.fromJson(Map<String, dynamic> json) => MediaUsage(
+    tvSchedule: (json['tvSchedule'] as num?)?.toInt() ?? 0,
+    radioSchedule: (json['radioSchedule'] as num?)?.toInt() ?? 0,
+    radioQueue: (json['radioQueue'] as num?)?.toInt() ?? 0,
+  );
+
+  final int tvSchedule;
+  final int radioSchedule;
+  final int radioQueue;
+
+  bool get isUsed => tvSchedule + radioSchedule + radioQueue > 0;
 }
 
 /// One `tv_schedule` row: airs weekly on [dayOfWeek] (0 = Sunday) or once on

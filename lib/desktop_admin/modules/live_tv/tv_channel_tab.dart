@@ -12,6 +12,7 @@ import '../../../core/widgets/premium_toast.dart';
 import '../../../features/live_church/domain/entities/tv_channel.dart';
 import '../../../features/live_church/presentation/providers/media_server_provider.dart';
 import '../../widgets/admin_form_dialog.dart';
+import '../../widgets/media_item_actions.dart';
 import '../dashboard/broadcast_status.dart';
 import '../dashboard/dashboard_desktop_screen.dart'
     show airingAt, mediaTitle, nextAiring, occurrencesBetween, relativeDay;
@@ -170,7 +171,7 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
     final asyncLibrary = ref.watch(mediaServerItemsProvider);
     final asyncSchedule = ref.watch(tvScheduleProvider);
     final List<MediaServerItem> library = (asyncLibrary.value ?? const [])
-        .where((item) => item.contentType != 'radio_track')
+        .where((item) => item.contentType != 'radio_track' && item.contentType != 'jingle')
         .toList();
     final List<MediaServerItem> schedulable = library.where((item) => item.isReady).toList();
     final bool busy = _uploadingTitle != null;
@@ -880,6 +881,7 @@ class _LibraryCell extends StatelessWidget {
             ),
           ),
           if (item.isReady) TextButton(onPressed: () => onSchedule(item), child: const Text('Schedule')),
+          MediaItemActions(item: item),
         ],
       ),
     );

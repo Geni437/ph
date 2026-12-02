@@ -93,6 +93,7 @@ class RadioNow {
     this.startedAt,
     this.listenUrl,
     this.scheduleId,
+    this.nextTitle,
   });
 
   factory RadioNow.fromJson(Map<String, dynamic> json) => RadioNow(
@@ -102,6 +103,7 @@ class RadioNow {
     startedAt: json['startedAt'] == null ? null : DateTime.parse(json['startedAt'] as String).toLocal(),
     listenUrl: json['listenUrl'] as String?,
     scheduleId: json['scheduleId'] as String?,
+    nextTitle: json['nextTitle'] as String?,
   );
 
   final RadioOnAirKind kind;
@@ -116,4 +118,24 @@ class RadioNow {
 
   /// The programme entry this falls in, if any.
   final String? scheduleId;
+
+  /// What the station plays after the current item.
+  final String? nextTitle;
+}
+
+/// A track queued with "play next" in the radio studio.
+class RadioQueueEntry {
+  const RadioQueueEntry({required this.id, required this.mediaItemId, required this.title, this.durationSeconds});
+
+  factory RadioQueueEntry.fromJson(Map<String, dynamic> json) => RadioQueueEntry(
+    id: json['id'] as String,
+    mediaItemId: json['media_item_id'] as String,
+    title: (json['title'] as String?) ?? '',
+    durationSeconds: (json['duration_seconds'] as num?)?.toInt(),
+  );
+
+  final String id;
+  final String mediaItemId;
+  final String title;
+  final int? durationSeconds;
 }

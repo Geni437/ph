@@ -8,6 +8,7 @@ import '../../../features/admin_console/presentation/providers/admin_sermons_pro
 import '../../../features/admin_console/presentation/providers/sermon_delete_view_model.dart';
 import '../../../features/admin_console/presentation/widgets/sermon_admin_form.dart';
 import '../../../features/live_church/domain/entities/sermon.dart';
+import '../../../features/live_church/presentation/providers/media_server_provider.dart';
 import '../../widgets/admin_data_table.dart';
 import '../../widgets/admin_form_dialog.dart';
 import '../../widgets/admin_status_chip.dart';
@@ -31,15 +32,36 @@ class SermonsDesktopScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _delete(BuildContext context, WidgetRef ref, String id) async {
+  Future<void> _delete(BuildContext context, WidgetRef ref, Sermon sermon) async {
+    final datasource = ref.read(mediaServerRemoteDataSourceProvider);
+    // The video and audio uploaded with it, on the church's media server.
+    final Set<String> uploads = {
+      for (final String? url in [sermon.videoUrl, sermon.audioUrl])
+        if (datasource.mediaItemIdFromUrl(url) case final String id) id,
+    };
     final bool confirmed = await showAdminConfirmDialog(
       context,
-      title: 'Delete this sermon?',
-      message: 'Members can no longer watch or listen to it. This cannot be undone.',
+      title: 'Delete "${sermon.title}"?',
+      message: uploads.isEmpty
+          ? 'Members can no longer watch or listen to it. This cannot be undone.'
+          : 'Members can no longer watch or listen to it, and its uploaded '
+                '${uploads.length == 1 ? 'file is' : 'files are'} deleted from the media server. '
+                'This cannot be undone.',
+      confirmLabel: 'Delete',
       isDestructive: true,
     );
     if (!confirmed) return;
-    await ref.read(sermonDeleteViewModelProvider(id).notifier).delete();
+    await ref.read(sermonDeleteViewModelProvider(sermon.id).notifier).delete();
+    if (ref.read(sermonDeleteViewModelProvider(sermon.id)).hasError) return;
+    for (final String id in uploads) {
+      try {
+        await datasource.deleteMediaItem(id);
+      } on Object {
+        // Already gone, or the server is unreachable: the sermon is deleted
+        // either way, and the file shows in the TV library to remove there.
+      }
+    }
+    ref.invalidate(mediaServerItemsProvider);
   }
 
   @override
@@ -147,7 +169,7 @@ class SermonsDesktopScreen extends ConsumerWidget {
                   ),
                   DataTableColumnSpec<Sermon>(
                     label: '',
-                    cellBuilder: (s) => RowDeleteButton(onPressed: () => _delete(context, ref, s.id)),
+                    cellBuilder: (s) => RowDeleteButton(onPressed: () => _delete(context, ref, s)),
                   ),
                 ],
               ),

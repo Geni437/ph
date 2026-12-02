@@ -294,3 +294,49 @@ final class RadioNowProvider
 }
 
 String _$radioNowHash() => r'9f0fdfa1d3eeafeeb57371b56d754acddd0f307f';
+
+/// The radio studio's "play next" queue; refreshed every 15 s while watched.
+
+@ProviderFor(radioQueue)
+final radioQueueProvider = RadioQueueProvider._();
+
+/// The radio studio's "play next" queue; refreshed every 15 s while watched.
+
+final class RadioQueueProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<RadioQueueEntry>>,
+          List<RadioQueueEntry>,
+          FutureOr<List<RadioQueueEntry>>
+        >
+    with
+        $FutureModifier<List<RadioQueueEntry>>,
+        $FutureProvider<List<RadioQueueEntry>> {
+  /// The radio studio's "play next" queue; refreshed every 15 s while watched.
+  RadioQueueProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'radioQueueProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$radioQueueHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<RadioQueueEntry>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<RadioQueueEntry>> create(Ref ref) {
+    return radioQueue(ref);
+  }
+}
+
+String _$radioQueueHash() => r'2bcb04c11d154b7e11bdd3f05b8c7ecfebb37933';

@@ -69,16 +69,17 @@ class MediaServerRemoteDataSource {
     String? category,
     String? contentType,
     void Function(double progress)? onProgress,
+    String? replaceItemId,
   }) async {
     final int length = await file.length();
-    final String key = '${file.path}|$length';
+    final String key = '${file.path}|$length|${replaceItemId ?? ''}';
     // Two loops PATCHing one upload would fight over the offset (409s, or
     // interleaved writes), so a file being sent can't be started again.
     if (!_activeUploads.add(key)) {
       throw StateError('This file is already uploading.');
     }
     try {
-      return await _uploadMedia(key, length, file, title, category, contentType, onProgress);
+      return await _uploadMedia(key, length, file, title, category, contentType, onProgress, replaceItemId);
     } finally {
       _activeUploads.remove(key);
     }
@@ -92,14 +93,19 @@ class MediaServerRemoteDataSource {
     String? category,
     String? contentType,
     void Function(double progress)? onProgress,
+    String? replaceItemId,
   ) async {
     _PendingUpload? pending = _pendingUploads[key];
     if (pending == null) {
-      final String mediaItemId = await createMediaItem(
-        title: title,
-        category: category,
-        contentType: contentType,
-      );
+      // Replacing uploads straight into the existing item: same row, title
+      // and schedule slots (server/api swaps the file when it finishes).
+      final String mediaItemId =
+          replaceItemId ??
+          await createMediaItem(
+            title: title,
+            category: category,
+            contentType: contentType,
+          );
       final String uploadUrl = await _createUpload(
         mediaItemId: mediaItemId,
         fileName: file.name,
@@ -240,8 +246,15 @@ class MediaServerRemoteDataSource {
   }
 
   static final RegExp _fileUrlId = RegExp(
-    r'/files/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[A-Za-z0-9]+$',
+    r'/files/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-\d+)?\.[A-Za-z0-9]+$',
   );
+
+  /// The media item behind one of this server's file URLs (what a sermon
+  /// stores), or null for anything else.
+  String? mediaItemIdFromUrl(String? url) {
+    if (url == null || !Env.isMediaServerConfigured || !url.startsWith(_baseUrl)) return null;
+    return _fileUrlId.firstMatch(url)?.group(1);
+  }
 
   /// [url] is what a sermon stores (the original upload). Anything that isn't
   /// one of this server's files plays as-is.
@@ -254,7 +267,13 @@ class MediaServerRemoteDataSource {
     final String? hlsPath = response.data!['hls_path'] as String?;
     final String? status = response.data!['transcode_status'] as String?;
     if (hlsPath != null && status == 'ready') return HostedPlayback(url: '$_baseUrl/$hlsPath');
-    return HostedPlayback(url: url, preparing: status == 'pending' || status == 'processing');
+    // The item's current file: a replaced file has a new name, so the URL the
+    // sermon stored may no longer exist.
+    final String? filePath = response.data!['file_path'] as String?;
+    return HostedPlayback(
+      url: filePath == null ? url : '$_baseUrl/$filePath',
+      preparing: status == 'pending' || status == 'processing',
+    );
   }
 
   Future<List<MediaServerItem>> listMediaItems() async {
@@ -295,6 +314,55 @@ class MediaServerRemoteDataSource {
   Future<void> deleteTvScheduleEntry(String id) async {
     await _dio.delete<void>(
       '$_baseUrl/api/tv/schedule/$id',
+      options: Options(headers: _authHeaders),
+    );
+  }
+
+  /// Rename, describe, or move an item to another type.
+  Future<void> updateMediaItem(String id, {String? title, String? description, String? contentType}) async {
+    await _dio.patch<void>(
+      '$_baseUrl/api/media/$id',
+      data: {'title': ?title, 'description': ?description, 'contentType': ?contentType},
+      options: Options(headers: _authHeaders),
+    );
+  }
+
+  Future<MediaUsage> mediaUsage(String id) async {
+    final response = await _dio.get<Map<String, dynamic>>('$_baseUrl/api/media/$id/usage');
+    return MediaUsage.fromJson(response.data!);
+  }
+
+  /// Deletes the item, its file, and every schedule entry or queued play using it.
+  Future<void> deleteMediaItem(String id) async {
+    await _dio.delete<void>('$_baseUrl/api/media/$id', options: Options(headers: _authHeaders));
+  }
+
+  /// Sets the play order of [ids] (radio rotation, TV filler, jingles).
+  Future<void> setMediaOrder(List<String> ids) async {
+    await _dio.put<void>('$_baseUrl/api/media/order', data: {'ids': ids}, options: Options(headers: _authHeaders));
+  }
+
+  Future<List<RadioQueueEntry>> listRadioQueue() async {
+    final response = await _dio.get<List<dynamic>>('$_baseUrl/api/radio/queue');
+    return response.data!.map((json) => RadioQueueEntry.fromJson(json as Map<String, dynamic>)).toList();
+  }
+
+  Future<void> queueRadioTrack(String mediaItemId) async {
+    await _dio.post<void>(
+      '$_baseUrl/api/radio/queue',
+      data: {'mediaItemId': mediaItemId},
+      options: Options(headers: _authHeaders),
+    );
+  }
+
+  Future<void> removeQueuedRadioTrack(String queueId) async {
+    await _dio.delete<void>('$_baseUrl/api/radio/queue/$queueId', options: Options(headers: _authHeaders));
+  }
+
+  Future<void> setRadioQueueOrder(List<String> queueIds) async {
+    await _dio.put<void>(
+      '$_baseUrl/api/radio/queue/order',
+      data: {'ids': queueIds},
       options: Options(headers: _authHeaders),
     );
   }

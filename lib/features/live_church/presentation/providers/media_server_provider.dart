@@ -42,3 +42,11 @@ Future<RadioNow> radioNow(Ref ref) async {
   ref.onDispose(timer.cancel);
   return ref.watch(mediaServerRemoteDataSourceProvider).getRadioNow();
 }
+
+/// The radio studio's "play next" queue; refreshed every 15 s while watched.
+@riverpod
+Future<List<RadioQueueEntry>> radioQueue(Ref ref) async {
+  final timer = Timer(const Duration(seconds: 15), ref.invalidateSelf);
+  ref.onDispose(timer.cancel);
+  return ref.watch(mediaServerRemoteDataSourceProvider).listRadioQueue();
+}
