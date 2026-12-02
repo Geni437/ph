@@ -82,8 +82,9 @@ void main() {
           liveTvSegmentsProvider.overrideWith((ref) async => const []),
           serviceTimesProvider.overrideWith(
             (ref) async => const [
-              ServiceTime(id: '1', label: 'Sunday Worship', dayOfWeek: 0, startTime: '09:00:00'),
+              ServiceTime(id: '1', label: 'Sunday Worship', dayOfWeek: 0, startTime: '09:00:00', location: 'Main sanctuary'),
               ServiceTime(id: '2', label: 'Midweek Bible Study', dayOfWeek: 3, startTime: '18:30:00'),
+              ServiceTime(id: '3', label: 'Prophetic & Deliverance', dayOfWeek: 5, startTime: '18:00:00'),
             ],
           ),
           courseProgressProvider.overrideWith((ref) => const []),
@@ -110,6 +111,10 @@ void main() {
         final Decoration? d = (e.widget as Ink).decoration;
         if (d is BoxDecoration && d.image != null) await precacheImage(d.image!.image, e);
       }
+      for (final Element e in find.byType(DecoratedBox).evaluate()) {
+        final Decoration d = (e.widget as DecoratedBox).decoration;
+        if (d is BoxDecoration && d.image != null) await precacheImage(d.image!.image, e);
+      }
     });
     await tester.pump(const Duration(milliseconds: 100));
     final RenderRepaintBoundary boundary = tester.renderObject(find.byType(RepaintBoundary).first);
@@ -130,7 +135,7 @@ void main() {
             onTap: (_) {},
             items: const [
               PremiumNavItem(icon: Icons.home, activeIcon: Icons.home, label: 'Home', brand: BrandIcon.church),
-              PremiumNavItem(icon: Icons.tv, activeIcon: Icons.tv, label: 'Messages', brand: BrandIcon.video),
+              PremiumNavItem(icon: Icons.tv, activeIcon: Icons.tv, label: 'Messages', brand: BrandIcon.messages),
               PremiumNavItem(icon: Icons.book, activeIcon: Icons.book, label: 'Bible', brand: BrandIcon.bible),
               PremiumNavItem(icon: Icons.event, activeIcon: Icons.event, label: 'Plans', brand: BrandIcon.studyPlan),
               PremiumNavItem(icon: Icons.favorite, activeIcon: Icons.favorite, label: 'Give', brand: BrandIcon.giving),

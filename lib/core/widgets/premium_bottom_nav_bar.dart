@@ -10,8 +10,8 @@ class PremiumNavItem {
   final IconData activeIcon;
   final String label;
 
-  /// The ministry's illustrated icon for this tab: a flat silhouette when
-  /// idle, the gold glyph when selected. [icon] is used when null.
+  /// The ministry's gold icon for this tab (a little softer when idle; the
+  /// selected tab also gets the pill). [icon] is used when null.
   final BrandIcon? brand;
 }
 
@@ -56,10 +56,10 @@ class PremiumBottomNavBar extends StatelessWidget {
             NavigationDestination(
               icon: item.brand == null
                   ? Icon(item.icon, size: 22, color: scheme.onSurfaceVariant)
-                  : BrandGlyph(item.brand!, size: 26, color: scheme.onSurfaceVariant),
+                  : Opacity(opacity: 0.85, child: BrandGlyph(item.brand!, size: 32)),
               selectedIcon: item.brand == null
                   ? Icon(item.activeIcon, size: 22, color: scheme.onPrimaryContainer)
-                  : BrandGlyph(item.brand!, size: 26),
+                  : BrandGlyph(item.brand!, size: 34),
               label: item.label,
             ),
         ],

@@ -45,7 +45,7 @@ class AppShellScaffold extends ConsumerWidget {
       icon: LucideIcons.monitorPlay,
       activeIcon: LucideIcons.monitorPlay,
       label: 'Messages',
-      brand: BrandIcon.video,
+      brand: BrandIcon.messages,
     ),
     PremiumNavItem(
       icon: LucideIcons.bookOpen,

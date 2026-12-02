@@ -474,7 +474,7 @@ class _WeekRow extends ConsumerWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
     final List<ServiceTime>? services = ref.watch(serviceTimesProvider).value;
-    if (services == null) return const SizedBox(height: 84);
+    if (services == null) return const SizedBox(height: 172);
     if (services.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
@@ -488,79 +488,95 @@ class _WeekRow extends ConsumerWidget {
     final List<ServiceTime> sorted = services.toList()
       ..sort((a, b) => _nextStart(a, now).compareTo(_nextStart(b, now)));
     return SizedBox(
-      height: 84,
+      height: 172,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
         itemCount: sorted.length,
-        separatorBuilder: (context, index) =>
-            const SizedBox(width: AppSpacing.sm),
-        itemBuilder: (context, index) {
-          final ServiceTime s = sorted[index];
-          return Container(
-            width: 236,
-            padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainer,
-              borderRadius: AppRadii.cardSmRadius,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: scheme.primaryContainer,
-                    borderRadius: AppRadii.thumbRadius,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        _days[s.dayOfWeek].substring(0, 3).toUpperCase(),
-                        style: text.labelSmall?.copyWith(
-                          color: scheme.onPrimaryContainer,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      Text(
-                        _time(s.startTime),
-                        style: text.labelLarge?.copyWith(
-                          color: scheme.onPrimaryContainer,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
+        separatorBuilder: (context, index) => const SizedBox(width: AppSpacing.md),
+        itemBuilder: (context, index) => _ServiceCard(service: sorted[index]),
+      ),
+    );
+  }
+}
+
+/// One service as an event card: its illustration on top fading into a
+/// cream panel with the name, and the day and time on a badge.
+class _ServiceCard extends StatelessWidget {
+  const _ServiceCard({required this.service});
+
+  final ServiceTime service;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    const Color ink = AppColors.lightText;
+    final String? location = service.location?.trim();
+    return Semantics(
+      label:
+          '${service.label}, ${_days[service.dayOfWeek]} ${_time(service.startTime)}'
+          '${location == null || location.isEmpty ? '' : ', $location'}',
+      excludeSemantics: true,
+      child: Container(
+        width: 232,
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          borderRadius: AppRadii.cardSmRadius,
+          color: const Color(0xFFF2E9D8),
+          image: DecorationImage(
+            image: AssetImage(CardBackground.forService(service.label).asset),
+            fit: BoxFit.cover,
+            alignment: Alignment.topCenter,
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              left: AppSpacing.sm,
+              top: AppSpacing.sm,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.55),
+                  borderRadius: AppRadii.pillRadius,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm + 2, vertical: 4),
+                  child: Text(
+                    '${_days[service.dayOfWeek].substring(0, 3).toUpperCase()} · ${_time(service.startTime)}',
+                    style: text.labelMedium?.copyWith(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
                 ),
-                const SizedBox(width: AppSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        s.label,
-                        style: text.titleSmall,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      if (s.location?.trim().isNotEmpty ?? false)
-                        Text(
-                          s.location!.trim(),
-                          style: text.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                    ],
-                  ),
-                ),
-              ],
+              ),
             ),
-          );
-        },
+            Positioned(
+              left: AppSpacing.md,
+              right: AppSpacing.md,
+              bottom: AppSpacing.md,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    service.label,
+                    style: text.titleSmall?.copyWith(color: ink, fontWeight: FontWeight.w700),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (location != null && location.isNotEmpty)
+                    Text(
+                      location,
+                      style: text.bodySmall?.copyWith(color: ink.withValues(alpha: 0.72)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

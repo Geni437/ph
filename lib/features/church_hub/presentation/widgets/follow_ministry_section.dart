@@ -1,35 +1,35 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
+import '../../../../core/widgets/brand_art.dart';
 
 /// "Follow the ministry" — 4 social tiles, per design-handoff/
 /// DESIGN_SPEC.md §5.1 and §6 (real ministry URLs).
 class FollowMinistrySection extends StatelessWidget {
   const FollowMinistrySection({super.key});
 
-  // lucide_icons_flutter has no brand/logo icons (by design) — these are
-  // the closest generic stand-ins for each platform.
-  static const List<(IconData, String, String)> _tiles = [
+  // Generic glyphs in the ministry's icon-set style (not the platforms'
+  // logos, which may not be redrawn); the label names each platform.
+  static const List<(BrandIcon, String, String)> _tiles = [
     (
-      LucideIcons.tv,
+      BrandIcon.youtube,
       'YouTube',
       'https://www.youtube.com/@OfficialProphetlincolnchannel',
     ),
     (
-      LucideIcons.thumbsUp,
+      BrandIcon.facebook,
       'Facebook',
       'https://www.facebook.com/ProphetLincolnMinistries/',
     ),
     (
-      LucideIcons.camera,
+      BrandIcon.instagram,
       'Instagram',
       'https://www.instagram.com/prophet.lincoln.ministries/',
     ),
     (
-      LucideIcons.music,
+      BrandIcon.tiktok,
       'TikTok',
       'https://www.tiktok.com/@prophetlincolnministries',
     ),
@@ -48,7 +48,7 @@ class FollowMinistrySection extends StatelessWidget {
 class _Tile extends StatelessWidget {
   const _Tile({required this.icon, required this.label, required this.url});
 
-  final IconData icon;
+  final BrandIcon icon;
   final String label;
   final String url;
 
@@ -66,12 +66,7 @@ class _Tile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs, vertical: AppSpacing.xs),
           child: Column(
             children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(color: scheme.surfaceContainer, shape: BoxShape.circle),
-                child: Icon(icon, size: 22, color: scheme.onSurface),
-              ),
+              BrandTile(icon, size: 60),
               const SizedBox(height: AppSpacing.sm),
               Text(
                 label,

@@ -19,7 +19,13 @@ enum BrandIcon {
   radio,
   spiritFellowship('spirit_fellowship'),
   studyPlan('study_plan'),
-  video
+  video,
+
+  // Follow the ministry: generic glyphs in the set's style (tool/brand_icons).
+  youtube,
+  facebook,
+  instagram,
+  tiktok
   ;
 
   const BrandIcon([this._file]);
@@ -83,7 +89,10 @@ enum CardBackground {
   studyPlan('tile_study_plan'),
   spiritFellowship('spirit_fellowship'),
   community('community_banner'),
-  seedPhoto('photo_seed')
+  seedPhoto('photo_seed'),
+  sundayWorship('event_sunday_worship'),
+  bibleStudy('event_midweek_bible_study'),
+  propheticService('event_prophetic_deliverance')
   ;
 
   const CardBackground(this._file);
@@ -91,6 +100,17 @@ enum CardBackground {
   final String _file;
 
   String get asset => 'assets/backgrounds/$_file.webp';
+
+  /// The event card art for a service, from its name: Bible study, prophetic
+  /// or deliverance services, and worship for everything else.
+  static CardBackground forService(String label) {
+    final String name = label.toLowerCase();
+    if (name.contains('bible') || name.contains('study') || name.contains('midweek')) return bibleStudy;
+    if (name.contains('prophet') || name.contains('deliver') || name.contains('prayer') || name.contains('healing')) {
+      return propheticService;
+    }
+    return sundayWorship;
+  }
 }
 
 /// A card drawn on one of the [CardBackground]s, clipped to the card radius.
