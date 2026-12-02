@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { config } from './config.js';
 import { redact } from './redact.js';
+import { CartWriter, PCM_RATE } from './cart.js';
 
 // The radio station: one continuous audio publish to media-relay for the whole
 // life of the service, the same design as server/tv's channel (see its
@@ -58,11 +59,27 @@ function feederArgs(segment: Segment, offsetSeconds: number): string[] {
     if (segment.seekSeconds > 0) args.push('-ss', segment.seekSeconds.toFixed(3));
     args.push('-i', segment.input);
   }
+  // Even loudness between tracks, sermons and live microphones.
+  const loudness = 'loudnorm=I=-16:TP=-1.5:LRA=11';
+  if (segment.live) {
+    // The cartwall's input: raw PCM on pipe:3, silent until a jingle fires,
+    // mixed under the live source (cart.ts).
+    args.push('-f', 's16le', '-ar', String(PCM_RATE), '-ac', '2', '-thread_queue_size', '64', '-i', 'pipe:3');
+    args.push(
+      '-filter_complex',
+      // Both inputs restart their clocks at zero: the live stream's timestamps
+      // carry on from wherever its publish began, and amix would otherwise
+      // drop the cart's samples as already past.
+      `[0:a:0]aresample=async=1000,asetpts=N/SR/TB[live];[1:a]asetpts=N/SR/TB[cart];` +
+        `[live][cart]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,${loudness}[out]`,
+      '-map', '[out]',
+    );
+  } else {
+    args.push('-map', '0:a:0', '-af', `aresample=async=1000,${loudness}`);
+  }
   args.push(
-    '-map', '0:a:0', '-vn',
+    '-vn',
     ...(Number.isFinite(segment.maxSeconds) ? ['-t', segment.maxSeconds.toFixed(3)] : []),
-    // Even loudness between tracks, sermons and live microphones.
-    '-af', 'aresample=async=1000,loudnorm=I=-16:TP=-1.5:LRA=11',
     '-c:a', 'aac', '-ar', String(SAMPLE_RATE), '-ac', '2', '-b:a', `${config.audioKbps}k`,
     '-muxdelay', '0', '-muxpreload', '0',
     '-output_ts_offset', offsetSeconds.toFixed(3),
@@ -78,6 +95,8 @@ export class Channel {
   private t0 = 0;
   private offset = 0;
   private readonly cutFeeders = new WeakSet<ChildProcess>();
+  /** The cartwall input of the live feeder now on air; null otherwise. */
+  cart: CartWriter | null = null;
 
   start(): void {
     const url = `${config.relayRtmpBase}${config.streamPath}${signedQuery(config.streamPath)}`;
@@ -136,11 +155,13 @@ export class Channel {
     if (!sink) return Promise.resolve({ ok: false, playedSeconds: 0 });
     return new Promise((resolve) => {
       const feeder = spawn(config.ffmpegPath, feederArgs(segment, this.offset), {
-        stdio: ['pipe', 'pipe', 'pipe'],
+        // pipe:3 is the cartwall input of a live feeder.
+        stdio: segment.live ? ['pipe', 'pipe', 'pipe', 'pipe'] : ['pipe', 'pipe', 'pipe'],
         windowsHide: true,
       });
       feeder.stdin!.on('error', () => {});
       this.feeder = feeder;
+      this.cart = segment.live ? new CartWriter(feeder.stdio[3] as import('node:stream').Writable) : null;
 
       let lastUs = 0;
       feeder.stderr!.on('data', (chunk: Buffer) => {
@@ -155,7 +176,11 @@ export class Channel {
 
       feeder.on('close', (code, signal) => {
         feeder.stdout!.unpipe(sink.stdin!);
-        if (this.feeder === feeder) this.feeder = null;
+        if (this.feeder === feeder) {
+          this.feeder = null;
+          this.cart?.stop();
+          this.cart = null;
+        }
         const played = lastUs / 1e6;
         const cut = this.cutFeeders.has(feeder);
         const hardKilled = signal !== null || (cut && code !== 0);

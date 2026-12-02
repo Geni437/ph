@@ -111,6 +111,20 @@ export async function removeQueued(queueId: string): Promise<void> {
   await pool.query(`delete from radio_queue where id = $1`, [queueId]);
 }
 
+/** A ready file to play on the cartwall (any type; jingles are the usual). */
+export async function findJingle(mediaItemId: string): Promise<Track | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(mediaItemId)) return null;
+  const { rows } = await pool.query<{ id: string; title: string; file_path: string; duration_seconds: number | null }>(
+    `select id, title, file_path, duration_seconds from media_items
+     where id = $1 and status = 'ready' and file_path is not null`,
+    [mediaItemId],
+  );
+  const row = rows[0];
+  return row
+    ? { mediaItemId: row.id, title: row.title, absolutePath: join(config.mediaStorageDir, row.file_path), durationSeconds: row.duration_seconds }
+    : null;
+}
+
 export async function followStudio(): Promise<boolean> {
   const { rows } = await pool.query<{ follow_studio: boolean }>(`select follow_studio from radio_settings where id = 1`);
   return rows[0]?.follow_studio ?? false;

@@ -141,6 +141,32 @@ export async function radioRoutes(app: FastifyInstance) {
     return reply.code(204).send();
   });
 
+  // The cartwall, relayed to server/radio's local control port (not public).
+  const radioControl = process.env.RADIO_CONTROL_URL ?? 'http://127.0.0.1:8003';
+  const relay = async (path: string, init: RequestInit, reply: import('fastify').FastifyReply) => {
+    try {
+      const res = await fetch(`${radioControl}${path}`, init);
+      return reply.code(res.status).send(await res.json());
+    } catch {
+      return reply.code(503).send({ error: "The radio station isn't running." });
+    }
+  };
+  app.get('/api/radio/cart', async (_request, reply) => relay('/cart', { method: 'GET' }, reply));
+  app.post<{ Body: { mediaItemId?: string } }>('/api/radio/cart', async (request, reply) => {
+    if (rejectUnlessAuthorized(request, reply)) return;
+    const id = request.body?.mediaItemId;
+    if (!id || !UUID_RE.test(id)) return reply.code(400).send({ error: 'mediaItemId is required' });
+    return relay('/cart', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mediaItemId: id }),
+    }, reply);
+  });
+  app.post('/api/radio/cart/stop', async (request, reply) => {
+    if (rejectUnlessAuthorized(request, reply)) return;
+    return relay('/cart/stop', { method: 'POST' }, reply);
+  });
+
   app.put<{ Body: { followStudio?: boolean } }>('/api/radio/settings', async (request, reply) => {
     if (rejectUnlessAuthorized(request, reply)) return;
     if (typeof request.body?.followStudio !== 'boolean') {

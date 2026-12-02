@@ -2,8 +2,10 @@ import Fastify from 'fastify';
 import { Channel, type Segment } from './channel.js';
 import { config } from './config.js';
 import { flvUrl, isPublishing } from './live.js';
+import { decodeJingle } from './cart.js';
 import { probe } from './probe.js';
 import {
+  findJingle,
   followStudio,
   loadOccurrences,
   loadRotation,
@@ -300,6 +302,28 @@ async function main(): Promise<void> {
     upNext,
     hlsPath: `/hls${config.streamPath}/index.m3u8`,
   }));
+  // The cartwall (called by server/api, which checks the admin's token): play a
+  // jingle over whatever is live now, or stop it.
+  app.get('/cart', async () => ({ live: channel.cart !== null, playing: channel.cart?.now ?? null }));
+  app.post<{ Body: { mediaItemId?: string } }>('/cart', async (request, reply) => {
+    const cart = channel.cart;
+    if (!cart) return reply.code(409).send({ error: 'Jingles play over a live broadcast; nothing is live right now.' });
+    const jingle = request.body?.mediaItemId ? await findJingle(request.body.mediaItemId) : null;
+    if (!jingle) return reply.code(404).send({ error: 'That jingle is not on the server.' });
+    try {
+      cart.play(jingle.title, await decodeJingle(jingle.mediaItemId, jingle.absolutePath));
+    } catch (error) {
+      console.error('[radio] jingle failed to decode', error);
+      return reply.code(422).send({ error: "That file couldn't be played." });
+    }
+    console.log(`[radio] cart: ${jingle.title}`);
+    return { playing: cart.now };
+  });
+  app.post('/cart/stop', async () => {
+    channel.cart?.stopJingle();
+    return { playing: null };
+  });
+
   await app.listen({ port: config.statusPort, host: '0.0.0.0' });
   console.log(`[radio] status endpoint on :${config.statusPort}/status`);
 
