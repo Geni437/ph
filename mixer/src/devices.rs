@@ -39,6 +39,11 @@ impl DeviceStore {
         Self { path, devices }
     }
 
+    /// The folder the engine keeps its files in.
+    pub fn dir(&self) -> PathBuf {
+        self.path.parent().map(Path::to_path_buf).unwrap_or_default()
+    }
+
     fn save(&self) {
         let tmp = self.path.with_extension("json.tmp");
         if let Ok(json) = serde_json::to_vec_pretty(&self.devices) {

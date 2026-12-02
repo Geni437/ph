@@ -27,6 +27,7 @@ class StudioSession {
     this.notice,
     this.requestingLive = false,
     this.hlsUrl,
+    this.localDevices,
   });
 
   final EngineStatus engine;
@@ -49,6 +50,9 @@ class StudioSession {
   /// What members watch while live; set by Go Live.
   final String? hlsUrl;
 
+  /// The PC's capture devices, once `listLocalDevices` has answered.
+  final LocalCaptureDevices? localDevices;
+
   StudioSession copyWith({
     EngineStatus? engine,
     String? engineMessage,
@@ -57,6 +61,8 @@ class StudioSession {
     String? notice,
     bool? requestingLive,
     String? hlsUrl,
+    LocalCaptureDevices? localDevices,
+    bool clearLocalDevices = false,
     bool clearEngineMessage = false,
     bool clearPairing = false,
     bool clearNotice = false,
@@ -69,6 +75,7 @@ class StudioSession {
       notice: clearNotice ? null : (notice ?? this.notice),
       requestingLive: requestingLive ?? this.requestingLive,
       hlsUrl: hlsUrl ?? this.hlsUrl,
+      localDevices: clearLocalDevices ? null : (localDevices ?? this.localDevices),
     );
   }
 }
@@ -168,6 +175,8 @@ class StudioController extends _$StudioController {
         ref.read(studioFramesProvider.notifier).put(frame);
       case MixerPairedEvent(:final pairing):
         state = state.copyWith(pairing: pairing);
+      case MixerLocalDevicesEvent(:final devices):
+        state = state.copyWith(localDevices: devices);
       case MixerNeedRtmpUrlEvent():
         if (_wantLive) unawaited(_sendFreshPublishUrl());
       case MixerAckEvent(:final ok, :final error):
@@ -240,6 +249,23 @@ class StudioController extends _$StudioController {
   void pairDevice(String name) => _send({'type': 'pairDevice', 'name': name});
 
   void revokeDevice(String deviceId) => _send({'type': 'revokeDevice', 'deviceId': deviceId});
+
+  /// Asks the engine for the PC's cameras, capture cards and microphones;
+  /// the answer lands in [StudioSession.localDevices].
+  void listLocalDevices() {
+    state = state.copyWith(clearLocalDevices: true);
+    _send({'type': 'listLocalDevices'});
+  }
+
+  /// Adds a USB camera or capture card on this PC as a camera.
+  void addLocalCamera({required String name, required String videoPath, String? audioId}) => _send({
+    'type': 'addLocalCamera',
+    'name': name,
+    'videoPath': videoPath,
+    'audioId': ?audioId,
+  });
+
+  void removeLocalCamera(String deviceId) => _send({'type': 'removeLocalCamera', 'deviceId': deviceId});
 
   void previewFrames(int fps) => _send({'type': 'previewFrames', 'fps': fps});
 

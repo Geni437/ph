@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,28 +11,92 @@ import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
 import '../../domain/entities/bible_books.dart';
+import '../../domain/entities/scripture_passage.dart';
 import '../providers/bible_reader_provider.dart';
+import '../providers/tts_narration_controller.dart';
+import '../providers/tts_narration_state.dart';
 import '../widgets/highlightable_verse_text.dart';
+import '../widgets/tts_control_bar.dart';
 
 /// One chapter of the standalone Bible reader — real verse text via
 /// [bibleChapterProvider], reusing `HighlightableVerseText` so a verse
 /// highlighted/noted here is the same one shown from Bible Study's
 /// Scripture step.
-class BibleChapterScreen extends ConsumerWidget {
-  const BibleChapterScreen({required this.book, required this.chapter, super.key});
+///
+/// Listen reads the chapter aloud (its title, then verse by verse) and
+/// carries on into the next chapter when it finishes, like an audio Bible.
+class BibleChapterScreen extends ConsumerStatefulWidget {
+  const BibleChapterScreen({
+    required this.book,
+    required this.chapter,
+    this.autoplay = false,
+    super.key,
+  });
 
   final String book;
   final int chapter;
 
+  /// Start reading aloud as soon as the text loads (set when the previous
+  /// chapter's reading ran into this one).
+  final bool autoplay;
+
+  @override
+  ConsumerState<BibleChapterScreen> createState() => _BibleChapterScreenState();
+}
+
+class _BibleChapterScreenState extends ConsumerState<BibleChapterScreen> {
+  bool _autoplayDone = false;
+
+  String get book => widget.book;
+  int get chapter => widget.chapter;
   int get _chapterCount => bibleBooks.firstWhere((b) => b.$1 == book).$2;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  void initState() {
+    super.initState();
+    // Opening a chapter by hand stops a reading still going from the last one.
+    if (!widget.autoplay) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted)
+          unawaited(ref.read(ttsNarrationControllerProvider.notifier).stop());
+      });
+    }
+  }
+
+  List<String> _segments(ScripturePassage passage) => [
+    '$book, chapter $chapter.',
+    for (final verse in passage.verses) verse.text,
+  ];
+
+  @override
+  Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme textTheme = Theme.of(context).textTheme;
     final asyncPassage = ref.watch(bibleChapterProvider(book, chapter));
     final bool hasPrevious = chapter > 1;
     final bool hasNext = chapter < _chapterCount;
+    final List<String>? segments = asyncPassage.whenOrNull(data: _segments);
+
+    // A reading that ran to the end of this chapter carries on into the next.
+    ref.listen(ttsNarrationControllerProvider, (previous, next) {
+      final bool finished =
+          previous?.status == TtsPlaybackStatus.speaking &&
+          next.status == TtsPlaybackStatus.idle &&
+          next.segments.isNotEmpty;
+      if (finished && hasNext && listEquals(next.segments, segments)) {
+        context.pushReplacement(
+          AppRoutes.bibleChapter(book, chapter + 1),
+          extra: true,
+        );
+      }
+    });
+    if (widget.autoplay && !_autoplayDone && segments != null) {
+      _autoplayDone = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted)
+          ref.read(ttsNarrationControllerProvider.notifier).start(segments);
+      });
+    }
 
     return PremiumScaffold(
       title: '$book $chapter',
@@ -40,13 +107,20 @@ class BibleChapterScreen extends ConsumerWidget {
               Expanded(
                 child: asyncPassage.when(
                   data: (passage) => SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.xl),
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.xl,
+                      AppSpacing.sm,
+                      AppSpacing.xl,
+                      AppSpacing.xl,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         for (final verse in passage.verses)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpacing.xs,
+                            ),
                             child: HighlightableVerseText(
                               book: book,
                               chapter: chapter,
@@ -55,7 +129,9 @@ class BibleChapterScreen extends ConsumerWidget {
                           ),
                         const SizedBox(height: AppSpacing.lg),
                         Text(
-                          passage.translationName.isEmpty ? 'Text from bible-api.com' : passage.translationName,
+                          passage.translationName.isEmpty
+                              ? 'Text from bible-api.com'
+                              : passage.translationName,
                           style: textTheme.labelSmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -63,7 +139,8 @@ class BibleChapterScreen extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  loading: () => const Center(child: CircularProgressIndicator()),
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
                   error: (error, stackTrace) => Center(
                     child: Padding(
                       padding: const EdgeInsets.all(AppSpacing.xxl),
@@ -90,6 +167,16 @@ class BibleChapterScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+              if (segments != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.lg,
+                    0,
+                    AppSpacing.lg,
+                    AppSpacing.sm,
+                  ),
+                  child: TtsControlBar(segments: segments),
+                ),
               _ChapterBar(
                 book: book,
                 chapter: chapter,
@@ -129,15 +216,24 @@ class _ChapterBar extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surface,
-        border: Border(top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6))),
+        border: Border(
+          top: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.6)),
+        ),
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.sm),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
         child: Row(
           children: [
             IconButton.filledTonal(
               tooltip: 'Previous chapter',
-              onPressed: hasPrevious ? () => context.pushReplacement(AppRoutes.bibleChapter(book, chapter - 1)) : null,
+              onPressed: hasPrevious
+                  ? () => context.pushReplacement(
+                      AppRoutes.bibleChapter(book, chapter - 1),
+                    )
+                  : null,
               icon: const Icon(LucideIcons.chevronLeft),
             ),
             Expanded(
@@ -152,7 +248,11 @@ class _ChapterBar extends StatelessWidget {
             ),
             IconButton.filledTonal(
               tooltip: 'Next chapter',
-              onPressed: hasNext ? () => context.pushReplacement(AppRoutes.bibleChapter(book, chapter + 1)) : null,
+              onPressed: hasNext
+                  ? () => context.pushReplacement(
+                      AppRoutes.bibleChapter(book, chapter + 1),
+                    )
+                  : null,
               icon: const Icon(LucideIcons.chevronRight),
             ),
           ],

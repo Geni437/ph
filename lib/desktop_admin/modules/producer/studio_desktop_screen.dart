@@ -1074,7 +1074,7 @@ class _Multiview extends ConsumerWidget {
               ),
               const SizedBox(height: 4),
               Text(
-                'Choose “Add camera” below and scan the code with the Awaken Camera app.',
+                'Add a phone camera, or a USB camera or capture card plugged into this PC, from Cameras below.',
                 style: text.bodyMedium?.copyWith(color: AppColors.studioMuted),
               ),
             ],
@@ -1175,17 +1175,33 @@ class _CameraTile extends ConsumerWidget {
                     ),
                     // One centred message, not the no-signal icon behind it.
                     if (!camera.connected)
-                      const Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.link_off, color: AppColors.studioWarn, size: 20),
-                            SizedBox(height: 4),
-                            Text(
-                              'Disconnected',
-                              style: TextStyle(color: AppColors.studioWarn, fontWeight: FontWeight.w700),
-                            ),
-                          ],
+                      Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                camera.isLocal ? Icons.usb_off : Icons.link_off,
+                                color: AppColors.studioWarn,
+                                size: 20,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                camera.isLocal ? (camera.error ?? 'Starting…') : 'Disconnected',
+                                textAlign: TextAlign.center,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(color: AppColors.studioWarn, fontWeight: FontWeight.w700),
+                              ),
+                              if (camera.isLocal && camera.error != null)
+                                const Text(
+                                  'Plug it back in; it reconnects by itself.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: AppColors.studioMuted, fontSize: 11),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     // Audio meter on the right edge: green, amber near clipping.
@@ -1237,13 +1253,30 @@ class _CameraTile extends ConsumerWidget {
                         ),
                         const SizedBox(width: 6),
                       ],
-                      Text(
-                        camera.tier == 'high' ? 'HQ' : 'LQ',
-                        style: text.labelSmall?.copyWith(
-                          color: camera.tier == 'high' ? AppColors.railAccent : AppColors.studioMuted,
-                          fontWeight: FontWeight.w800,
+                      if (camera.isLocal) ...[
+                        Text(
+                          'USB',
+                          style: text.labelSmall?.copyWith(
+                            color: AppColors.studioMuted,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                      ),
+                        IconButton(
+                          tooltip: 'Remove ${camera.name}',
+                          visualDensity: VisualDensity.compact,
+                          iconSize: 16,
+                          color: AppColors.studioMuted,
+                          icon: const Icon(Icons.close),
+                          onPressed: () => _confirmRemove(context, ref),
+                        ),
+                      ] else
+                        Text(
+                          camera.tier == 'high' ? 'HQ' : 'LQ',
+                          style: text.labelSmall?.copyWith(
+                            color: camera.tier == 'high' ? AppColors.railAccent : AppColors.studioMuted,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                     ],
                   ),
                 ),
@@ -1252,6 +1285,186 @@ class _CameraTile extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+extension on _CameraTile {
+  Future<void> _confirmRemove(BuildContext context, WidgetRef ref) async {
+    final bool? remove = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove “${camera.name}”?'),
+        content: Text(
+          isProgram
+              ? 'It is on Program now; the output goes to black until you choose another camera.'
+              : 'You can add it again from Cameras at any time.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Remove')),
+        ],
+      ),
+    );
+    if (remove ?? false) ref.read(studioControllerProvider.notifier).removeLocalCamera(camera.deviceId);
+  }
+}
+
+/// Adds a USB camera or capture card on this PC: pick the video device and,
+/// optionally, where its sound comes from (a capture card's own audio, a USB
+/// microphone, or none), then name it.
+class _LocalCameraDialog extends ConsumerStatefulWidget {
+  const _LocalCameraDialog();
+
+  @override
+  ConsumerState<_LocalCameraDialog> createState() => _LocalCameraDialogState();
+}
+
+class _LocalCameraDialogState extends ConsumerState<_LocalCameraDialog> {
+  final TextEditingController _name = TextEditingController();
+  LocalCaptureDevice? _video;
+  String? _audioId;
+  bool _audioTouched = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  /// A capture card's sound device usually shares a word with its video
+  /// device ("USB3 Video" / "Digital Audio Interface (USB3 Video)").
+  String? _matchingAudio(LocalCaptureDevice video, List<LocalCaptureDevice> audio) {
+    const generic = {'video', 'camera', 'usb', 'device', 'capture', 'audio', 'hd', 'the', 'and'};
+    final Set<String> words = video.name
+        .toLowerCase()
+        .split(RegExp('[^a-z0-9]+'))
+        .where((w) => w.length > 2 && !generic.contains(w))
+        .toSet();
+    for (final LocalCaptureDevice a in audio) {
+      final String name = a.name.toLowerCase();
+      if (words.any(name.contains)) return a.id;
+    }
+    return null;
+  }
+
+  void _pickVideo(LocalCaptureDevice video, LocalCaptureDevices devices) {
+    setState(() {
+      _video = video;
+      _name.text = video.name.replaceAll(RegExp(r'\s*\(.*\)$'), '');
+      if (!_audioTouched) _audioId = _matchingAudio(video, devices.audio);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final LocalCaptureDevices? devices = ref.watch(
+      studioControllerProvider.select((s) => s.localDevices),
+    );
+    final List<String> taken = [
+      for (final MixerCamera c in ref.watch(studioControllerProvider.select((s) => s.mixer?.cameras ?? const <MixerCamera>[])))
+        if (c.isLocal) c.name,
+    ];
+    final TextTheme text = Theme.of(context).textTheme;
+    if (devices != null && _video == null && devices.video.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _video == null) _pickVideo(devices.video.first, devices);
+      });
+    }
+
+    return AlertDialog(
+      title: const Text('Add a USB camera or capture card'),
+      content: SizedBox(
+        width: 440,
+        child: devices == null
+            ? const Padding(
+                padding: EdgeInsets.symmetric(vertical: 24),
+                child: Row(
+                  children: [
+                    SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+                    SizedBox(width: 12),
+                    Text('Looking for cameras on this PC…'),
+                  ],
+                ),
+              )
+            : devices.video.isEmpty
+            ? Text(
+                'No camera or capture card found. Plug it into this PC (a USB 3 port for capture cards), '
+                'wait a few seconds, then try again.',
+                style: text.bodyMedium,
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DropdownButtonFormField<LocalCaptureDevice>(
+                    initialValue: _video,
+                    isExpanded: true,
+                    decoration: const InputDecoration(labelText: 'Camera or capture card'),
+                    items: [
+                      for (final LocalCaptureDevice v in devices.video)
+                        DropdownMenuItem(value: v, child: Text(v.name, overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (v) => v == null ? null : _pickVideo(v, devices),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  DropdownButtonFormField<String?>(
+                    key: ValueKey(_video?.id),
+                    initialValue: _audioId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Sound',
+                      helperText: 'A capture card’s own sound is usually listed under the same name.',
+                    ),
+                    items: [
+                      const DropdownMenuItem<String?>(child: Text('No sound from this camera')),
+                      for (final LocalCaptureDevice a in devices.audio)
+                        DropdownMenuItem<String?>(value: a.id, child: Text(a.name, overflow: TextOverflow.ellipsis)),
+                    ],
+                    onChanged: (id) => setState(() {
+                      _audioId = id;
+                      _audioTouched = true;
+                    }),
+                  ),
+                  const SizedBox(height: AppSpacing.md),
+                  TextField(
+                    controller: _name,
+                    decoration: const InputDecoration(labelText: 'Name, e.g. Pulpit or Wide'),
+                  ),
+                  if (taken.isNotEmpty) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'Already added: ${taken.join(', ')}',
+                      style: text.bodySmall?.copyWith(color: AppColors.studioMuted),
+                    ),
+                  ],
+                ],
+              ),
+      ),
+      actions: [
+        if (devices != null)
+          TextButton(
+            onPressed: () {
+              setState(() => _video = null);
+              ref.read(studioControllerProvider.notifier).listLocalDevices();
+            },
+            child: const Text('Search again'),
+          ),
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: _video == null
+              ? null
+              : () {
+                  ref.read(studioControllerProvider.notifier).addLocalCamera(
+                    name: _name.text.trim().isEmpty ? _video!.name : _name.text.trim(),
+                    videoPath: _video!.id,
+                    audioId: _audioId,
+                  );
+                  Navigator.of(context).pop();
+                },
+          child: const Text('Add camera'),
+        ),
+      ],
     );
   }
 }
@@ -1324,6 +1537,14 @@ class _ConsoleState extends ConsumerState<_Console> {
     if (name != null && name.trim().isNotEmpty) {
       ref.read(studioControllerProvider.notifier).pairDevice(name.trim());
     }
+  }
+
+  Future<void> _addLocalCamera() async {
+    ref.read(studioControllerProvider.notifier).listLocalDevices();
+    await showDialog<void>(
+      context: context,
+      builder: (context) => const _LocalCameraDialog(),
+    );
   }
 
   @override
@@ -1435,15 +1656,21 @@ class _ConsoleState extends ConsumerState<_Console> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 _ConsoleButton(
-                  label: 'Add camera',
+                  label: 'Phone camera',
                   icon: Icons.qr_code_2,
                   filled: true,
                   onPressed: () => _addCamera(mixer.cameras.length),
                 ),
                 const SizedBox(height: AppSpacing.sm),
+                _ConsoleButton(
+                  label: 'USB / capture card',
+                  icon: Icons.videocam_outlined,
+                  onPressed: _addLocalCamera,
+                ),
+                const SizedBox(height: AppSpacing.sm),
                 Flexible(
                   child: Text(
-                    'Phones on the same Wi-Fi scan the code in Awaken Camera.',
+                    'Phones scan a code in Awaken Camera. USB cameras and capture cards plug into this PC.',
                     overflow: TextOverflow.fade,
                     style: text.bodySmall?.copyWith(
                       color: AppColors.studioMuted,

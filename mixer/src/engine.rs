@@ -96,6 +96,10 @@ pub struct Inner {
     pub social: Social,
     pub ticker: Ticker,
     pub transition_gen: u64,
+    /// USB cameras and capture cards on this PC (see local.rs).
+    pub local: crate::local::LocalStore,
+    /// Why a local camera isn't running, and when to try it again.
+    pub local_retry: HashMap<String, (String, Instant)>,
 }
 
 /// A full-screen title: a large centred line and an optional smaller one.
@@ -484,6 +488,8 @@ impl Engine {
                 title: TitleCard::default(),
                 social: Social::default(),
                 ticker: Ticker::default(),
+                local: crate::local::LocalStore::load(&devices.dir()),
+                local_retry: HashMap::new(),
             }),
             admin: Mutex::new(None),
             devices: Mutex::new(devices),
@@ -582,6 +588,7 @@ impl Engine {
                 if let Some(id) = camera_id_from_path(&path) {
                     eprintln!("[mixer] camera {id} pipeline error: {} ({path})", err.error());
                     self.kick_camera(&id, "camera stream error");
+                    self.local_stopped(&id, &err.error().to_string());
                 } else {
                     eprintln!("[mixer] pipeline error: {} ({path}) {:?}", err.error(), err.debug());
                 }
@@ -614,7 +621,8 @@ impl Engine {
         }
     }
 
-    fn per_second(&self) {
+    fn per_second(self: &Arc<Self>) {
+        self.retry_local_cameras();
         {
             let mut inner = self.inner.lock().unwrap();
             let program = inner.program.clone();
@@ -727,6 +735,19 @@ impl Engine {
                 "tempC": cam.and_then(|c| c.temp_c),
                 "thermal": cam.and_then(|c| c.thermal.clone()),
                 "kbps": cam.map(|c| c.kbps).unwrap_or(0),
+                "audioLevelDb": cam.and_then(|c| c.audio_level_db),
+                "stats": cam.map(|c| c.last_stats.clone()),
+            }));
+        }
+        for local in &inner.local.cameras {
+            let cam = inner.cameras.get(&local.id);
+            cameras.push(json!({
+                "deviceId": local.id,
+                "name": local.name,
+                "kind": "local",
+                "connected": cam.is_some(),
+                "error": if cam.is_none() { inner.local_retry.get(&local.id).map(|(why, _)| why.clone()) } else { None },
+                "hasAudio": local.audio_id.is_some(),
                 "audioLevelDb": cam.and_then(|c| c.audio_level_db),
                 "stats": cam.map(|c| c.last_stats.clone()),
             }));
@@ -919,6 +940,136 @@ impl Engine {
             let _ = cam.tx.try_send(Message::Close(None));
             self.teardown_camera(cam);
             self.apply();
+        }
+    }
+
+    // ---------------- local cameras (USB / capture cards) ----------------
+
+    pub fn add_local_camera(self: &Arc<Self>, name: &str, video_path: &str, audio_id: Option<String>) -> String {
+        let cam = {
+            let mut inner = self.inner.lock().unwrap();
+            let cam = crate::local::LocalCamera {
+                id: inner.local.next_id(),
+                name: name.to_string(),
+                video_path: video_path.to_string(),
+                audio_id,
+            };
+            inner.local.cameras.push(cam.clone());
+            inner.local.save();
+            cam
+        };
+        self.start_local(&cam);
+        self.send_state();
+        cam.id
+    }
+
+    pub fn remove_local_camera(&self, id: &str) -> bool {
+        let removed = {
+            let mut inner = self.inner.lock().unwrap();
+            let before = inner.local.cameras.len();
+            inner.local.cameras.retain(|c| c.id != id);
+            inner.local_retry.remove(id);
+            let removed = inner.local.cameras.len() != before;
+            if removed {
+                inner.local.save();
+                if inner.program.as_deref() == Some(id) {
+                    inner.program = None;
+                }
+                if inner.preview.as_deref() == Some(id) {
+                    inner.preview = None;
+                }
+            }
+            removed
+        };
+        if removed {
+            self.kick_camera(id, "removed");
+            self.send_state();
+        }
+        removed
+    }
+
+    /// Starts every local camera that isn't running and is due a try:
+    /// on engine start, and every few seconds after one stops (unplugged,
+    /// in use by another app), so plugging it back in brings it back.
+    fn retry_local_cameras(self: &Arc<Self>) {
+        let due: Vec<crate::local::LocalCamera> = {
+            let inner = self.inner.lock().unwrap();
+            let now = Instant::now();
+            inner
+                .local
+                .cameras
+                .iter()
+                .filter(|c| !inner.cameras.contains_key(&c.id))
+                .filter(|c| inner.local_retry.get(&c.id).is_none_or(|(_, at)| *at <= now))
+                .cloned()
+                .collect()
+        };
+        for cam in due {
+            self.start_local(&cam);
+        }
+    }
+
+    fn start_local(self: &Arc<Self>, local: &crate::local::LocalCamera) {
+        if let Err(e) = self.try_start_local(local) {
+            eprintln!("[mixer] local camera {} ({}): {e}", local.id, local.name);
+            self.kick_camera(&local.id, "failed to start");
+            self.local_stopped(&local.id, &e);
+        }
+    }
+
+    fn try_start_local(self: &Arc<Self>, local: &crate::local::LocalCamera) -> Result<(), String> {
+        self.kick_camera(&local.id, "restarting");
+        let conn_id = self.next_id();
+        let stats = Arc::new(CamStats::default());
+        let (bin, audio) = crate::local::build(self, local, conn_id, stats.clone())?;
+        // No network link: tally and tier messages are simply dropped.
+        let (tx, _rx) = mpsc::channel(1);
+        self.inner.lock().unwrap().cameras.insert(
+            local.id.clone(),
+            Camera {
+                conn_id,
+                name: local.name.clone(),
+                bin: bin.clone(),
+                comp_pad: None,
+                amix_pad: None,
+                tx,
+                sent_tier: None,
+                sent_tally: None,
+                reported_tier: None,
+                battery_pct: None,
+                temp_c: None,
+                thermal: None,
+                stats,
+                last_stats: Value::Null,
+                kbps: 0,
+                audio_level_db: None,
+                last_tile: None,
+                monitor_rate: None,
+            },
+        );
+        self.inner.lock().unwrap().local_retry.remove(&local.id);
+        self.pipeline.add(&bin).map_err(|e| e.to_string())?;
+        if let Some(audio) = audio {
+            self.camera_pad_ready(&local.id, conn_id, &audio, false)?;
+        }
+        bin.sync_state_with_parent().map_err(|e| e.to_string())?;
+        eprintln!("[mixer] local camera {} ({}) started", local.id, local.name);
+        self.apply();
+        Ok(())
+    }
+
+    /// Records why a local camera stopped; it is tried again in 5 s.
+    fn local_stopped(&self, id: &str, why: &str) {
+        let mut inner = self.inner.lock().unwrap();
+        if inner.local.cameras.iter().any(|c| c.id == id) {
+            let why = if why.contains("busy") || why.contains("in use") {
+                "In use by another app".to_string()
+            } else if why.contains("not found") || why.contains("Could not") || why.contains("failed to start") {
+                "Not connected".to_string()
+            } else {
+                why.to_string()
+            };
+            inner.local_retry.insert(id.to_string(), (why, Instant::now() + std::time::Duration::from_secs(5)));
         }
     }
 

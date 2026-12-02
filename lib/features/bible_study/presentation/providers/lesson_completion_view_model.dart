@@ -18,7 +18,16 @@ class LessonCompletionViewModel extends _$LessonCompletionViewModel {
 
   Future<void> setCompleted({required bool completed}) async {
     state = const AsyncLoading();
-    final userId = ref.read(currentUserIdProvider);
+    final String userId;
+    try {
+      userId = ref.read(currentUserIdProvider);
+    } on Object catch (error, stackTrace) {
+      // Not signed in (a guest, or a sign-in that has lapsed): nothing to
+      // save against. Must still leave the loading state, or the caller's
+      // button spins forever.
+      state = AsyncError(error, stackTrace);
+      return;
+    }
     final repository = ref.read(bibleStudyRepositoryProvider);
     final result = await repository.setLessonCompleted(
       userId: userId,

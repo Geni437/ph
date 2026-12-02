@@ -143,6 +143,25 @@ fn build_video(
 ) -> Result<gst::Pad, String> {
     let parse = make("h264parse")?;
     let dec = make("d3d11h264dec")?;
+    count_buffers(demux_pad, cam_stats, |s| &s.demuxed);
+    count_buffers(&dec.static_pad("src").unwrap(), cam_stats, |s| &s.decoded);
+    let ghost = finish_video(bin, &[&parse, &dec], engine, id, conn_id, cam_stats)?;
+    demux_pad.link(&parse.static_pad("sink").unwrap()).map_err(|e| format!("{e:?}"))?;
+    Ok(ghost)
+}
+
+/// Everything after a camera's decoder, shared by phones and local devices:
+/// `head` (already producing D3D11 video) -> tee -> the compositor queue,
+/// plus the multiview/preview JPEG tile. Returns the bin's `video_out` pad;
+/// the caller links its source into `head[0]`.
+pub fn finish_video(
+    bin: &gst::Bin,
+    head: &[&gst::Element],
+    engine: &Weak<Engine>,
+    id: &str,
+    conn_id: u64,
+    cam_stats: &Arc<CamStats>,
+) -> Result<gst::Pad, String> {
     let tee = make("tee")?;
     tee.set_property("allow-not-linked", true);
     let mix_q = make("queue")?;
@@ -171,7 +190,8 @@ fn build_video(
     let t_jq = crate::engine::jitter_queue()?;
     let t_sink = make("appsink")?;
 
-    let main = [&parse, &dec, &tee];
+    let mut main: Vec<&gst::Element> = head.to_vec();
+    main.push(&tee);
     let tile = [&t_q, &t_rate, &t_rate_caps, &t_conv, &t_size, &t_down, &t_vc, &t_jpeg, &t_jq, &t_sink];
     add_and_link(bin, &main)?;
     bin.add(&mix_q).map_err(|e| e.to_string())?;
@@ -197,8 +217,6 @@ fn build_video(
             .build(),
     );
 
-    count_buffers(&demux_pad, cam_stats, |s| &s.demuxed);
-    count_buffers(&dec.static_pad("src").unwrap(), cam_stats, |s| &s.decoded);
     {
         let st = cam_stats.clone();
         let weak_q = mix_q.downgrade();
@@ -220,13 +238,20 @@ fn build_video(
     sync_all(&tile)?;
     mix_q.sync_state_with_parent().map_err(|e| e.to_string())?;
     sync_all(&main)?;
-    demux_pad.link(&parse.static_pad("sink").unwrap()).map_err(|e| format!("{e:?}"))?;
     ghost(bin, &mix_q.static_pad("src").unwrap(), "video_out")
 }
 
 fn build_audio(bin: &gst::Bin, demux_pad: &gst::Pad, id: &str) -> Result<gst::Pad, String> {
     let parse = make("aacparse")?;
     let dec = make("avdec_aac")?;
+    let ghost = finish_audio(bin, &[&parse, &dec], id)?;
+    demux_pad.link(&parse.static_pad("sink").unwrap()).map_err(|e| format!("{e:?}"))?;
+    Ok(ghost)
+}
+
+/// Everything after a camera's audio decoder, shared by phones and local
+/// devices: convert to the mix format, meter it, and expose `audio_out`.
+pub fn finish_audio(bin: &gst::Bin, head: &[&gst::Element], id: &str) -> Result<gst::Pad, String> {
     let conv = make("audioconvert")?;
     let res = make("audioresample")?;
     let caps = make("capsfilter")?;
@@ -236,9 +261,9 @@ fn build_audio(bin: &gst::Bin, demux_pad: &gst::Pad, id: &str) -> Result<gst::Pa
     level.set_property("post-messages", true);
     let q = make("queue")?;
     q.set_property_from_str("leaky", "downstream");
-    let chain = [&parse, &dec, &conv, &res, &caps, &level, &q];
+    let mut chain: Vec<&gst::Element> = head.to_vec();
+    chain.extend([&conv, &res, &caps, &level, &q]);
     add_and_link(bin, &chain)?;
     sync_all(&chain)?;
-    demux_pad.link(&parse.static_pad("sink").unwrap()).map_err(|e| format!("{e:?}"))?;
     ghost(bin, &q.static_pad("src").unwrap(), "audio_out")
 }

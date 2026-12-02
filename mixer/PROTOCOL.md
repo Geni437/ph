@@ -77,6 +77,14 @@ All graphics are drawn with no background box: text has an outline and shadow in
   with a `paired` message.
 - `{"type":"revokeDevice","deviceId":"..."}`: the engine also closes that camera's
   open socket, so the revoke takes effect at once, not on the camera's next reconnect.
+- `{"type":"listLocalDevices"}`: the engine replies with `localDevices`, the video
+  capture devices (USB cameras, HDMI/SDI capture cards) and sound inputs on this PC.
+- `{"type":"addLocalCamera","name":"Wide","videoPath":"<path>","audioId":"<id>|null"}`:
+  adds one of those as a camera (`deviceId` `local-<n>`). It is remembered in
+  `local_cameras.json` and started again with the engine. If it stops (unplugged, in
+  use by another app) the engine retries every 5 s, so plugging it back in brings it
+  back.
+- `{"type":"removeLocalCamera","deviceId":"local-1"}`
 - `{"type":"previewFrames","fps":30}`: monitor frame rate (0 = off, at most 30). Program
   and Preview frames come at this rate; camera tiles at no more than 5 fps. The
   engine releases monitor frames at their presentation time (about 0.4 s behind
@@ -86,6 +94,8 @@ All graphics are drawn with no background box: text has an outline and shadow in
 - `{"type":"ack","id":"...","ok":true,"error":null}`
 - `{"type":"paired","name":"Camera 3","token":"<token>","url":"ws://192.168.178.68:9000/camera?token=<token>"}`.
   The admin app shows `url` as a QR code for the camera app to scan.
+- `{"type":"localDevices","video":[{"name":"USB3 Video","path":"<Media Foundation device path>"}],
+  "audio":[{"name":"Digital Audio Interface (USB3 Video)","id":"{0.0.1.00000000}.{...}"}]}`
 - `{"type":"needRtmpUrl"}`: the publish dropped; the admin replies with a fresh `goLive`.
 - `{"type":"hello","engine":"kingdom_mixer","version":"0.1.0"}`: the first message on
   every control connection, immediately followed by a full `state`.
@@ -94,7 +104,9 @@ All graphics are drawn with no background box: text has an outline and shadow in
   {"type":"state",
    "cameras":[{"deviceId":"...","name":"Camera 1","connected":true,"tier":"low",
                "batteryPct":81,"tempC":34.5,"kbps":510,"audioLevelDb":-18.0,
-               "stats":{...}}],
+               "stats":{...}},
+              {"deviceId":"local-1","name":"Wide","kind":"local","connected":false,
+               "error":"Not connected","hasAudio":true,"audioLevelDb":null,"stats":null}],
    "program":"<deviceId|null>","preview":"<deviceId|null>",
    "fadeToBlack":false,"lowerThird":{"visible":false,"title":"","subtitle":"","color":"#FFFFFF"},
    "logo":{…},"title":{…},"ticker":{…},"social":{…},

@@ -4,6 +4,7 @@
 mod camera;
 mod devices;
 mod engine;
+mod local;
 mod output;
 mod server;
 mod stats;

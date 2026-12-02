@@ -85,7 +85,8 @@ class TtsNarrationController extends Notifier<TtsNarrationState> {
 
   Future<void> stop() async {
     await _engine.stop();
-    state = const TtsNarrationState();
+    // Keeps the member's chosen speed.
+    state = TtsNarrationState(rate: state.rate);
   }
 
   Future<void> setRate(double rate) async {
@@ -94,7 +95,9 @@ class TtsNarrationController extends Notifier<TtsNarrationState> {
   }
 }
 
-final ttsNarrationControllerProvider =
-    NotifierProvider<TtsNarrationController, TtsNarrationState>(
+/// Auto-disposed: reading aloud stops once no screen shows its controls.
+final NotifierProvider<TtsNarrationController, TtsNarrationState>
+    ttsNarrationControllerProvider =
+    NotifierProvider.autoDispose<TtsNarrationController, TtsNarrationState>(
       TtsNarrationController.new,
     );

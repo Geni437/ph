@@ -189,6 +189,8 @@ GoRouter appRouter(Ref ref) {
                           chapter: int.parse(
                             state.pathParameters['chapter']!,
                           ),
+                          // Audio reading carried on from the chapter before.
+                          autoplay: state.extra == true,
                         ),
                       ),
                     ],

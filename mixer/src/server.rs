@@ -321,6 +321,29 @@ fn handle_command(engine: &Arc<Engine>, typ: &str, cmd: &Value) -> Option<Result
             }
             None => Err("deviceId is required".into()),
         },
+        "listLocalDevices" => {
+            // Device enumeration can take a moment; keep it off the socket task.
+            let engine = engine.clone();
+            tokio::task::spawn_blocking(move || {
+                let mut list = crate::local::list_devices();
+                list["type"] = json!("localDevices");
+                engine.send_admin_json(list);
+            });
+            Ok(())
+        }
+        "addLocalCamera" => match s("videoPath") {
+            Some(path) => {
+                let name = s("name").filter(|n| !n.trim().is_empty()).unwrap_or_else(|| "USB camera".into());
+                let audio = s("audioId").filter(|a| !a.is_empty());
+                engine.add_local_camera(&name, &path, audio);
+                Ok(())
+            }
+            None => Err("videoPath is required".into()),
+        },
+        "removeLocalCamera" => match s("deviceId") {
+            Some(id) => engine.remove_local_camera(&id).then_some(()).ok_or_else(|| "no such camera".into()),
+            None => Err("deviceId is required".into()),
+        },
         "previewFrames" => {
             engine.set_monitor_fps(cmd.get("fps").and_then(Value::as_u64).unwrap_or(5) as u32);
             Ok(())

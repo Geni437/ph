@@ -88,4 +88,41 @@ void main() {
     container.dispose();
     await tester.pump();
   });
+
+  testWidgets(
+    'setCompleted with no signed-in member ends in AsyncError, never stuck '
+    'loading',
+    (tester) async {
+      final fakeRepository = FakeBibleStudyRepository();
+      final container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          bibleStudyRepositoryProvider.overrideWithValue(fakeRepository),
+          currentUserIdProvider.overrideWith(
+            (ref) => throw const Failure.unexpected(
+              message: 'No signed-in user.',
+            ),
+          ),
+        ],
+      )..listen(lessonCompletionViewModelProvider(testLesson1.id), (_, _) {});
+      addTearDown(container.dispose);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const SizedBox(),
+        ),
+      );
+
+      await container
+          .read(lessonCompletionViewModelProvider(testLesson1.id).notifier)
+          .setCompleted(completed: true);
+
+      final state = container.read(
+        lessonCompletionViewModelProvider(testLesson1.id),
+      );
+      expect(state.isLoading, isFalse);
+      expect(state.hasError, isTrue);
+      expect(fakeRepository.lastCompletionArgs, isNull);
+    },
+  );
 }

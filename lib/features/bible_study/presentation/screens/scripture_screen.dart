@@ -2,14 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/error/failure.dart';
-import '../../../../core/error/failure_message.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
+import '../../../auth/domain/entities/auth_status.dart';
+import '../../../auth/presentation/providers/auth_state_provider.dart';
 import '../../domain/entities/scripture_passage.dart';
 import '../../domain/utils/scripture_reference.dart';
 import '../providers/lesson_completion_view_model.dart';
@@ -66,18 +66,22 @@ class _ScriptureScreenState extends ConsumerState<ScriptureScreen> {
         .setCompleted(completed: true);
     if (!mounted) return;
 
+    // The day is finished either way: the member always leaves the reading.
+    // If their progress couldn't be saved, they're told, not held here.
     final state = ref.read(
       lessonCompletionViewModelProvider(widget.args.lesson.id),
     );
     if (state.hasError) {
-      final Object error = state.error!;
-      final String message = error is Failure
-          ? failureMessage(error)
-          : 'Could not save your progress. Please try again.';
+      final bool signedOut =
+          ref.read(authStateChangesProvider).value
+              is! AuthStatusAuthenticated;
+      final String message = signedOut
+          ? 'Sign in to keep track of the days you have finished.'
+          : 'Your progress for this day could not be saved. '
+                'Mark it as done from the plan when you are back online.';
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(message)));
-      return;
     }
 
     // Go straight to the plan detail screen rather than popping N times —

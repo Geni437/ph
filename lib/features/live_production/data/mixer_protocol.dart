@@ -14,6 +14,9 @@ class MixerCamera {
     this.tempC,
     this.kbps,
     this.audioLevelDb,
+    this.isLocal = false,
+    this.error,
+    this.hasAudio = true,
   });
 
   factory MixerCamera.fromJson(Map<String, dynamic> json) => MixerCamera(
@@ -25,7 +28,19 @@ class MixerCamera {
     tempC: (json['tempC'] as num?)?.toDouble(),
     kbps: (json['kbps'] as num?)?.toInt(),
     audioLevelDb: (json['audioLevelDb'] as num?)?.toDouble(),
+    isLocal: json['kind'] == 'local',
+    error: json['error'] as String?,
+    hasAudio: (json['hasAudio'] as bool?) ?? true,
   );
+
+  /// A USB camera or capture card plugged into this PC, not a phone.
+  final bool isLocal;
+
+  /// Why a local camera isn't running (unplugged, in use by another app).
+  final String? error;
+
+  /// Whether a local camera was added with a sound source.
+  final bool hasAudio;
 
   final String deviceId;
   final String name;
@@ -258,6 +273,34 @@ class MixerTicker {
   /// 1 slow, 2 normal, 3 fast.
   final int speed;
   final String color;
+}
+
+/// A capture device on this PC, as listed by `listLocalDevices`.
+class LocalCaptureDevice {
+  const LocalCaptureDevice({required this.name, required this.id});
+
+  final String name;
+
+  /// The video device's path, or the audio device's id.
+  final String id;
+}
+
+/// The PC's video and audio capture devices (USB cameras, capture cards,
+/// microphones).
+class LocalCaptureDevices {
+  const LocalCaptureDevices({required this.video, required this.audio});
+
+  factory LocalCaptureDevices.fromJson(Map<String, dynamic> json) {
+    List<LocalCaptureDevice> read(String list, String idKey) => [
+      for (final Object? item in (json[list] as List<Object?>?) ?? const [])
+        if (item is Map && item[idKey] is String)
+          LocalCaptureDevice(name: (item['name'] as String?) ?? 'Device', id: item[idKey] as String),
+    ];
+    return LocalCaptureDevices(video: read('video', 'path'), audio: read('audio', 'id'));
+  }
+
+  final List<LocalCaptureDevice> video;
+  final List<LocalCaptureDevice> audio;
 }
 
 /// A device the engine just paired; [url] is shown as a QR code for the camera app.

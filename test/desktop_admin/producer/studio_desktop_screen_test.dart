@@ -22,6 +22,22 @@ class _RecordingStudio extends StudioController {
   @override
   Future<void> start() async => calls.add('start');
 
+  /// What `listLocalDevices` "finds".
+  LocalCaptureDevices localFound = const LocalCaptureDevices(video: [], audio: []);
+
+  @override
+  void listLocalDevices() {
+    calls.add('listLocalDevices');
+    state = state.copyWith(localDevices: localFound);
+  }
+
+  @override
+  void addLocalCamera({required String name, required String videoPath, String? audioId}) =>
+      calls.add('addLocalCamera:$name:$videoPath:$audioId');
+
+  @override
+  void removeLocalCamera(String deviceId) => calls.add('removeLocalCamera:$deviceId');
+
   @override
   void setPreview(String deviceId) => calls.add('setPreview:$deviceId');
 
@@ -131,7 +147,58 @@ void main() {
   testWidgets('no cameras shows how to add one', (tester) async {
     await pump(tester, _connected());
     expect(find.text('No cameras yet'), findsOneWidget);
-    expect(find.text('Add camera'), findsOneWidget);
+    expect(find.text('Phone camera'), findsOneWidget);
+    expect(find.text('USB / capture card'), findsOneWidget);
+  });
+
+  group('USB cameras and capture cards', () {
+    testWidgets('adding one picks the device, its matching sound and a name', (tester) async {
+      final studio = await pump(tester, _connected());
+      studio.localFound = const LocalCaptureDevices(
+        video: [
+          LocalCaptureDevice(name: 'USB3 Video', id: 'video-path-1'),
+          LocalCaptureDevice(name: 'Integrated Camera', id: 'video-path-2'),
+        ],
+        audio: [
+          LocalCaptureDevice(name: 'Microphone Array (Realtek(R) Audio)', id: 'audio-1'),
+          LocalCaptureDevice(name: 'Digital Audio Interface (USB3 Video)', id: 'audio-2'),
+        ],
+      );
+      await tester.tap(find.text('USB / capture card'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add a USB camera or capture card'), findsOneWidget);
+      expect(find.text('Digital Audio Interface (USB3 Video)'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Add camera'));
+      await tester.pumpAndSettle();
+      expect(studio.calls, containsAllInOrder(['listLocalDevices', 'addLocalCamera:USB3 Video:video-path-1:audio-2']));
+    });
+
+    testWidgets('nothing plugged in says what to do', (tester) async {
+      await pump(tester, _connected());
+      await tester.tap(find.text('USB / capture card'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('No camera or capture card found'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Add camera'), findsOneWidget);
+    });
+
+    testWidgets('an unplugged one says so and can be removed', (tester) async {
+      final studio = await pump(
+        tester,
+        _connected(
+          cameras: [
+            camera('cam-a', 'Pulpit'),
+            {'deviceId': 'local-1', 'name': 'Wide', 'kind': 'local', 'connected': false, 'error': 'Not connected', 'hasAudio': true},
+          ],
+        ),
+      );
+      expect(find.text('Not connected'), findsOneWidget);
+      expect(find.text('USB'), findsOneWidget);
+      await tester.tap(find.byTooltip('Remove Wide'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
+      expect(studio.calls, contains('removeLocalCamera:local-1'));
+    });
   });
 
   testWidgets('a missing engine says so, with a retry', (tester) async {

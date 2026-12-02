@@ -35,6 +35,11 @@ class MixerPairedEvent extends MixerEvent {
   final MixerPairing pairing;
 }
 
+class MixerLocalDevicesEvent extends MixerEvent {
+  const MixerLocalDevicesEvent(this.devices);
+  final LocalCaptureDevices devices;
+}
+
 class MixerNeedRtmpUrlEvent extends MixerEvent {
   const MixerNeedRtmpUrlEvent();
 }
@@ -115,6 +120,8 @@ class MixerEngineClient {
             token: (json['token'] as String?) ?? '',
             url: (json['url'] as String?) ?? '',
           )));
+        case 'localDevices':
+          _events.add(MixerLocalDevicesEvent(LocalCaptureDevices.fromJson(json)));
         case 'needRtmpUrl':
           _events.add(const MixerNeedRtmpUrlEvent());
         case 'ack':
