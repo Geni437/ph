@@ -9,7 +9,11 @@ Giving runs on Google Play Billing (Apple's equivalent to follow once an Apple D
 - `verify-google-purchase` — verifies a purchase/subscription against Google's own record (never trusts the client's own "it succeeded" report), acknowledges it (required within 3 days or Google auto-refunds it), and records the `gifts`/`recurring_gifts` row. Idempotent — safe to call more than once for the same purchase.
 - `cancel-google-subscription` — cancels a member's own recurring gift. Stops auto-renewal at the end of the current billing period; does not revoke access or refund immediately.
 
-**Known limitation**: `verify-google-purchase` records the *first* charge of a subscription. Every renewal after that needs Google Play's **Real-time Developer Notifications** (a Pub/Sub topic Google pushes subscription lifecycle events to) wired up to produce a new `gifts` row automatically each billing cycle — not yet built. `recurring_gifts.status` stays accurate via `cancel-google-subscription`, but ongoing per-cycle `gifts` history rows for a subscription won't appear without RTDN.
+- `google-play-notifications` — receives Google Play's **Real-time Developer Notifications** through a Google Cloud Pub/Sub push subscription. Records every renewal of a weekly/monthly gift as its own `gifts` row (re-checked with Google first), keeps `recurring_gifts.status` in step (on hold/paused → `paused`; canceled/revoked/expired → `canceled`; renewed/recovered/restarted → `active`), and marks a refunded charge `refunded`. Deployed with **verify_jwt off** (Pub/Sub can't send a Supabase sign-in); it checks `?token=<RTDN_SHARED_SECRET>` instead. The full push URL is kept in `env/rtdn.json` (gitignored).
+
+Each gift is one Google **order** (`gifts.store_order_id`, unique; renewals add `..0`, `..1`, ...). A subscription keeps one purchase token for life, so `store_purchase_token` is only an index on `gifts`.
+
+Amounts are recorded in USD from the product id (`gift_monthly_500` → $5.00), the church's list price, so fund totals add up in one currency; Google converts local prices and pays out in the merchant currency.
 
 ## Google Play Console + service account setup (do this first)
 
@@ -24,6 +28,13 @@ Giving runs on Google Play Billing (Apple's equivalent to follow once an Apple D
 
 3. **Download its JSON key** and pull two values out of it: `client_email` and `private_key`.
 
+## Renewals: Real-time Developer Notifications (Google Cloud + Play Console)
+
+1. Google Cloud Console (the project linked to Play Console) → enable **Google Play Android Developer API** and **Cloud Pub/Sub API**.
+2. Pub/Sub → create a topic, e.g. `play-giving`. On the topic, add principal `google-play-developer-notifications@system.gserviceaccount.com` with role **Pub/Sub Publisher**.
+3. On the topic, create a **push** subscription whose endpoint is the URL in `env/rtdn.json` (`.../functions/v1/google-play-notifications?token=...`).
+4. Play Console → the app → Monetize with Play → **Monetization setup** → Real-time developer notifications: topic `projects/<gcp-project-id>/topics/play-giving`, notifications for **subscriptions and voided purchases**. Press **Send test notification**; the function answers `{"ok":"test"}`.
+
 ## Required secrets
 
 Set via `supabase secrets set`, never committed to the repo:
@@ -32,6 +43,7 @@ Set via `supabase secrets set`, never committed to the repo:
 GOOGLE_SERVICE_ACCOUNT_EMAIL=...@....iam.gserviceaccount.com
 GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n
 GOOGLE_PLAY_PACKAGE_NAME=com.kingdomplatform.kingdom_platform
+RTDN_SHARED_SECRET=...   (random; also in the push URL, env/rtdn.json)
 AGORA_APP_ID=...
 AGORA_APP_CERTIFICATE=...
 ```
@@ -54,6 +66,7 @@ AGORA_APP_CERTIFICATE=...
 
 ```
 supabase functions deploy verify-google-purchase
+supabase functions deploy google-play-notifications --no-verify-jwt
 supabase functions deploy cancel-google-subscription
 supabase functions deploy mint-agora-token
 ```

@@ -36,7 +36,7 @@ class GivingPurchaseController extends Notifier<GivingPurchaseState> {
   StreamSubscription<List<PurchaseDetails>>? _subscription;
   StreamSubscription<AuthState>? _authSubscription;
   String? _pendingFundId;
-  GivingFrequency? _pendingFrequency;
+  String? _pendingProductId;
   bool _retrying = false;
 
   static const UnconfirmedGiftStore _store = UnconfirmedGiftStore();
@@ -99,7 +99,7 @@ class GivingPurchaseController extends Notifier<GivingPurchaseState> {
     }
 
     _pendingFundId = fundId;
-    _pendingFrequency = frequency;
+    _pendingProductId = productId;
 
     // Google keeps this with the purchase (its obfuscated account id), so
     // the fund can be recovered from the purchase itself if this app is
@@ -187,10 +187,17 @@ class GivingPurchaseController extends Notifier<GivingPurchaseState> {
     PurchaseDetails purchase, {
     required bool interactive,
   }) async {
-    final GivingFrequency? frequency =
-        _pendingFrequency ??
-        GivingProductCatalog.frequencyOf(purchase.productID);
-    final String? fundId = _pendingFundId ?? _fundIdStoredWith(purchase);
+    // Everything comes from the purchase itself, except the fund of the
+    // purchase this device just started (in case Google didn't keep it). A
+    // restored purchase never borrows the fund of one in progress.
+    final GivingFrequency? frequency = GivingProductCatalog.frequencyOf(
+      purchase.productID,
+    );
+    final bool isPendingPurchase =
+        interactive && purchase.productID == _pendingProductId;
+    final String? fundId =
+        _fundIdStoredWith(purchase) ??
+        (isPendingPurchase ? _pendingFundId : null);
     if (frequency == null || fundId == null) {
       // Not one of our gift products, or a purchase made before the fund
       // was stored with it. Left unacknowledged rather than recorded
@@ -206,8 +213,10 @@ class GivingPurchaseController extends Notifier<GivingPurchaseState> {
       }
       return;
     }
-    _pendingFundId = null;
-    _pendingFrequency = null;
+    if (isPendingPurchase) {
+      _pendingFundId = null;
+      _pendingProductId = null;
+    }
 
     final gift = UnconfirmedGift(
       productId: purchase.productID,
@@ -273,10 +282,17 @@ class GivingPurchaseController extends Notifier<GivingPurchaseState> {
       AppLogger.warning(
         'verify-google-purchase ${error.status}: ${error.details}',
       );
+      // These answers will never change for this purchase (unknown product
+      // or fund, wrong fund, someone else's purchase): stop retrying it.
+      final bool permanent = const {400, 403, 404, 409}.contains(error.status);
+      if (permanent) await _store.remove(gift.purchaseToken);
       if (interactive) {
         state = GivingPurchaseState(
           status: GivingPurchaseStatus.error,
           errorMessage: switch (error.status) {
+            _ when permanent =>
+              'We could not record this gift. Please contact the church '
+                  'office so it can be added to your giving history.',
             401 => _signInAgainMessage,
             402 =>
               'Google has not confirmed this payment yet. If you were '

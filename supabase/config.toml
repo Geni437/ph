@@ -22,3 +22,8 @@ site_url = "http://localhost:3000"
 [auth.email]
 enable_signup = true
 enable_confirmations = false
+
+# Google Play pushes renewal notifications through Pub/Sub, which cannot send
+# a Supabase sign-in; the function checks its own shared secret instead.
+[functions.google-play-notifications]
+verify_jwt = false
