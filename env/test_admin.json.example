@@ -1,0 +1,6 @@
+{
+  "_note": "Copy to env/test_admin.json (gitignored) and fill in the shared test admin login. Ask the project owner for the real values.",
+  "email": "testadmin@example.test",
+  "password": "<password>",
+  "role": "admin"
+}

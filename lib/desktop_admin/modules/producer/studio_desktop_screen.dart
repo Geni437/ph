@@ -13,6 +13,7 @@ import '../../../core/theming/app_spacing.dart';
 import '../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../features/live_production/data/mixer_protocol.dart';
 import '../../../features/live_production/presentation/providers/studio_controller.dart';
+import '../../widgets/control_room_theme.dart';
 
 part 'studio_graphics_panel.dart';
 
@@ -39,59 +40,6 @@ final Map<LogicalKeyboardKey, int> _digitKeys = {
 
 const Color _pgm = AppColors.tallyProgram;
 const Color _pvw = AppColors.tallyPreview;
-
-/// The control room is always dark, whatever the app theme: it's used in a
-/// dim booth during the service, where a bright screen glares and pictures
-/// are judged against black.
-ThemeData _controlRoomTheme(ThemeData base) {
-  final ColorScheme scheme = base.colorScheme.copyWith(
-    brightness: Brightness.dark,
-    surface: AppColors.studioPanel,
-    onSurface: AppColors.studioInk,
-    onSurfaceVariant: AppColors.studioMuted,
-    surfaceContainerLowest: AppColors.studioGround,
-    surfaceContainerLow: AppColors.studioPanel,
-    surfaceContainer: AppColors.studioPanel,
-    surfaceContainerHigh: AppColors.studioRaised,
-    surfaceContainerHighest: AppColors.studioRaised,
-    outline: AppColors.studioMuted,
-    outlineVariant: AppColors.studioLine,
-    primary: AppColors.railAccent,
-    onPrimary: AppColors.studioGround,
-    secondary: AppColors.studioInk,
-    error: _pgm,
-  );
-  return base.copyWith(
-    brightness: Brightness.dark,
-    colorScheme: scheme,
-    scaffoldBackgroundColor: AppColors.studioGround,
-    textTheme: base.textTheme.apply(
-      bodyColor: AppColors.studioInk,
-      displayColor: AppColors.studioInk,
-    ),
-    iconTheme: const IconThemeData(color: AppColors.studioMuted),
-    dividerColor: AppColors.studioLine,
-    inputDecorationTheme: const InputDecorationTheme(
-      isDense: true,
-      filled: true,
-      fillColor: AppColors.studioRaised,
-      labelStyle: TextStyle(color: AppColors.studioMuted),
-      hintStyle: TextStyle(color: AppColors.studioMuted),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(8)),
-        borderSide: BorderSide(color: AppColors.studioLine),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(8)),
-        borderSide: BorderSide(color: AppColors.studioLine),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(8)),
-        borderSide: BorderSide(color: AppColors.railAccent, width: 1.5),
-      ),
-    ),
-  );
-}
 
 /// The producer's control room for live services: status bar with Go Live,
 /// Preview / transitions / Program, the camera multiview, and the console
@@ -189,7 +137,7 @@ class _StudioDesktopScreenState extends ConsumerState<StudioDesktopScreen> {
     };
 
     return Theme(
-      data: _controlRoomTheme(Theme.of(context)),
+      data: controlRoomTheme(Theme.of(context)),
       child: ColoredBox(
         color: AppColors.studioGround,
         child: Focus(

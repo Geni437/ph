@@ -367,6 +367,27 @@ class MediaServerRemoteDataSource {
     );
   }
 
+  /// The cartwall: whether something is live (jingles only play over a live
+  /// broadcast) and which jingle is playing, if any.
+  Future<({bool live, String? playing})> getRadioCart() async {
+    final response = await _dio.get<Map<String, dynamic>>('$_baseUrl/api/radio/cart');
+    final Map<String, dynamic> data = response.data!;
+    return (live: (data['live'] as bool?) ?? false, playing: data['playing'] as String?);
+  }
+
+  /// Plays the jingle [mediaItemId] over the live broadcast, at once.
+  Future<void> fireJingle(String mediaItemId) async {
+    await _dio.post<void>(
+      '$_baseUrl/api/radio/cart',
+      data: {'mediaItemId': mediaItemId},
+      options: Options(headers: _authHeaders),
+    );
+  }
+
+  Future<void> stopJingle() async {
+    await _dio.post<void>('$_baseUrl/api/radio/cart/stop', options: Options(headers: _authHeaders));
+  }
+
   Future<List<RadioScheduleEntry>> listRadioSchedule() async {
     final response = await _dio.get<List<dynamic>>('$_baseUrl/api/radio/schedule');
     return response.data!
