@@ -324,7 +324,9 @@ async function main(): Promise<void> {
     return { playing: null };
   });
 
-  await app.listen({ port: config.statusPort, host: '0.0.0.0' });
+  // Local only: POST /cart and /cart/stop have no auth of their own; the API
+  // (same machine) checks the admin's token and relays to them.
+  await app.listen({ port: config.statusPort, host: '127.0.0.1' });
   console.log(`[radio] status endpoint on :${config.statusPort}/status`);
 
   await runStation();
