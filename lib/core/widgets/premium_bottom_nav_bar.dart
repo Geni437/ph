@@ -1,12 +1,18 @@
 import 'package:flutter/material.dart';
 
+import 'brand_art.dart';
+
 /// One destination in a [PremiumBottomNavBar].
 class PremiumNavItem {
-  const PremiumNavItem({required this.icon, required this.activeIcon, required this.label});
+  const PremiumNavItem({required this.icon, required this.activeIcon, required this.label, this.brand});
 
   final IconData icon;
   final IconData activeIcon;
   final String label;
+
+  /// The ministry's illustrated icon for this tab: a flat silhouette when
+  /// idle, the gold glyph when selected. [icon] is used when null.
+  final BrandIcon? brand;
 }
 
 /// The app's bottom tab bar: Material 3's navigation bar (pill indicator on
@@ -48,8 +54,12 @@ class PremiumBottomNavBar extends StatelessWidget {
         destinations: [
           for (final item in items)
             NavigationDestination(
-              icon: Icon(item.icon, size: 22, color: scheme.onSurfaceVariant),
-              selectedIcon: Icon(item.activeIcon, size: 22, color: scheme.onPrimaryContainer),
+              icon: item.brand == null
+                  ? Icon(item.icon, size: 22, color: scheme.onSurfaceVariant)
+                  : BrandGlyph(item.brand!, size: 26, color: scheme.onSurfaceVariant),
+              selectedIcon: item.brand == null
+                  ? Icon(item.activeIcon, size: 22, color: scheme.onPrimaryContainer)
+                  : BrandGlyph(item.brand!, size: 26),
               label: item.label,
             ),
         ],

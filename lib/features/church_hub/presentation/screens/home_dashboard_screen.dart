@@ -8,6 +8,7 @@ import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
+import '../../../../core/widgets/brand_art.dart';
 import '../../../bible_study/domain/entities/course_progress.dart';
 import '../../../bible_study/presentation/providers/course_progress_provider.dart';
 import '../../../live_church/presentation/widgets/continue_watching_row.dart';
@@ -20,7 +21,15 @@ import '../providers/live_tv_segments_provider.dart';
 import '../providers/service_times_provider.dart';
 import '../widgets/follow_ministry_section.dart';
 
-const List<String> _days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const List<String> _days = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
 String _time(String raw) {
   final List<String> parts = raw.split(':');
@@ -32,7 +41,9 @@ DateTime _nextStart(ServiceTime service, DateTime now) {
   final List<String> parts = service.startTime.split(':');
   final int hour = int.tryParse(parts[0]) ?? 0;
   final int minute = parts.length > 1 ? int.tryParse(parts[1]) ?? 0 : 0;
-  final int target = service.dayOfWeek == 0 ? DateTime.sunday : service.dayOfWeek;
+  final int target = service.dayOfWeek == 0
+      ? DateTime.sunday
+      : service.dayOfWeek;
   final int ahead = (target - now.weekday + 7) % 7;
   DateTime start = DateTime(now.year, now.month, now.day + ahead, hour, minute);
   if (start.isBefore(now)) start = start.add(const Duration(days: 7));
@@ -79,7 +90,10 @@ class HomeDashboardScreen extends ConsumerWidget {
         onRefresh: () => _refresh(ref),
         child: ListView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.only(top: AppSpacing.md, bottom: AppSpacing.xxxl),
+          padding: const EdgeInsets.only(
+            top: AppSpacing.md,
+            bottom: AppSpacing.xxxl,
+          ),
           children: [
             const _Gutter(child: _HomeHeader()),
             const SizedBox(height: AppSpacing.xl),
@@ -94,7 +108,10 @@ class HomeDashboardScreen extends ConsumerWidget {
             const _Gutter(child: _SectionTitle('This week')),
             const SizedBox(height: AppSpacing.md),
             const _WeekRow(),
-            ContinueWatchingRow(onTapSermon: (sermonId) => context.push(AppRoutes.sermonDetail(sermonId))),
+            ContinueWatchingRow(
+              onTapSermon: (sermonId) =>
+                  context.push(AppRoutes.sermonDetail(sermonId)),
+            ),
             const SizedBox(height: AppSpacing.xxxl),
             const _Gutter(child: _SectionTitle('Grow this week')),
             const SizedBox(height: AppSpacing.md),
@@ -130,7 +147,10 @@ class _SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     header: true,
-    child: Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20)),
+    child: Text(
+      title,
+      style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 20),
+    ),
   );
 }
 
@@ -141,12 +161,25 @@ class _HomeHeader extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
-    final String? name = ref.watch(currentProfileProvider).value?.displayName.trim();
-    final String? avatarUrl = ref.watch(currentProfileProvider).value?.avatarUrl;
+    final String? name = ref
+        .watch(currentProfileProvider)
+        .value
+        ?.displayName
+        .trim();
+    final String? avatarUrl = ref
+        .watch(currentProfileProvider)
+        .value
+        ?.avatarUrl;
     final int hour = DateTime.now().hour;
-    final String greeting = hour < 12 ? 'Good morning' : (hour < 17 ? 'Good afternoon' : 'Good evening');
-    final String firstName = (name == null || name.isEmpty) ? '' : name.split(RegExp(r'\s+')).first;
-    final String initials = firstName.isEmpty ? '' : firstName.substring(0, 1).toUpperCase();
+    final String greeting = hour < 12
+        ? 'Good morning'
+        : (hour < 17 ? 'Good afternoon' : 'Good evening');
+    final String firstName = (name == null || name.isEmpty)
+        ? ''
+        : name.split(RegExp(r'\s+')).first;
+    final String initials = firstName.isEmpty
+        ? ''
+        : firstName.substring(0, 1).toUpperCase();
 
     return Row(
       children: [
@@ -159,10 +192,21 @@ class _HomeHeader extends ConsumerWidget {
             child: CircleAvatar(
               radius: 24,
               backgroundColor: scheme.primaryContainer,
-              foregroundImage: avatarUrl == null ? null : NetworkImage(avatarUrl),
+              foregroundImage: avatarUrl == null
+                  ? null
+                  : NetworkImage(avatarUrl),
               child: initials.isEmpty
-                  ? Icon(LucideIcons.user, size: 22, color: scheme.onPrimaryContainer)
-                  : Text(initials, style: text.titleMedium?.copyWith(color: scheme.onPrimaryContainer)),
+                  ? Icon(
+                      LucideIcons.user,
+                      size: 22,
+                      color: scheme.onPrimaryContainer,
+                    )
+                  : Text(
+                      initials,
+                      style: text.titleMedium?.copyWith(
+                        color: scheme.onPrimaryContainer,
+                      ),
+                    ),
             ),
           ),
         ),
@@ -172,7 +216,12 @@ class _HomeHeader extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(greeting, style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+              Text(
+                greeting,
+                style: text.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
               Text(
                 firstName.isEmpty ? 'Welcome home' : firstName,
                 style: text.headlineSmall?.copyWith(fontSize: 24),
@@ -185,7 +234,10 @@ class _HomeHeader extends ConsumerWidget {
         IconButton(
           tooltip: 'Search messages',
           onPressed: () => context.go(AppRoutes.sermons),
-          style: IconButton.styleFrom(backgroundColor: scheme.surfaceContainer, fixedSize: const Size(48, 48)),
+          style: IconButton.styleFrom(
+            backgroundColor: scheme.surfaceContainer,
+            fixedSize: const Size(48, 48),
+          ),
           icon: Icon(LucideIcons.search, size: 20, color: scheme.onSurface),
         ),
       ],
@@ -201,13 +253,20 @@ class _OnNowCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final TextTheme text = Theme.of(context).textTheme;
-    final bool dark = Theme.of(context).brightness == Brightness.dark;
-    final LiveTvSegment? live = ref.watch(liveTvSegmentsProvider).value?.where((s) => s.isLive).firstOrNull;
-    final List<ServiceTime> services = ref.watch(serviceTimesProvider).value ?? const [];
+    final LiveTvSegment? live = ref
+        .watch(liveTvSegmentsProvider)
+        .value
+        ?.where((s) => s.isLive)
+        .firstOrNull;
+    final List<ServiceTime> services =
+        ref.watch(serviceTimesProvider).value ?? const [];
     final DateTime now = DateTime.now();
     final ServiceTime? next = services.isEmpty
         ? null
-        : (services.toList()..sort((a, b) => _nextStart(a, now).compareTo(_nextStart(b, now)))).first;
+        : (services.toList()..sort(
+                (a, b) => _nextStart(a, now).compareTo(_nextStart(b, now)),
+              ))
+              .first;
 
     final String status;
     final String title;
@@ -215,7 +274,9 @@ class _OnNowCard extends ConsumerWidget {
     final String action;
     if (live != null) {
       status = 'Live now';
-      title = (live.title?.trim().isNotEmpty ?? false) ? live.title!.trim() : 'Live service';
+      title = (live.title?.trim().isNotEmpty ?? false)
+          ? live.title!.trim()
+          : 'Live service';
       meta = 'Join the church online, chat and take notes';
       action = 'Watch now';
     } else if (next != null) {
@@ -239,66 +300,70 @@ class _OnNowCard extends ConsumerWidget {
       button: true,
       label: '$status. $title. $meta. $action',
       excludeSemantics: true,
-      child: Material(
+      child: BackgroundCard(
+        background: CardBackground.liveStream,
+        alignment: const Alignment(0.35, 0),
         borderRadius: AppRadii.cardRadius,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => context.push(AppRoutes.live),
-          child: Ink(
-            decoration: BoxDecoration(gradient: dark ? AppColors.sanctuaryGradientDark : AppColors.sanctuaryGradient),
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -28,
-                  bottom: -36,
-                  child: Opacity(
-                    opacity: 0.16,
-                    child: Image.asset('assets/branding/awaken_logo_foreground.png', width: 180, height: 180),
-                  ),
+        scrim: const Color(0xD90A2413),
+        onTap: () => context.push(AppRoutes.live),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.xl),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _StatusPill(label: status, live: live != null),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.headlineSmall?.copyWith(
+                  color: ink,
+                  fontSize: 24,
+                  height: 1.2,
                 ),
-                Padding(
-                  padding: const EdgeInsets.all(AppSpacing.xl),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                meta,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodyMedium?.copyWith(
+                  color: ink.withValues(alpha: 0.86),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: ink,
+                  borderRadius: AppRadii.pillRadius,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                    vertical: AppSpacing.sm + 2,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _StatusPill(label: status, live: live != null),
-                      const SizedBox(height: AppSpacing.lg),
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.headlineSmall?.copyWith(color: ink, fontSize: 24, height: 1.2),
+                      const Icon(
+                        LucideIcons.play,
+                        size: 16,
+                        color: AppColors.lightText,
                       ),
-                      const SizedBox(height: AppSpacing.xs),
+                      const SizedBox(width: AppSpacing.sm),
                       Text(
-                        meta,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.bodyMedium?.copyWith(color: ink.withValues(alpha: 0.86)),
-                      ),
-                      const SizedBox(height: AppSpacing.xl),
-                      DecoratedBox(
-                        decoration: const BoxDecoration(color: ink, borderRadius: AppRadii.pillRadius),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg, vertical: AppSpacing.sm + 2),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(LucideIcons.play, size: 16, color: AppColors.lightText),
-                              const SizedBox(width: AppSpacing.sm),
-                              Text(
-                                action,
-                                style: text.labelLarge?.copyWith(color: AppColors.lightText, fontSize: 14),
-                              ),
-                            ],
-                          ),
+                        action,
+                        style: text.labelLarge?.copyWith(
+                          color: AppColors.lightText,
+                          fontSize: 14,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -316,11 +381,16 @@ class _StatusPill extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: live ? AppColors.onAirLight : AppColors.darkText.withValues(alpha: 0.18),
+        color: live
+            ? AppColors.onAirLight
+            : AppColors.darkText.withValues(alpha: 0.18),
         borderRadius: AppRadii.pillRadius,
       ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.xs,
+        ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -352,43 +422,43 @@ class _PropheticSeedRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
-    return Material(
-      color: scheme.surfaceContainer,
-      borderRadius: AppRadii.cardSmRadius,
-      child: InkWell(
-        borderRadius: AppRadii.cardSmRadius,
-        onTap: () => context.push(AppRoutes.propheticSeed),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(color: AppColors.navySurfaceWarm, borderRadius: AppRadii.thumbRadius),
-                child: const Icon(LucideIcons.sprout, color: AppColors.goldLight, size: 24),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('My Prophetic Seed 2026', style: text.titleSmall),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Sow your seed of faith for the new year',
-                      style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+    return BackgroundCard(
+      background: CardBackground.propheticSeed,
+      scrim: const Color(0xCC0A2413),
+      onTap: () => context.push(AppRoutes.propheticSeed),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          children: [
+            const BrandTile(BrandIcon.propheticSeed, size: 52),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'My Prophetic Seed 2026',
+                    style: text.titleSmall?.copyWith(color: AppColors.darkText),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Sow your seed of faith for the new year',
+                    style: text.bodySmall?.copyWith(
+                      color: AppColors.darkText.withValues(alpha: 0.86),
                     ),
-                  ],
-                ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
-              Icon(LucideIcons.chevronRight, size: 20, color: scheme.onSurfaceVariant),
-            ],
-          ),
+            ),
+            const Icon(
+              LucideIcons.chevronRight,
+              size: 20,
+              color: AppColors.darkText,
+            ),
+          ],
         ),
       ),
     );
@@ -423,29 +493,42 @@ class _WeekRow extends ConsumerWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
         itemCount: sorted.length,
-        separatorBuilder: (context, index) => const SizedBox(width: AppSpacing.sm),
+        separatorBuilder: (context, index) =>
+            const SizedBox(width: AppSpacing.sm),
         itemBuilder: (context, index) {
           final ServiceTime s = sorted[index];
           return Container(
             width: 236,
             padding: const EdgeInsets.all(AppSpacing.md),
-            decoration: BoxDecoration(color: scheme.surfaceContainer, borderRadius: AppRadii.cardSmRadius),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainer,
+              borderRadius: AppRadii.cardSmRadius,
+            ),
             child: Row(
               children: [
                 Container(
                   width: 56,
                   height: 56,
-                  decoration: BoxDecoration(color: scheme.primaryContainer, borderRadius: AppRadii.thumbRadius),
+                  decoration: BoxDecoration(
+                    color: scheme.primaryContainer,
+                    borderRadius: AppRadii.thumbRadius,
+                  ),
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
                         _days[s.dayOfWeek].substring(0, 3).toUpperCase(),
-                        style: text.labelSmall?.copyWith(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w700),
+                        style: text.labelSmall?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                       Text(
                         _time(s.startTime),
-                        style: text.labelLarge?.copyWith(color: scheme.onPrimaryContainer, fontSize: 14),
+                        style: text.labelLarge?.copyWith(
+                          color: scheme.onPrimaryContainer,
+                          fontSize: 14,
+                        ),
                       ),
                     ],
                   ),
@@ -456,11 +539,18 @@ class _WeekRow extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Text(s.label, style: text.titleSmall, maxLines: 2, overflow: TextOverflow.ellipsis),
+                      Text(
+                        s.label,
+                        style: text.titleSmall,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       if (s.location?.trim().isNotEmpty ?? false)
                         Text(
                           s.location!.trim(),
-                          style: text.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                          style: text.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
@@ -484,7 +574,10 @@ class _GrowRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final List<CourseProgress> progress = ref.watch(courseProgressProvider);
     final CourseProgress? current =
-        progress.where((p) => p.completedLessons < p.totalLessons).firstOrNull ?? progress.firstOrNull;
+        progress
+            .where((p) => p.completedLessons < p.totalLessons)
+            .firstOrNull ??
+        progress.firstOrNull;
     final String planSubtitle = current == null
         ? 'Start a plan'
         : 'Day ${current.completedLessons + 1} · ${current.course.title}';
@@ -493,20 +586,20 @@ class _GrowRow extends ConsumerWidget {
       children: [
         Expanded(
           child: _GrowTile(
-            icon: LucideIcons.bookOpen,
+            icon: BrandIcon.bible,
             title: 'Bible',
             subtitle: 'Read, listen, offline',
-            background: AppColors.navySurfaceRaised,
+            background: CardBackground.bible,
             onTap: () => context.go(AppRoutes.bible),
           ),
         ),
         const SizedBox(width: AppSpacing.sm),
         Expanded(
           child: _GrowTile(
-            icon: LucideIcons.calendarCheck,
+            icon: BrandIcon.studyPlan,
             title: 'Study plan',
             subtitle: planSubtitle,
-            background: AppColors.navySurfaceWarm,
+            background: CardBackground.studyPlan,
             onTap: () => context.go(AppRoutes.bibleStudy),
           ),
         ),
@@ -524,45 +617,50 @@ class _GrowTile extends StatelessWidget {
     required this.onTap,
   });
 
-  final IconData icon;
+  final BrandIcon icon;
   final String title;
   final String subtitle;
-  final Color background;
+  final CardBackground background;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
-    return Material(
-      color: background,
-      borderRadius: AppRadii.cardSmRadius,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: AppRadii.cardSmRadius,
-        child: Container(
-          height: 116,
-          padding: const EdgeInsets.all(AppSpacing.lg),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Icon(icon, size: 24, color: AppColors.goldLight),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(title, style: text.titleSmall?.copyWith(color: AppColors.darkText, fontSize: 16)),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: text.bodySmall?.copyWith(color: AppColors.darkText.withValues(alpha: 0.82)),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+    return BackgroundCard(
+      background: background,
+      alignment: Alignment.center,
+      onTap: onTap,
+      child: Container(
+        height: 126,
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            BrandGlyph(icon, size: 42),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  style: text.titleSmall?.copyWith(
+                    color: AppColors.darkText,
+                    fontSize: 16,
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: text.bodySmall?.copyWith(
+                    color: AppColors.darkText.withValues(alpha: 0.86),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );

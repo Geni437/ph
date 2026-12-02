@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
+import '../../../../core/widgets/brand_art.dart';
 import '../../../live_church/domain/entities/radio.dart';
 import '../../../live_church/presentation/providers/media_server_provider.dart';
 import '../providers/radio_player_controller.dart';
@@ -21,12 +21,15 @@ class RadioHomeRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
     final asyncNow = ref.watch(radioNowProvider);
     // Unreachable (offline, or a server without the radio) reads as off air.
     final RadioNow? now = asyncNow.hasError && !asyncNow.hasValue
-        ? const RadioNow(kind: RadioOnAirKind.off, title: '', followStudio: false)
+        ? const RadioNow(
+            kind: RadioOnAirKind.off,
+            title: '',
+            followStudio: false,
+          )
         : asyncNow.value;
     final RadioPlayerState player = ref.watch(radioPlayerControllerProvider);
     final bool canPlay =
@@ -38,95 +41,88 @@ class RadioHomeRow extends ConsumerWidget {
         ? '${radioStatusLine(now)}${now.title.isEmpty ? '' : ': ${now.title}'}'
         : 'Off air right now';
 
-    return Material(
-      color: scheme.surfaceContainer,
-      borderRadius: AppRadii.cardSmRadius,
-      child: InkWell(
-        borderRadius: AppRadii.cardSmRadius,
-        onTap: () => context.push(AppRoutes.radio),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: const BoxDecoration(
-                  color: AppColors.railOlive,
-                  borderRadius: AppRadii.thumbRadius,
-                ),
-                child: const Icon(
-                  LucideIcons.radio,
-                  color: AppColors.railAccent,
-                  size: 24,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Text('Awaken Radio', style: text.titleSmall),
-                        if (now?.kind.isLive ?? false) ...[
-                          const SizedBox(width: AppSpacing.sm),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.onAirLight,
-                              borderRadius: BorderRadius.circular(
-                                AppRadii.pill,
-                              ),
-                            ),
-                            child: Text(
-                              'LIVE',
-                              style: text.labelSmall?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 10,
-                              ),
+    const Color ink = AppColors.darkText;
+    return BackgroundCard(
+      background: CardBackground.awakenRadio,
+      scrim: const Color(0xCC07200F),
+      onTap: () => context.push(AppRoutes.radio),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          children: [
+            const BrandTile(BrandIcon.radio, size: 52),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'Awaken Radio',
+                        style: text.titleSmall?.copyWith(color: ink),
+                      ),
+                      if (now?.kind.isLive ?? false) ...[
+                        const SizedBox(width: AppSpacing.sm),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 1,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.onAirLight,
+                            borderRadius: BorderRadius.circular(AppRadii.pill),
+                          ),
+                          child: Text(
+                            'LIVE',
+                            style: text.labelSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 10,
                             ),
                           ),
-                        ],
+                        ),
                       ],
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: text.bodySmall?.copyWith(
+                      color: ink.withValues(alpha: 0.86),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: text.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
-              IconButton.filledTonal(
-                tooltip: listening ? 'Pause the radio' : 'Listen to the radio',
-                onPressed: !canPlay
-                    ? null
-                    : () => listening
-                          ? unawaited(
-                              ref
-                                  .read(radioPlayerControllerProvider.notifier)
-                                  .pause(),
-                            )
-                          : unawaited(
-                              ref
-                                  .read(radioPlayerControllerProvider.notifier)
-                                  .listen(now.listenUrl!),
-                            ),
-                icon: Icon(
-                  listening ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                ),
+            ),
+            IconButton.filled(
+              style: IconButton.styleFrom(
+                backgroundColor: AppColors.railAccent,
+                foregroundColor: AppColors.railOliveDark,
+                disabledBackgroundColor: ink.withValues(alpha: 0.18),
+                disabledForegroundColor: ink.withValues(alpha: 0.6),
               ),
-            ],
-          ),
+              tooltip: listening ? 'Pause the radio' : 'Listen to the radio',
+              onPressed: !canPlay
+                  ? null
+                  : () => listening
+                        ? unawaited(
+                            ref
+                                .read(radioPlayerControllerProvider.notifier)
+                                .pause(),
+                          )
+                        : unawaited(
+                            ref
+                                .read(radioPlayerControllerProvider.notifier)
+                                .listen(now.listenUrl!),
+                          ),
+              icon: Icon(
+                listening ? Icons.pause_rounded : Icons.play_arrow_rounded,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -157,7 +153,7 @@ class RadioMiniBar extends ConsumerWidget {
           ),
           child: Row(
             children: [
-              const Icon(LucideIcons.radio, size: 20),
+              const BrandTile(BrandIcon.radio, size: 32),
               const SizedBox(width: AppSpacing.md),
               Expanded(
                 child: Column(

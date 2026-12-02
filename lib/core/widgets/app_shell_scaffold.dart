@@ -10,6 +10,7 @@ import '../../features/live_church/presentation/providers/audio_player_view_mode
 import '../../features/live_church/presentation/widgets/mini_audio_player_bar.dart';
 import '../../features/radio/presentation/widgets/radio_widgets.dart';
 import '../routing/app_routes.dart';
+import 'brand_art.dart';
 import 'premium_bottom_nav_bar.dart';
 
 /// Hosts the five bottom-nav branches' `StatefulNavigationShell`, the
@@ -38,26 +39,31 @@ class AppShellScaffold extends ConsumerWidget {
       icon: LucideIcons.house,
       activeIcon: LucideIcons.house,
       label: 'Home',
+      brand: BrandIcon.church,
     ),
     PremiumNavItem(
       icon: LucideIcons.monitorPlay,
       activeIcon: LucideIcons.monitorPlay,
       label: 'Messages',
+      brand: BrandIcon.video,
     ),
     PremiumNavItem(
       icon: LucideIcons.bookOpen,
       activeIcon: LucideIcons.bookOpen,
       label: 'Bible',
+      brand: BrandIcon.bible,
     ),
     PremiumNavItem(
       icon: LucideIcons.calendarCheck,
       activeIcon: LucideIcons.calendarCheck,
       label: 'Plans',
+      brand: BrandIcon.studyPlan,
     ),
     PremiumNavItem(
       icon: LucideIcons.heart,
       activeIcon: LucideIcons.heart,
       label: 'Give',
+      brand: BrandIcon.giving,
     ),
   ];
 

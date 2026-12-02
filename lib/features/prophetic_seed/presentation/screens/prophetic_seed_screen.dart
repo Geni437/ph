@@ -13,6 +13,7 @@ import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
+import '../../../../core/widgets/brand_art.dart';
 import '../../../../core/widgets/max_width_center.dart';
 import '../../../../core/widgets/premium_toast.dart';
 import '../../../giving/presentation/providers/funds_provider.dart';
@@ -190,18 +191,25 @@ class _Hero extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Positioned(
-            right: -48,
-            top: MediaQuery.paddingOf(context).top + 8,
-            // A white silhouette: the coloured logo vanishes into the olive.
-            child: Opacity(
-              opacity: 0.12,
-              child: Image.asset(
-                'assets/branding/awaken_logo_foreground.png',
-                width: 260,
-                height: 260,
-                color: Colors.white,
-                colorBlendMode: BlendMode.srcIn,
+          // The seedling in the morning light, darkened towards the bottom
+          // where the title sits.
+          Image.asset(
+            CardBackground.seedPhoto.asset,
+            fit: BoxFit.cover,
+            alignment: const Alignment(0.3, 0),
+            excludeFromSemantics: true,
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  const Color(0xFF0A2413).withValues(alpha: 0.15),
+                  const Color(0xFF0A2413).withValues(alpha: 0.55),
+                  const Color(0xFF0A2413).withValues(alpha: dark ? 0.96 : 0.9),
+                ],
+                stops: const [0, 0.45, 1],
               ),
             ),
           ),
@@ -213,7 +221,7 @@ class _Hero extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(LucideIcons.sprout, size: 16, color: AppColors.goldLight),
+                    const BrandGlyph(BrandIcon.propheticSeed, size: 20),
                     const SizedBox(width: AppSpacing.sm),
                     Flexible(
                       child: Text(
