@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/error/failure.dart';
 import '../../../core/error/failure_message.dart';
+import '../../../core/error/result.dart';
 import '../../../core/theming/app_spacing.dart';
 import '../../../core/widgets/admin_confirm_dialog.dart';
+import '../../../features/admin_console/data/repositories/admin_users_repository_impl.dart';
 import '../../../features/admin_console/domain/entities/admin_user.dart';
+import '../../../features/admin_console/domain/repositories/admin_users_repository.dart';
 import '../../../features/admin_console/presentation/providers/admin_users_provider.dart';
 import '../../../features/admin_console/presentation/providers/user_role_view_model.dart';
 import '../../../features/auth/presentation/providers/current_user_id_provider.dart';
@@ -13,6 +16,8 @@ import '../../../features/profile/domain/entities/profile.dart';
 import '../../widgets/admin_bulk_action_bar.dart';
 import '../../widgets/admin_data_table.dart';
 import '../../widgets/admin_desktop_toast.dart';
+import '../../widgets/admin_field.dart';
+import '../../widgets/admin_form_dialog.dart';
 import '../../widgets/admin_status_chip.dart';
 import '../dashboard/dashboard_desktop_screen.dart' show fullDate;
 import '../dashboard/dashboard_widgets.dart';
@@ -74,6 +79,83 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
     setState(() => _selectedIds = {});
   }
 
+  String _name(AdminUser user) => user.displayName ?? user.email ?? 'this member';
+
+  /// Runs one account change, then refreshes the list. True when it worked.
+  Future<bool> _manage(AdminUserAction action, String done) async {
+    final result = await ref.read(adminUsersRepositoryProvider).manageUser(action);
+    if (!mounted) return false;
+    return result.fold(
+      (failure) {
+        showAdminDesktopToast(context, failureMessage(failure), isError: true);
+        return false;
+      },
+      (_) {
+        ref.invalidate(adminUsersProvider);
+        showAdminDesktopToast(context, done);
+        return true;
+      },
+    );
+  }
+
+  Future<void> _edit(AdminUser user) => showAdminFormDialog(
+    context: context,
+    title: 'Edit ${_name(user)}',
+    child: _EditUserForm(
+      user: user,
+      onSave: (action) async {
+        if (await _manage(action, 'Saved ${_name(user)}') && mounted) Navigator.of(context).pop();
+      },
+    ),
+  );
+
+  Future<void> _setPassword(AdminUser user) => showAdminFormDialog(
+    context: context,
+    title: 'Set a new password for ${_name(user)}',
+    child: _PasswordForm(
+      onSave: (password) async {
+        final bool ok = await _manage(
+          SetUserPassword(user.id, password),
+          'Password changed. ${_name(user)} has been signed out everywhere.',
+        );
+        if (ok && mounted) Navigator.of(context).pop();
+      },
+    ),
+  );
+
+  Future<void> _toggleSuspend(AdminUser user) async {
+    final bool suspend = !user.suspended;
+    final bool confirmed = await showAdminConfirmDialog(
+      context,
+      title: suspend ? 'Suspend ${_name(user)}?' : 'Reactivate ${_name(user)}?',
+      message: suspend
+          ? 'They are signed out and can’t sign in until you reactivate them. Nothing is deleted.'
+          : 'They can sign in again with their current password.',
+      confirmLabel: suspend ? 'Suspend' : 'Reactivate',
+      isDestructive: suspend,
+    );
+    if (!confirmed) return;
+    await _manage(
+      SuspendUser(user.id, suspend: suspend),
+      suspend ? 'Suspended ${_name(user)}' : 'Reactivated ${_name(user)}',
+    );
+  }
+
+  Future<void> _delete(AdminUser user) async {
+    final bool confirmed = await showAdminConfirmDialog(
+      context,
+      title: 'Delete ${_name(user)} permanently?',
+      message:
+          'Their account, profile, notes, highlights and progress are deleted and can’t be restored. '
+          'Their giving records stay in the church’s books without their name. '
+          'To block them for now instead, suspend them.',
+      confirmLabel: 'Delete permanently',
+      isDestructive: true,
+    );
+    if (!confirmed) return;
+    await _manage(DeleteUser(user.id), 'Deleted ${_name(user)}');
+  }
+
   @override
   Widget build(BuildContext context) {
     final asyncUsers = ref.watch(adminUsersProvider);
@@ -130,8 +212,8 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
                 child: AdminDataTable<AdminUser>(
                   rows: users,
                   rowId: (u) => u.id,
-                  searchableText: (u) => '${u.displayName ?? ''} ${u.email ?? ''}',
-                  searchHint: 'Search name or email',
+                  searchableText: (u) => '${u.displayName ?? ''} ${u.email ?? ''} ${u.phone ?? ''}',
+                  searchHint: 'Search name, email or phone',
                   selectable: true,
                   selectedIds: _selectedIds,
                   isRowSelectable: (u) => u.id != currentUserId,
@@ -170,6 +252,11 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
                       cellBuilder: (u) => Text(u.email ?? '—'),
                     ),
                     DataTableColumnSpec<AdminUser>(
+                      label: 'Phone',
+                      comparator: (a, b) => (a.phone ?? '').compareTo(b.phone ?? ''),
+                      cellBuilder: (u) => Text(u.phone ?? '—'),
+                    ),
+                    DataTableColumnSpec<AdminUser>(
                       label: 'Joined',
                       comparator: (a, b) => a.createdAt.compareTo(b.createdAt),
                       cellBuilder: (u) => Text(fullDate(u.createdAt.toLocal())),
@@ -204,6 +291,16 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
                             child: _RoleChip(role: u.role),
                           );
                         }
+                        if (u.suspended) {
+                          return Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _RoleChip(role: u.role),
+                              const SizedBox(width: AppSpacing.xs),
+                              const StatusChip('Suspended', tone: ChipTone.bad, icon: Icons.block),
+                            ],
+                          );
+                        }
                         return PopupMenuButton<UserRole>(
                           initialValue: u.role,
                           onSelected: (role) => _changeRole(u, role),
@@ -227,6 +324,17 @@ class _UsersDesktopScreenState extends ConsumerState<UsersDesktopScreen> {
                           ),
                         );
                       },
+                    ),
+                    DataTableColumnSpec<AdminUser>(
+                      label: '',
+                      cellBuilder: (u) => _UserActions(
+                        user: u,
+                        isSelf: u.id == currentUserId,
+                        onEdit: () => _edit(u),
+                        onPassword: () => _setPassword(u),
+                        onSuspend: () => _toggleSuspend(u),
+                        onDelete: () => _delete(u),
+                      ),
                     ),
                   ],
                 ),
@@ -268,4 +376,226 @@ class _RoleChip extends StatelessWidget {
   Widget build(BuildContext context) => role == UserRole.admin
       ? const StatusChip('Admin', tone: ChipTone.accent, icon: Icons.shield_outlined)
       : const StatusChip('Member');
+}
+
+/// A person's account actions. Your own account can be edited and
+/// re-passworded, never suspended or deleted.
+class _UserActions extends StatelessWidget {
+  const _UserActions({
+    required this.user,
+    required this.isSelf,
+    required this.onEdit,
+    required this.onPassword,
+    required this.onSuspend,
+    required this.onDelete,
+  });
+
+  final AdminUser user;
+  final bool isSelf;
+  final VoidCallback onEdit;
+  final VoidCallback onPassword;
+  final VoidCallback onSuspend;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    return PopupMenuButton<VoidCallback>(
+      tooltip: 'Manage ${user.displayName ?? user.email ?? 'member'}',
+      icon: Icon(Icons.more_horiz, color: scheme.onSurfaceVariant),
+      onSelected: (action) => action(),
+      itemBuilder: (context) => [
+        PopupMenuItem(value: onEdit, child: const _MenuRow(Icons.edit_outlined, 'Edit details')),
+        PopupMenuItem(value: onPassword, child: const _MenuRow(Icons.key_outlined, 'Set a new password')),
+        if (!isSelf) ...[
+          PopupMenuItem(
+            value: onSuspend,
+            child: _MenuRow(
+              user.suspended ? Icons.lock_open_outlined : Icons.block,
+              user.suspended ? 'Reactivate' : 'Suspend',
+            ),
+          ),
+          const PopupMenuDivider(),
+          PopupMenuItem(
+            value: onDelete,
+            child: _MenuRow(Icons.delete_outline, 'Delete permanently', color: scheme.error),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow(this.icon, this.label, {this.color});
+
+  final IconData icon;
+  final String label;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 18, color: color),
+      const SizedBox(width: AppSpacing.md),
+      Flexible(
+        child: Text(label, overflow: TextOverflow.ellipsis, style: color == null ? null : TextStyle(color: color)),
+      ),
+    ],
+  );
+}
+
+class _EditUserForm extends StatefulWidget {
+  const _EditUserForm({required this.user, required this.onSave});
+
+  final AdminUser user;
+  final Future<void> Function(EditUserDetails action) onSave;
+
+  @override
+  State<_EditUserForm> createState() => _EditUserFormState();
+}
+
+class _EditUserFormState extends State<_EditUserForm> {
+  late final TextEditingController _name = TextEditingController(text: widget.user.displayName ?? '');
+  late final TextEditingController _email = TextEditingController(text: widget.user.email ?? '');
+  late final TextEditingController _phone = TextEditingController(text: widget.user.phone ?? '');
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _email.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    final String name = _name.text.trim();
+    final String email = _email.text.trim();
+    if (name.isEmpty) return setState(() => _error = 'A name is required.');
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email)) {
+      return setState(() => _error = 'That email address doesn’t look right.');
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    // Only what changed is sent.
+    await widget.onSave(
+      EditUserDetails(
+        widget.user.id,
+        displayName: name == widget.user.displayName ? null : name,
+        email: email == widget.user.email ? null : email,
+        phone: _phone.text.trim() == (widget.user.phone ?? '') ? null : _phone.text.trim(),
+      ),
+    );
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AdminField(label: 'Name', controller: _name),
+        const SizedBox(height: AppSpacing.md),
+        AdminField(
+          label: 'Email',
+          controller: _email,
+          helper: 'Changes straight away; they sign in with the new address. No confirmation email is sent.',
+        ),
+        const SizedBox(height: AppSpacing.md),
+        AdminField(label: 'Phone', controller: _phone, hint: 'e.g. +264 81 123 4567'),
+        if (_error != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : 'Save changes')),
+        ),
+      ],
+    );
+  }
+}
+
+class _PasswordForm extends StatefulWidget {
+  const _PasswordForm({required this.onSave});
+
+  final Future<void> Function(String password) onSave;
+
+  @override
+  State<_PasswordForm> createState() => _PasswordFormState();
+}
+
+class _PasswordFormState extends State<_PasswordForm> {
+  final TextEditingController _password = TextEditingController();
+  final TextEditingController _confirm = TextEditingController();
+  bool _show = false;
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_password.text.length < 8) return setState(() => _error = 'Use at least 8 characters.');
+    if (_password.text != _confirm.text) return setState(() => _error = 'The two passwords don’t match.');
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    await widget.onSave(_password.text);
+    if (mounted) setState(() => _saving = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    InputDecoration field(String label) => InputDecoration(
+      labelText: label,
+      isDense: true,
+      suffixIcon: IconButton(
+        tooltip: _show ? 'Hide password' : 'Show password',
+        icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+        onPressed: () => setState(() => _show = !_show),
+      ),
+    );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'They’ll be signed out on every device and sign in with this password. Tell them it in person or by phone.',
+          style: text.bodyMedium,
+        ),
+        const SizedBox(height: AppSpacing.lg),
+        TextField(controller: _password, obscureText: !_show, decoration: field('New password')),
+        const SizedBox(height: AppSpacing.md),
+        TextField(
+          controller: _confirm,
+          obscureText: !_show,
+          decoration: field('Type it again'),
+          onSubmitted: (_) => _save(),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+        ],
+        const SizedBox(height: AppSpacing.lg),
+        Align(
+          alignment: Alignment.centerRight,
+          child: FilledButton(onPressed: _saving ? null : _save, child: Text(_saving ? 'Saving…' : 'Set password')),
+        ),
+      ],
+    );
+  }
 }

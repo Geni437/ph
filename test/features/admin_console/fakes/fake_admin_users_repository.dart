@@ -46,4 +46,12 @@ class FakeAdminUsersRepository implements AdminUsersRepository {
     if (failure != null) return Result.failure(failure);
     return const Result.success(null);
   }
+
+  final List<AdminUserAction> managed = [];
+
+  @override
+  Future<Result<void>> manageUser(AdminUserAction action) async {
+    managed.add(action);
+    return const Result.success(null);
+  }
 }

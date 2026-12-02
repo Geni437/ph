@@ -1,4 +1,5 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../../../../core/error/exception_mapper.dart';
 import '../../../../core/error/failure.dart';
@@ -47,6 +48,34 @@ class AdminUsersRepositoryImpl implements AdminUsersRepository {
     }
   }
 
+  @override
+  Future<Result<void>> manageUser(AdminUserAction action) async {
+    final ds = _dataSource;
+    if (ds == null) return const Result.failure(_notConfiguredFailure);
+    final Map<String, dynamic> body = switch (action) {
+      EditUserDetails(:final displayName, :final email, :final phone) => {
+        'action': 'update',
+        'displayName': ?displayName,
+        'email': ?email,
+        'phone': ?phone,
+      },
+      SetUserPassword(:final password) => {'action': 'set_password', 'password': password},
+      SuspendUser(:final suspend) => {'action': suspend ? 'suspend' : 'reactivate'},
+      DeleteUser() => {'action': 'delete'},
+    };
+    body['userId'] = action.userId;
+    try {
+      await ds.manageUser(body);
+      return const Result.success(null);
+    } on FunctionException catch (e) {
+      final Object? details = e.details;
+      final String? message = details is Map ? details['error'] as String? : null;
+      return Result.failure(Failure.server(message: message ?? 'The change was not saved (${e.status}).'));
+    } on Object catch (e) {
+      return Result.failure(ExceptionMapper.toFailure(e));
+    }
+  }
+
   AdminUser _userFromRow(Map<String, dynamic> row) {
     return AdminUser(
       id: row['id'] as String,
@@ -56,6 +85,8 @@ class AdminUsersRepositoryImpl implements AdminUsersRepository {
       lastSignInAt: row['lastSignInAt'] == null ? null : DateTime.parse(row['lastSignInAt'] as String),
       displayName: row['displayName'] as String?,
       avatarUrl: row['avatarUrl'] as String?,
+      phone: row['phone'] as String?,
+      suspended: (row['suspended'] as bool?) ?? false,
     );
   }
 }

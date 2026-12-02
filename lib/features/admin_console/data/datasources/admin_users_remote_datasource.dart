@@ -26,4 +26,9 @@ class AdminUsersRemoteDataSource {
   }) {
     return _client.from('profiles').update({'role': role}).eq('id', userId);
   }
+
+  /// Calls the admin-only `admin-manage-user` Edge Function.
+  Future<void> manageUser(Map<String, dynamic> body) async {
+    await _client.functions.invoke('admin-manage-user', body: body).timeout(const Duration(seconds: 30));
+  }
 }

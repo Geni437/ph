@@ -18,5 +18,7 @@ sealed class AdminUser with _$AdminUser {
     DateTime? lastSignInAt,
     String? displayName,
     String? avatarUrl,
+    String? phone,
+    @Default(false) bool suspended,
   }) = _AdminUser;
 }
