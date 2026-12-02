@@ -8,6 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import '../../features/giving/presentation/providers/giving_purchase_controller.dart';
 import '../../features/live_church/presentation/providers/audio_player_view_model.dart';
 import '../../features/live_church/presentation/widgets/mini_audio_player_bar.dart';
+import '../../features/radio/presentation/widgets/radio_widgets.dart';
 import '../routing/app_routes.dart';
 import 'premium_bottom_nav_bar.dart';
 
@@ -87,6 +88,7 @@ class AppShellScaffold extends ConsumerWidget {
           : Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                const RadioMiniBar(),
                 MiniAudioPlayerBar(
                   onTap: () {
                     final sermon = ref

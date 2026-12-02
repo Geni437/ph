@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/config/env.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_colors.dart';
 import '../../../../core/theming/app_radii.dart';
@@ -11,6 +12,7 @@ import '../../../bible_study/domain/entities/course_progress.dart';
 import '../../../bible_study/presentation/providers/course_progress_provider.dart';
 import '../../../live_church/presentation/widgets/continue_watching_row.dart';
 import '../../../profile/presentation/providers/current_profile_provider.dart';
+import '../../../radio/presentation/widgets/radio_widgets.dart';
 import '../../domain/entities/live_tv_segment.dart';
 import '../../domain/entities/service_time.dart';
 import '../providers/featured_sermon_provider.dart';
@@ -83,6 +85,10 @@ class HomeDashboardScreen extends ConsumerWidget {
             const SizedBox(height: AppSpacing.xl),
             const _Gutter(child: _OnNowCard()),
             const SizedBox(height: AppSpacing.md),
+            if (Env.isMediaServerConfigured) ...[
+              const _Gutter(child: RadioHomeRow()),
+              const SizedBox(height: AppSpacing.md),
+            ],
             const _Gutter(child: _PropheticSeedRow()),
             const SizedBox(height: AppSpacing.xxxl),
             const _Gutter(child: _SectionTitle('This week')),

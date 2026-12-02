@@ -23,6 +23,9 @@ abstract final class AppRoutes {
   static const String profile = '/profile';
   static const String propheticSeed = '/prophetic-seed';
 
+  /// Awaken Radio: listen live and the week's programme (pushed from Home).
+  static const String radio = '/radio';
+
   // Bible (standalone reader) + Offline Bibles (pushed).
   static const String bible = '/bible';
   static String bibleBook(String book) => '/bible/${Uri.encodeComponent(book)}';
