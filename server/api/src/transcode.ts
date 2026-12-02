@@ -182,10 +182,11 @@ async function drain(): Promise<void> {
   }
 }
 
-/** Radio tracks and TV filler are never played by the apps directly (radio
- * and the TV channel encode their own output), so they're not re-encoded. */
+/** Radio tracks, TV filler and jingles are never played by the members' apps
+ * directly (radio and the TV channel encode their own output; jingles play in
+ * the admin studio), so they're not re-encoded. */
 export function needsTranscode(contentType: string): boolean {
-  return contentType !== 'radio_track' && contentType !== 'tv_filler';
+  return !['radio_track', 'tv_filler', 'jingle'].includes(contentType);
 }
 
 export async function enqueueTranscode(mediaItemId: string, sourcePath: string): Promise<void> {
@@ -198,7 +199,7 @@ export async function enqueueTranscode(mediaItemId: string, sourcePath: string):
 export async function resumeTranscodes(): Promise<void> {
   const { rows } = await pool.query<{ id: string; file_path: string }>(
     `select id, file_path from media_items
-     where status = 'ready' and file_path is not null and content_type not in ('radio_track', 'tv_filler')
+     where status = 'ready' and file_path is not null and content_type not in ('radio_track', 'tv_filler', 'jingle')
        and (transcode_status is null or transcode_status in ('pending', 'processing'))
      order by created_at asc`,
   );

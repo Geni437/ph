@@ -7,6 +7,8 @@ import {
   followStudio,
   loadOccurrences,
   loadRotation,
+  peekQueue,
+  removeQueued,
   saveDuration,
   saveNow,
   touchNow,
@@ -139,6 +141,24 @@ async function choose(now: Date): Promise<Pick> {
   // changes nothing until someone actually goes live (checked separately).
   const nextRecorded = occurrences.find((o) => !o.isLive && o.startsAt.getTime() > nowMs + 500);
   const untilNext = nextRecorded ? (nextRecorded.startsAt.getTime() - nowMs) / 1000 : Infinity;
+
+  // "Play next" from the studio comes before the rotation; it's taken off the
+  // queue as it starts (or dropped if its file can't play).
+  for (let queued = await peekQueue(); queued; queued = await peekQueue()) {
+    await removeQueued(queued.queueId);
+    const length = await lengthOf(queued);
+    if (length === null) continue;
+    const maxSeconds = Math.min(length, untilNext);
+    if (maxSeconds < MIN_SEGMENT_S) break;
+    return {
+      kind: 'rotation',
+      title: queued.title,
+      mediaItemId: queued.mediaItemId,
+      scheduleId: slot?.isLive ? slot.entryId : undefined,
+      segment: { label: queued.title, input: queued.absolutePath, live: false, seekSeconds: 0, maxSeconds },
+    };
+  }
+
   const tracks = await loadRotation();
   for (let i = 0; i < tracks.length; i++) {
     const index = (rotationIndex + i) % tracks.length;
@@ -160,6 +180,17 @@ async function choose(now: Date): Promise<Pick> {
   return silence(Math.max(0.5, Math.min(untilNext, SILENCE_MAX_S)));
 }
 
+/** What plays after the current item, for the studio's "up next": a queued
+ * track, else the next scheduled recording if it's within the hour, else the
+ * rotation's next track. */
+async function upcomingTitle(): Promise<string | null> {
+  const queued = await peekQueue();
+  if (queued) return queued.title;
+  if (upNext && !upNext.isLive && Date.parse(upNext.startsAt) - Date.now() < 3600_000) return upNext.title;
+  const tracks = await loadRotation();
+  return tracks.length ? tracks[rotationIndex % tracks.length].title : null;
+}
+
 async function runStation(): Promise<never> {
   channel.start();
   for (;;) {
@@ -177,13 +208,16 @@ async function runStation(): Promise<never> {
       airedAt: airAt,
       plannedEnd: new Date(airAt.getTime() + (Number.isFinite(pick.segment.maxSeconds) ? pick.segment.maxSeconds * 1000 : 864e5)),
     };
-    saveNow({
-      kind: pick.kind,
-      title: pick.title,
-      mediaItemId: pick.mediaItemId,
-      scheduleId: pick.scheduleId,
-      startedAt: airAt,
-    }).catch((error) => console.error('[radio] saveNow failed', error));
+    upcomingTitle()
+      .then((nextTitle) => saveNow({
+        kind: pick.kind,
+        title: pick.title,
+        mediaItemId: pick.mediaItemId,
+        scheduleId: pick.scheduleId,
+        startedAt: airAt,
+        nextTitle,
+      }))
+      .catch((error) => console.error('[radio] saveNow failed', error));
     const span = Number.isFinite(pick.segment.maxSeconds) ? `${pick.segment.maxSeconds.toFixed(1)}s` : 'until it ends';
     console.log(`[radio] ${pick.kind}: ${pick.title || '(silence)'} (${span}, from ${pick.segment.seekSeconds.toFixed(1)}s)`);
     const startedMs = Date.now();

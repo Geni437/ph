@@ -78,7 +78,7 @@ export async function loadRotation(): Promise<Track[]> {
   const { rows } = await pool.query<{ id: string; title: string; file_path: string; duration_seconds: number | null }>(
     `select id, title, file_path, duration_seconds from media_items
      where content_type = 'radio_track' and status = 'ready' and file_path is not null
-     order by created_at asc`,
+     order by sort_order asc nulls last, created_at asc`,
   );
   return rows.map((row) => ({
     mediaItemId: row.id,
@@ -86,6 +86,29 @@ export async function loadRotation(): Promise<Track[]> {
     absolutePath: join(config.mediaStorageDir, row.file_path),
     durationSeconds: row.duration_seconds,
   }));
+}
+
+/** The head of "play next" (queued from the studio), without removing it. */
+export async function peekQueue(): Promise<(Track & { queueId: string }) | null> {
+  const { rows } = await pool.query<{ queue_id: string; id: string; title: string; file_path: string; duration_seconds: number | null }>(
+    `select q.id as queue_id, m.id, m.title, m.file_path, m.duration_seconds
+     from radio_queue q join media_items m on m.id = q.media_item_id
+     where m.status = 'ready' and m.file_path is not null
+     order by q.position, q.created_at limit 1`,
+  );
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    queueId: row.queue_id,
+    mediaItemId: row.id,
+    title: row.title,
+    absolutePath: join(config.mediaStorageDir, row.file_path),
+    durationSeconds: row.duration_seconds,
+  };
+}
+
+export async function removeQueued(queueId: string): Promise<void> {
+  await pool.query(`delete from radio_queue where id = $1`, [queueId]);
 }
 
 export async function followStudio(): Promise<boolean> {
@@ -103,11 +126,12 @@ export async function saveNow(now: {
   mediaItemId?: string | null;
   scheduleId?: string | null;
   startedAt: Date;
+  nextTitle?: string | null;
 }): Promise<void> {
   await pool.query(
     `update radio_now set kind = $1, title = $2, media_item_id = $3, schedule_id = $4,
-            started_at = $5, updated_at = now() where id = 1`,
-    [now.kind, now.title, now.mediaItemId ?? null, now.scheduleId ?? null, now.startedAt.toISOString()],
+            started_at = $5, next_title = $6, updated_at = now() where id = 1`,
+    [now.kind, now.title, now.mediaItemId ?? null, now.scheduleId ?? null, now.startedAt.toISOString(), now.nextTitle ?? null],
   );
 }
 

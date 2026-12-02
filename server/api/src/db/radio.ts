@@ -64,11 +64,12 @@ export interface RadioNow {
   started_at: string;
   updated_at: string;
   follow_studio: boolean;
+  next_title: string | null;
 }
 
 export async function getRadioNow(): Promise<RadioNow | null> {
   const { rows } = await pool.query<RadioNow>(
-    `select n.kind, n.title, n.media_item_id, n.schedule_id, n.started_at, n.updated_at, s.follow_studio
+    `select n.kind, n.title, n.media_item_id, n.schedule_id, n.started_at, n.updated_at, n.next_title, s.follow_studio
      from radio_now n cross join radio_settings s where n.id = 1 and s.id = 1`,
   );
   return rows[0] ?? null;
@@ -76,4 +77,44 @@ export async function getRadioNow(): Promise<RadioNow | null> {
 
 export async function setFollowStudio(followStudio: boolean): Promise<void> {
   await pool.query(`update radio_settings set follow_studio = $1, updated_at = now() where id = 1`, [followStudio]);
+}
+
+export interface RadioQueueEntry {
+  id: string;
+  media_item_id: string;
+  title: string;
+  duration_seconds: number | null;
+  position: number;
+}
+
+export async function listRadioQueue(): Promise<RadioQueueEntry[]> {
+  const { rows } = await pool.query<RadioQueueEntry>(
+    `select q.id, q.media_item_id, m.title, m.duration_seconds, q.position
+     from radio_queue q join media_items m on m.id = q.media_item_id
+     order by q.position, q.created_at`,
+  );
+  return rows;
+}
+
+/** Adds to the end of "play next". */
+export async function enqueueRadio(mediaItemId: string): Promise<void> {
+  await pool.query(
+    `insert into radio_queue (media_item_id, position)
+     select $1, coalesce(max(position), 0) + 1 from radio_queue`,
+    [mediaItemId],
+  );
+}
+
+export async function removeFromRadioQueue(id: string): Promise<boolean> {
+  const { rowCount } = await pool.query(`delete from radio_queue where id = $1`, [id]);
+  return (rowCount ?? 0) > 0;
+}
+
+export async function setRadioQueueOrder(ids: string[]): Promise<void> {
+  await pool.query(
+    `update radio_queue q set position = o.position
+     from unnest($1::uuid[]) with ordinality as o(id, position)
+     where q.id = o.id`,
+    [ids],
+  );
 }

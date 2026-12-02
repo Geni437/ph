@@ -1,11 +1,29 @@
+import { rm } from 'node:fs/promises';
+import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { rejectUnlessAuthorized } from '../auth.js';
-import { createMediaItem, getMediaItem, listMediaItems } from '../db/media_items.js';
+import { config, filesDir } from '../config.js';
+import {
+  createMediaItem,
+  deleteMediaItem,
+  getMediaItem,
+  listMediaItems,
+  mediaItemUsage,
+  setMediaOrder,
+  updateMediaItem,
+} from '../db/media_items.js';
 
-// Mirrors media_items' content_type check constraint (db/init/001_init.sql,
-// 002_add_radio_track_content_type.sql, 003_add_tv_schedule.sql) — validated here too so a bad value
-// fails with a 400, not a raw Postgres check-constraint violation (500).
-const VALID_CONTENT_TYPES = ['sermon', 'message', 'other', 'radio_track', 'tv_filler'];
+// Mirrors media_items' content_type check constraint (db/init/001, 002, 003, 006) —
+// validated here too so a bad value fails with a 400, not a raw Postgres
+// check-constraint violation (500).
+const VALID_CONTENT_TYPES = ['sermon', 'message', 'other', 'radio_track', 'tv_filler', 'jingle'];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Removes an item's stored file and its transcoded copies (files/<id>/). */
+export async function removeStoredFiles(id: string, filePath: string | null): Promise<void> {
+  if (filePath) await rm(join(config.mediaStorageDir, filePath), { force: true });
+  await rm(join(filesDir, id), { recursive: true, force: true });
+}
 
 export async function mediaRoutes(app: FastifyInstance) {
   app.post<{ Body: { title: string; description?: string; category?: string; contentType?: string } }>(
@@ -31,8 +49,66 @@ export async function mediaRoutes(app: FastifyInstance) {
   });
 
   app.get<{ Params: { id: string } }>('/api/media/:id', async (request, reply) => {
+    if (!UUID_RE.test(request.params.id)) return reply.code(404).send({ error: 'not found' });
     const item = await getMediaItem(request.params.id);
     if (!item) return reply.code(404).send({ error: 'not found' });
     return item;
+  });
+
+  // Rename, describe, or move to another type (e.g. a radio track becomes TV filler).
+  app.patch<{ Params: { id: string }; Body: { title?: string; description?: string | null; contentType?: string } }>(
+    '/api/media/:id',
+    async (request, reply) => {
+      if (rejectUnlessAuthorized(request, reply)) return;
+      if (!UUID_RE.test(request.params.id)) return reply.code(404).send({ error: 'not found' });
+      const { title, description, contentType } = request.body ?? {};
+      if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 200)) {
+        return reply.code(400).send({ error: 'title must be 1-200 characters' });
+      }
+      if (contentType !== undefined && !VALID_CONTENT_TYPES.includes(contentType)) {
+        return reply.code(400).send({ error: `contentType must be one of: ${VALID_CONTENT_TYPES.join(', ')}` });
+      }
+      const item = await updateMediaItem(request.params.id, {
+        title: title?.trim(),
+        description: description === undefined ? undefined : description?.trim() || null,
+        contentType,
+      });
+      if (!item) return reply.code(404).send({ error: 'not found' });
+      return item;
+    },
+  );
+
+  // Where an item is scheduled or queued, shown before deleting it.
+  app.get<{ Params: { id: string } }>('/api/media/:id/usage', async (request, reply) => {
+    if (!UUID_RE.test(request.params.id)) return reply.code(404).send({ error: 'not found' });
+    return mediaItemUsage(request.params.id);
+  });
+
+  // Deletes the item, its file and transcoded copies, and every schedule entry
+  // and queued play that used it.
+  app.delete<{ Params: { id: string } }>('/api/media/:id', async (request, reply) => {
+    if (rejectUnlessAuthorized(request, reply)) return;
+    if (!UUID_RE.test(request.params.id)) return reply.code(404).send({ error: 'not found' });
+    const item = await deleteMediaItem(request.params.id);
+    if (!item) return reply.code(404).send({ error: 'not found' });
+    try {
+      await removeStoredFiles(item.id, item.file_path);
+    } catch (error) {
+      // The row is gone either way; a file still open (e.g. airing right now)
+      // is left for the next restart's sweep rather than failing the delete.
+      request.log.warn({ err: error, id: item.id }, 'media file not removed');
+    }
+    return reply.code(204).send();
+  });
+
+  // The play or list order of radio tracks, TV fillers or jingles: ids in order.
+  app.put<{ Body: { ids?: string[] } }>('/api/media/order', async (request, reply) => {
+    if (rejectUnlessAuthorized(request, reply)) return;
+    const ids = request.body?.ids;
+    if (!Array.isArray(ids) || ids.length > 1000 || !ids.every((id) => typeof id === 'string' && UUID_RE.test(id))) {
+      return reply.code(400).send({ error: 'ids must be a list of media item ids' });
+    }
+    await setMediaOrder(ids);
+    return reply.code(204).send();
   });
 }

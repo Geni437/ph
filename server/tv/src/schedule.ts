@@ -62,7 +62,7 @@ export async function loadFiller(): Promise<Programme[]> {
   const { rows } = await pool.query<ProgrammeRow>(
     `select id as media_item_id, title, file_path, duration_seconds from media_items
      where content_type = 'tv_filler' and status = 'ready' and file_path is not null
-     order by created_at asc`,
+     order by sort_order asc nulls last, created_at asc`,
   );
   return rows.map(toProgramme);
 }

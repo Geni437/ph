@@ -5,9 +5,13 @@ import { getMediaItem } from '../db/media_items.js';
 import {
   createRadioScheduleEntry,
   deleteRadioScheduleEntry,
+  enqueueRadio,
   getRadioNow,
+  listRadioQueue,
   listRadioSchedule,
+  removeFromRadioQueue,
   setFollowStudio,
+  setRadioQueueOrder,
 } from '../db/radio.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -100,9 +104,41 @@ export async function radioRoutes(app: FastifyInstance) {
       mediaItemId: running ? now!.media_item_id : null,
       scheduleId: running ? now!.schedule_id : null,
       startedAt: running ? now!.started_at : null,
+      nextTitle: running ? now!.next_title : null,
       followStudio: now?.follow_studio ?? false,
       listenUrl: config.liveHlsBase ? `${config.liveHlsBase}/hls/radio/channel/index.m3u8` : null,
     };
+  });
+
+  // "Play next": tracks queued from the studio, played before the rotation.
+  app.get('/api/radio/queue', async () => listRadioQueue());
+
+  app.post<{ Body: { mediaItemId?: string } }>('/api/radio/queue', async (request, reply) => {
+    if (rejectUnlessAuthorized(request, reply)) return;
+    const id = request.body?.mediaItemId;
+    if (!id || !UUID_RE.test(id)) return reply.code(400).send({ error: 'mediaItemId is required' });
+    const item = await getMediaItem(id);
+    if (!item || item.status !== 'ready') return reply.code(400).send({ error: 'that file is not ready to play' });
+    await enqueueRadio(id);
+    return reply.code(201).send(await listRadioQueue());
+  });
+
+  app.delete<{ Params: { id: string } }>('/api/radio/queue/:id', async (request, reply) => {
+    if (rejectUnlessAuthorized(request, reply)) return;
+    if (!UUID_RE.test(request.params.id) || !(await removeFromRadioQueue(request.params.id))) {
+      return reply.code(404).send({ error: 'not found' });
+    }
+    return reply.code(204).send();
+  });
+
+  app.put<{ Body: { ids?: string[] } }>('/api/radio/queue/order', async (request, reply) => {
+    if (rejectUnlessAuthorized(request, reply)) return;
+    const ids = request.body?.ids;
+    if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string' && UUID_RE.test(id))) {
+      return reply.code(400).send({ error: 'ids must be a list of queue entry ids' });
+    }
+    await setRadioQueueOrder(ids);
+    return reply.code(204).send();
   });
 
   app.put<{ Body: { followStudio?: boolean } }>('/api/radio/settings', async (request, reply) => {

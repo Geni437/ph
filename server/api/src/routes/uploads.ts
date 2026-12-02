@@ -1,4 +1,4 @@
-import { rename, stat } from 'node:fs/promises';
+import { rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { Server as TusServer, EVENTS } from '@tus/server';
@@ -53,15 +53,32 @@ tusServer.on(EVENTS.POST_FINISH, async (_req, _res, upload) => {
   const originalName = upload.metadata?.filename ?? upload.id;
   const extMatch = /\.[a-zA-Z0-9]+$/.exec(originalName);
   const ext = extMatch ? extMatch[0] : '';
-  const finalPath = join(filesDir, `${mediaItemId}${ext}`);
+  // An upload for an item that already has a file replaces it ("Replace the
+  // file" in the admin app): same row, title and schedule slots. The new file
+  // gets its own name, so the radio and TV services (which cache each file's
+  // probed length by path) measure it afresh, and the old one is removed.
+  const existing = await getMediaItem(mediaItemId);
+  const previousPath = existing?.status === 'ready' ? existing.file_path : null;
+  const fileName = previousPath ? `${mediaItemId}-${Date.now()}${ext}` : `${mediaItemId}${ext}`;
+  const finalPath = join(filesDir, fileName);
 
   await rename(uploadedPath, finalPath);
   // tus also writes a `${id}.json` metadata sidecar next to the upload —
   // left behind in uploadsDir intentionally, harmless, useful for debugging.
   const { size } = await stat(finalPath);
 
+  if (previousPath) {
+    await pool.query(
+      `update media_items set duration_seconds = null, transcode_status = null where id = $1`,
+      [mediaItemId],
+    );
+    if (previousPath !== `files/${fileName}`) {
+      await rm(join(config.mediaStorageDir, previousPath), { force: true }).catch(() => {});
+    }
+  }
+
   const item = await markMediaItemReady(mediaItemId, {
-    filePath: `files/${mediaItemId}${ext}`,
+    filePath: `files/${fileName}`,
     fileSizeBytes: size,
     mimeType: upload.metadata?.filetype ?? 'application/octet-stream',
   });
