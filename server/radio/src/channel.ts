@@ -10,8 +10,9 @@ import { CartWriter, PCM_RATE } from './cart.js';
 // "sink") owns the RTMP connection; each programme, track or live source is
 // encoded by a short-lived "feeder" FFmpeg piped into it.
 //
-// Pacing lives only in the sink (`-re`); feeders run unpaced behind pipe
-// backpressure, except live sources, which arrive in real time anyway.
+// The sink paces the output (`-re`). Feeders of recorded sources are paced
+// too, only LEAD_S ahead of real time, so a cut (a presenter going live) is
+// heard within seconds; live sources arrive in real time anyway.
 
 const SAMPLE_RATE = 48000;
 // One AAC frame. Every feeder starts on this grid so timestamps never collide
@@ -21,6 +22,9 @@ const FRAME_S = 1024 / SAMPLE_RATE;
 const NATURAL_GAP_S = 0.05;
 // A killed feeder's last reported time can trail what it wrote by one stats period.
 const CUT_GAP_S = 0.3;
+// How far ahead of real time a recorded feeder may run: enough to cover the
+// next feeder's start-up, little enough that a cut takes effect quickly.
+const LEAD_S = 2;
 
 export interface Segment {
   label: string;
@@ -47,8 +51,13 @@ function signedQuery(streamPath: string, ttlSeconds = 120): string {
 
 function feederArgs(segment: Segment, offsetSeconds: number): string[] {
   const args = ['-hide_banner', '-loglevel', 'error'];
+  // Recorded sources (silence, tracks, programmes) are read in real time with
+  // a short head start. Unpaced, a feeder fills the sink's input buffer with
+  // up to a whole segment, and everything it wrote still airs after a cut: a
+  // presenter going live was heard only after the rest of a 30 s silence.
+  const paced = ['-readrate', '1', '-readrate_initial_burst', String(LEAD_S)];
   if (!segment.input) {
-    args.push('-f', 'lavfi', '-i', `anullsrc=r=${SAMPLE_RATE}:cl=stereo`);
+    args.push(...paced, '-f', 'lavfi', '-i', `anullsrc=r=${SAMPLE_RATE}:cl=stereo`);
   } else if (segment.live) {
     // Small probe: a live FLV's header and codec config arrive first.
     // media-relay keeps a player's connection open after its publisher leaves
@@ -57,7 +66,7 @@ function feederArgs(segment: Segment, offsetSeconds: number): string[] {
     args.push('-rw_timeout', '5000000', '-probesize', '64k', '-analyzeduration', '1000000', '-i', segment.input);
   } else {
     if (segment.seekSeconds > 0) args.push('-ss', segment.seekSeconds.toFixed(3));
-    args.push('-i', segment.input);
+    args.push(...paced, '-i', segment.input);
   }
   // Even loudness between tracks, sermons and live microphones.
   const loudness = 'loudnorm=I=-16:TP=-1.5:LRA=11';

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -71,10 +72,22 @@ class RadioMicController extends Notifier<RadioMicState> {
     final List<RadioInput> inputs = await RadioMicBroadcaster.listInputs();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final String? remembered = prefs.getString(_inputPref);
-    final String? pick = inputs.any((i) => i.id == remembered)
-        ? remembered
-        : inputs.where((i) => !i.name.startsWith('Default')).firstOrNull?.id ?? inputs.firstOrNull?.id;
+    final String? pick = inputs.any((i) => i.id == remembered) ? remembered : defaultInput(inputs)?.id;
     state = state.copyWith(inputs: inputs, inputId: pick);
+  }
+
+  /// The input to offer before the presenter has picked one: a real
+  /// microphone or sound desk, not a virtual device that only carries
+  /// silence (Steam, VB-Audio and the like), else Windows' default.
+  @visibleForTesting
+  static RadioInput? defaultInput(List<RadioInput> inputs) {
+    bool isVirtual(RadioInput i) => RegExp(
+      r'steam streaming|virtual|vb-audio|cable output|voicemeeter|nvidia broadcast',
+      caseSensitive: false,
+    ).hasMatch(i.name);
+    return inputs.where((i) => !i.name.startsWith('Default') && !isVirtual(i)).firstOrNull ??
+        inputs.where((i) => i.name.startsWith('Default')).firstOrNull ??
+        inputs.firstOrNull;
   }
 
   Future<void> selectInput(String id) async {
