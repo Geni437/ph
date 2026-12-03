@@ -42,4 +42,4 @@ check(bad.status === 400, 'a non-boolean is refused', bad);
 
 for (const item of [sermon, track, explicit]) await call('DELETE', `/api/media/${item.json.id}`);
 console.log(failures === 0 ? 'all ok' : `${failures} failed`);
-process.exit(failures === 0 ? 0 : 1);
+process.exitCode = failures === 0 ? 0 : 1;
