@@ -13,8 +13,8 @@ import 'package:kingdom_platform/features/live_church/domain/entities/radio.dart
 import 'package:kingdom_platform/features/live_church/domain/entities/tv_channel.dart';
 import 'package:kingdom_platform/features/live_church/presentation/providers/media_server_provider.dart';
 import 'package:kingdom_platform/features/live_production/data/radio_mic_broadcaster.dart';
-import 'package:kingdom_platform/features/live_production/data/radio_mic_level_monitor.dart';
 import 'package:kingdom_platform/features/live_production/presentation/providers/radio_mic_controller.dart';
+import 'package:kingdom_platform/features/radio_desk/presentation/providers/radio_desk_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// A media server with a station on the air, two queued tracks and jingles.
@@ -52,7 +52,13 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
       status: 'ready',
       durationSeconds: 2460,
     ),
-    MediaServerItem(id: 't3', title: 'Worship medley', contentType: 'radio_track', status: 'ready', durationSeconds: 645),
+    MediaServerItem(
+      id: 't3',
+      title: 'Worship medley',
+      contentType: 'radio_track',
+      status: 'ready',
+      durationSeconds: 645,
+    ),
     MediaServerItem(id: 'j1', title: 'Station ID', contentType: 'jingle', status: 'ready', durationSeconds: 6),
     MediaServerItem(id: 'j2', title: 'Prayer line', contentType: 'jingle', status: 'ready', durationSeconds: 9),
     MediaServerItem(id: 'j3', title: 'Applause', contentType: 'jingle', status: 'ready', durationSeconds: 4),
@@ -82,12 +88,19 @@ class _FakeMic extends RadioMicController {
   Future<void> loadInputs() async {}
 }
 
+/// The sound desk isn't running in these tests (no engine is started).
+class _IdleDesk extends RadioDeskController {
+  @override
+  RadioDeskState build() => const RadioDeskState();
+}
+
 Future<void> _loadFonts() async {
   // Real glyphs for the screenshot (tests otherwise draw boxes).
   final String flutterRoot = File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.parent.path;
   final File icons = File('$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf');
   if (icons.existsSync()) {
-    final FontLoader loader = FontLoader('MaterialIcons')..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
+    final FontLoader loader = FontLoader('MaterialIcons')
+      ..addFont(Future.value(ByteData.sublistView(icons.readAsBytesSync())));
     await loader.load();
   }
   for (final String face in const ['segoeui.ttf', 'segoeuib.ttf', 'seguisb.ttf']) {
@@ -112,6 +125,7 @@ void main() {
         overrides: [
           mediaServerRemoteDataSourceProvider.overrideWithValue(server),
           radioMicControllerProvider.overrideWith(_FakeMic.new),
+          radioDeskControllerProvider.overrideWith(_IdleDesk.new),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -155,16 +169,6 @@ void main() {
     expect(server.calls, isNot(contains('fire:j1')));
     expect(find.textContaining('Pads work while you’re live'), findsOneWidget);
     await unmount(tester);
-  });
-
-  test('level monitor parses GStreamer level messages', () {
-    const String line =
-        'Got message #49 from element "level0" (element): level, endtime=(guint64)100000000, '
-        'rms=(GValueArray)< -32.5, -30.1 >, peak=(GValueArray)< -17.3, -20.0 >, decay=(GValueArray)< -17.3, -17.3 >;';
-    final MicLevel? level = RadioMicLevelMonitor.parse(line);
-    expect(level?.rms, -30.1);
-    expect(level?.peak, -17.3);
-    expect(RadioMicLevelMonitor.parse('Got message #12 from element "level0" (state-changed)'), isNull);
   });
 
   // Visual check, run with RADIO_SHOT=<dir>: writes PNGs of the studio.

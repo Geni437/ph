@@ -14,11 +14,13 @@ import '../../../core/widgets/premium_toast.dart';
 import '../../../features/live_church/domain/entities/radio.dart';
 import '../../../features/live_church/domain/entities/tv_channel.dart';
 import '../../../features/live_church/presentation/providers/media_server_provider.dart';
-import '../../../features/live_production/data/radio_mic_level_monitor.dart';
 import '../../../features/live_production/presentation/providers/radio_mic_controller.dart';
+import '../../../features/radio_desk/data/radio_desk_protocol.dart';
+import '../../../features/radio_desk/presentation/providers/radio_desk_controller.dart';
 import '../../widgets/admin_form_dialog.dart';
 import '../../widgets/control_room_theme.dart';
 import '../../widgets/media_item_actions.dart';
+import 'desk/desk_panel.dart';
 
 const List<String> _weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -67,11 +69,12 @@ String _kindLabel(RadioOnAirKind kind) => switch (kind) {
   RadioOnAirKind.off => 'Off air',
 };
 
-/// Radio: a dark studio room for the station. The presenter's mic desk (level
-/// meter, Go live, talk timer, show notes) on the left; the running order
-/// (now, play next, later today) and the weekly programme in the middle; the
-/// cartwall and the audio library on the right. When nobody is live, the
-/// programme and the rotation play by themselves.
+/// Radio: a dark studio room for the station. The presenter's tools (talk
+/// timer, show notes) on the left; the running order (now, play next, later
+/// today) and the weekly programme in the middle; the cartwall and the audio
+/// library on the right; the sound desk (strips, master, Go live) along the
+/// bottom. When nobody is live, the programme and the rotation play by
+/// themselves.
 class RadioDesktopScreen extends ConsumerWidget {
   const RadioDesktopScreen({super.key, @visibleForTesting this.mediaServerConfigured});
 
@@ -107,14 +110,24 @@ class RadioDesktopScreen extends ConsumerWidget {
                   child: LayoutBuilder(
                     builder: (context, constraints) {
                       final bool roomy = constraints.maxWidth >= 1240;
-                      return Row(
+                      final double deskHeight = (constraints.maxHeight * 0.42).clamp(300, 360);
+                      return Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          SizedBox(width: roomy ? 316 : 272, child: const _MicDesk()),
-                          const SizedBox(width: AppSpacing.md),
-                          const Expanded(child: _RunningOrderPanel()),
-                          const SizedBox(width: AppSpacing.md),
-                          SizedBox(width: roomy ? 380 : 330, child: const _CartAndLibrary()),
+                          Expanded(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox(width: roomy ? 300 : 256, child: const _PresenterPanel()),
+                                const SizedBox(width: AppSpacing.md),
+                                const Expanded(child: _RunningOrderPanel()),
+                                const SizedBox(width: AppSpacing.md),
+                                SizedBox(width: roomy ? 380 : 330, child: const _CartAndLibrary()),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          SizedBox(height: deskHeight, child: const DeskPanel()),
                         ],
                       );
                     },
@@ -309,7 +322,10 @@ class _Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final Widget body = Padding(padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md), child: child);
+    final Widget body = Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
+      child: child,
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: _panel,
@@ -348,35 +364,19 @@ class _Panel extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------------
-// Mic desk
+// Presenter
 
-class _MicDesk extends ConsumerStatefulWidget {
-  const _MicDesk();
+/// The presenter's tools beside the running order: carrying the Studio's
+/// sound, the talk timer and show notes. Going live is on the desk.
+class _PresenterPanel extends ConsumerStatefulWidget {
+  const _PresenterPanel();
 
   @override
-  ConsumerState<_MicDesk> createState() => _MicDeskState();
+  ConsumerState<_PresenterPanel> createState() => _PresenterPanelState();
 }
 
-class _MicDeskState extends ConsumerState<_MicDesk> with _Ticking {
-  final RadioMicLevelMonitor _monitor = RadioMicLevelMonitor();
-  String? _monitoring;
+class _PresenterPanelState extends ConsumerState<_PresenterPanel> {
   bool _savingFollow = false;
-
-  @override
-  void dispose() {
-    unawaited(_monitor.dispose());
-    super.dispose();
-  }
-
-  void _monitorInput(String? id) {
-    if (id == _monitoring) return;
-    _monitoring = id;
-    if (id == null) {
-      unawaited(_monitor.stop());
-    } else {
-      unawaited(_monitor.start(id));
-    }
-  }
 
   Future<void> _setFollow(bool value) async {
     setState(() => _savingFollow = true);
@@ -394,54 +394,10 @@ class _MicDeskState extends ConsumerState<_MicDesk> with _Ticking {
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
     final RadioNow? now = ref.watch(radioNowProvider).value;
-    final RadioMicState mic = ref.watch(radioMicControllerProvider);
-    final mics = ref.read(radioMicControllerProvider.notifier);
-    final bool micBusy = mic.status != RadioMicStatus.off;
-    _monitorInput(mic.inputId);
-
     return _Panel(
-      title: 'Mic desk',
+      title: 'Presenter',
       child: ListView(
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: mic.inputs == null
-                    ? Text('Looking for microphones…', style: text.bodyMedium?.copyWith(color: _muted))
-                    : mic.inputs!.isEmpty
-                    ? Text('No microphone or sound input found on this PC.', style: text.bodyMedium?.copyWith(color: _muted))
-                    : DropdownButtonFormField<String>(
-                        initialValue: mic.inputId,
-                        isExpanded: true,
-                        dropdownColor: _raised,
-                        decoration: const InputDecoration(labelText: 'Microphone'),
-                        items: [
-                          for (final input in mic.inputs!)
-                            DropdownMenuItem(value: input.id, child: Text(input.name, overflow: TextOverflow.ellipsis)),
-                        ],
-                        onChanged: micBusy ? null : (id) => id == null ? null : mics.selectInput(id),
-                      ),
-              ),
-              IconButton(
-                tooltip: 'Look for microphones again',
-                onPressed: micBusy ? null : mics.loadInputs,
-                icon: const Icon(Icons.refresh),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
-          StreamBuilder<MicLevel>(
-            stream: _monitor.levels,
-            initialData: MicLevel.silent,
-            builder: (context, snapshot) => _LevelMeter(level: snapshot.data ?? MicLevel.silent),
-          ),
-          const SizedBox(height: AppSpacing.lg),
-          _GoLiveButton(mic: mic, onGoLive: mic.input == null ? null : mics.goLive, onEnd: mics.endBroadcast),
-          if (mic.problem != null) ...[
-            const SizedBox(height: AppSpacing.xs),
-            Text(mic.problem!, style: text.bodySmall?.copyWith(color: const Color(0xFFFFB4AB))),
-          ],
-          const SizedBox(height: AppSpacing.md),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md, vertical: AppSpacing.xs),
             decoration: BoxDecoration(color: _raised, borderRadius: BorderRadius.circular(8)),
@@ -471,118 +427,6 @@ class _MicDeskState extends ConsumerState<_MicDesk> with _Ticking {
           const SizedBox(height: AppSpacing.lg),
           const _ShowNotes(),
         ],
-      ),
-    );
-  }
-}
-
-/// A broadcast-style LED meter: green to -18 dB, amber to -6, red above, with
-/// a peak marker.
-class _LevelMeter extends StatelessWidget {
-  const _LevelMeter({required this.level});
-
-  final MicLevel level;
-  static const int _segments = 28;
-  static const double _floor = -60;
-
-  double _fraction(double db) => ((db - _floor) / -_floor).clamp(0.0, 1.0);
-
-  @override
-  Widget build(BuildContext context) {
-    final TextTheme text = Theme.of(context).textTheme;
-    final int lit = (_fraction(level.rms) * _segments).round();
-    final int peak = (_fraction(level.peak) * _segments).round() - 1;
-    final bool hearing = level.peak > -50;
-    return Semantics(
-      label: 'Microphone level',
-      value: hearing ? '${level.peak.round()} decibels' : 'silent',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'LEVEL',
-                  style: text.labelSmall?.copyWith(color: _muted, letterSpacing: 1.4, fontWeight: FontWeight.w700),
-                ),
-              ),
-              Text(
-                hearing ? '${level.peak.toStringAsFixed(0)} dB' : 'No sound',
-                style: text.labelSmall?.copyWith(color: level.peak > -6 ? _onAir : _muted, fontFeatures: _tabular),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            height: 22,
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (int i = 0; i < _segments; i++) ...[
-                  if (i > 0) const SizedBox(width: 2),
-                  Expanded(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(2),
-                        color: _segmentColor(i).withValues(alpha: i < lit || i == peak ? 1 : 0.18),
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (final String mark in const ['-60', '-40', '-18', '-6', '0'])
-                Text(mark, style: text.labelSmall?.copyWith(color: _muted.withValues(alpha: 0.7), fontSize: 10)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Color _segmentColor(int i) {
-    final double db = _floor + (i + 1) / _segments * -_floor;
-    if (db > -6) return _onAir;
-    if (db > -18) return AppColors.studioWarn;
-    return AppColors.tallyPreview;
-  }
-}
-
-class _GoLiveButton extends StatelessWidget {
-  const _GoLiveButton({required this.mic, required this.onGoLive, required this.onEnd});
-
-  final RadioMicState mic;
-  final VoidCallback? onGoLive;
-  final VoidCallback onEnd;
-
-  @override
-  Widget build(BuildContext context) {
-    final bool busy = mic.status != RadioMicStatus.off;
-    final String label = switch (mic.status) {
-      RadioMicStatus.starting => 'Starting…',
-      RadioMicStatus.reconnecting => 'Reconnecting…',
-      RadioMicStatus.live => 'End broadcast  ${_clock(DateTime.now().difference(mic.since ?? DateTime.now()))}',
-      RadioMicStatus.off => 'Go live',
-    };
-    return SizedBox(
-      height: 64,
-      child: FilledButton.icon(
-        style: FilledButton.styleFrom(
-          backgroundColor: busy ? _onAir : _accent,
-          foregroundColor: busy ? Colors.white : AppColors.studioGround,
-          disabledBackgroundColor: _raised,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          textStyle: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontFeatures: _tabular),
-        ),
-        icon: Icon(busy ? Icons.stop_circle_outlined : Icons.mic, size: 26),
-        label: Text(label),
-        onPressed: busy ? onEnd : onGoLive,
       ),
     );
   }
@@ -670,7 +514,7 @@ class _TalkTimerState extends State<_TalkTimer> {
                 _clock(elapsed),
                 style: text.displaySmall?.copyWith(
                   color: over ? AppColors.studioWarn : _ink,
-                      fontFeatures: _tabular,
+                  fontFeatures: _tabular,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -867,10 +711,9 @@ class _RunningOrderState extends ConsumerState<_RunningOrder> with _Ticking {
     final List<RadioScheduleEntry> schedule = ref.watch(radioScheduleProvider).value ?? const [];
     final DateTime clock = DateTime.now();
     final int minuteNow = clock.hour * 60 + clock.minute;
-    final List<RadioScheduleEntry> laterToday = schedule
-        .where((e) => e.airsOn(DateUtils.dateOnly(clock)) && e.startMinutes > minuteNow)
-        .toList()
-      ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
+    final List<RadioScheduleEntry> laterToday =
+        schedule.where((e) => e.airsOn(DateUtils.dateOnly(clock)) && e.startMinutes > minuteNow).toList()
+          ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
     final bool off = now == null || now.kind == RadioOnAirKind.off;
 
     return CustomScrollView(
@@ -886,7 +729,9 @@ class _RunningOrderState extends ConsumerState<_RunningOrder> with _Ticking {
         ),
         if (queue.isEmpty)
           const SliverToBoxAdapter(
-            child: _Hint('Nothing queued. Press “Play next” on a track in the library to play it straight after this one.'),
+            child: _Hint(
+              'Nothing queued. Press “Play next” on a track in the library to play it straight after this one.',
+            ),
           )
         else
           SliverReorderableList(
@@ -1097,14 +942,24 @@ class _OrderRow extends StatelessWidget {
       ),
       child: Row(
         children: [
-          SizedBox(width: leadWidth, child: Align(alignment: Alignment.centerLeft, child: lead)),
+          SizedBox(
+            width: leadWidth,
+            child: Align(alignment: Alignment.centerLeft, child: lead),
+          ),
           if (number != null)
             SizedBox(
               width: 24,
-              child: Text(number!, style: text.bodySmall?.copyWith(color: _muted, fontFeatures: _tabular)),
+              child: Text(
+                number!,
+                style: text.bodySmall?.copyWith(color: _muted, fontFeatures: _tabular),
+              ),
             ),
           Expanded(
-            child: Text(title, style: text.bodyMedium?.copyWith(color: _ink), overflow: TextOverflow.ellipsis),
+            child: Text(
+              title,
+              style: text.bodyMedium?.copyWith(color: _ink),
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
           if (detail.isNotEmpty) ...[
             const SizedBox(width: AppSpacing.sm),
@@ -1148,54 +1003,60 @@ class _WeekProgramme extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final TextTheme text = Theme.of(context).textTheme;
-    return ref.watch(radioScheduleProvider).when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(child: Text("Couldn't load the programme. ${_errorMessage(error)}")),
-      data: (entries) {
-        if (entries.isEmpty) {
-          return const Center(
-            child: _Hint(
-              'Nothing scheduled yet. Uploaded audio plays in rotation around the clock; '
-              'add programmes for set times, or live slots for presenters and services.',
-            ),
-          );
-        }
-        final DateTime today = DateUtils.dateOnly(DateTime.now());
-        final List<Widget> rows = [];
-        for (int i = 0; i < 7; i++) {
-          final DateTime day = today.add(Duration(days: i));
-          final List<RadioScheduleEntry> airing = entries.where((e) => e.airsOn(day)).toList()
-            ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
-          final String name = _weekdays[day.weekday % 7];
-          rows.add(_SectionLabel(i == 0 ? 'Today · $name' : (i == 1 ? 'Tomorrow · $name' : name)));
-          if (airing.isEmpty) rows.add(const _Hint('Rotation all day'));
-          for (final RadioScheduleEntry entry in airing) {
-            final Duration? length = entry.length;
-            rows.add(
-              _OrderRow(
-                lead: Text(
-                  _hhmm(entry.startMinutes),
-                  style: text.bodyMedium?.copyWith(color: _ink, fontFeatures: _tabular, fontWeight: FontWeight.w700),
+    return ref
+        .watch(radioScheduleProvider)
+        .when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, _) => Center(child: Text("Couldn't load the programme. ${_errorMessage(error)}")),
+          data: (entries) {
+            if (entries.isEmpty) {
+              return const Center(
+                child: _Hint(
+                  'Nothing scheduled yet. Uploaded audio plays in rotation around the clock; '
+                  'add programmes for set times, or live slots for presenters and services.',
                 ),
-                title: entry.title,
-                live: entry.isLive,
-                detail: [
-                  if (entry.isLive) 'Live' else entry.mediaTitle ?? 'Recording',
-                  if (length != null) 'until ${_hhmm(entry.startMinutes + length.inMinutes)}',
-                  if (entry.airDate != null) 'once' else 'weekly',
-                ].join(' · '),
-                trailing: IconButton(
-                  tooltip: 'Remove from the programme',
-                  icon: const Icon(Icons.delete_outline, size: 18),
-                  onPressed: () => _remove(context, ref, entry),
-                ),
-              ),
-            );
-          }
-        }
-        return ListView(children: rows);
-      },
-    );
+              );
+            }
+            final DateTime today = DateUtils.dateOnly(DateTime.now());
+            final List<Widget> rows = [];
+            for (int i = 0; i < 7; i++) {
+              final DateTime day = today.add(Duration(days: i));
+              final List<RadioScheduleEntry> airing = entries.where((e) => e.airsOn(day)).toList()
+                ..sort((a, b) => a.startMinutes.compareTo(b.startMinutes));
+              final String name = _weekdays[day.weekday % 7];
+              rows.add(_SectionLabel(i == 0 ? 'Today · $name' : (i == 1 ? 'Tomorrow · $name' : name)));
+              if (airing.isEmpty) rows.add(const _Hint('Rotation all day'));
+              for (final RadioScheduleEntry entry in airing) {
+                final Duration? length = entry.length;
+                rows.add(
+                  _OrderRow(
+                    lead: Text(
+                      _hhmm(entry.startMinutes),
+                      style: text.bodyMedium?.copyWith(
+                        color: _ink,
+                        fontFeatures: _tabular,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    title: entry.title,
+                    live: entry.isLive,
+                    detail: [
+                      if (entry.isLive) 'Live' else entry.mediaTitle ?? 'Recording',
+                      if (length != null) 'until ${_hhmm(entry.startMinutes + length.inMinutes)}',
+                      if (entry.airDate != null) 'once' else 'weekly',
+                    ].join(' · '),
+                    trailing: IconButton(
+                      tooltip: 'Remove from the programme',
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      onPressed: () => _remove(context, ref, entry),
+                    ),
+                  ),
+                );
+              }
+            }
+            return ListView(children: rows);
+          },
+        );
   }
 }
 
@@ -1218,8 +1079,9 @@ class _CartAndLibrary extends StatelessWidget {
   }
 }
 
-/// Jingle pads. They play over a live broadcast only (the server mixes them
-/// under the presenter's microphone or the Studio's sound).
+/// Jingle pads. While the sound desk runs they play into the desk (the
+/// presenter hears them, on air or off); otherwise they play over a live
+/// broadcast only (the server mixes them under the Studio's sound).
 class _Cartwall extends ConsumerStatefulWidget {
   const _Cartwall();
 
@@ -1260,6 +1122,15 @@ class _CartwallState extends ConsumerState<_Cartwall> {
   }
 
   Future<void> _fire(MediaServerItem jingle) async {
+    final desk = ref.read(radioDeskControllerProvider);
+    if (desk.engineRunning) {
+      final controller = ref.read(radioDeskControllerProvider.notifier);
+      final DeskPlayer? cart = desk.strips.where((s) => s.isCart).firstOrNull?.player;
+      await (cart != null && cart.playing && cart.title == jingle.title
+          ? controller.cartStop()
+          : controller.fireCart(jingle));
+      return;
+    }
     final source = ref.read(mediaServerRemoteDataSourceProvider);
     try {
       if (_playing == jingle.title) {
@@ -1280,13 +1151,23 @@ class _CartwallState extends ConsumerState<_Cartwall> {
     final List<MediaServerItem> jingles = (ref.watch(mediaServerItemsProvider).value ?? const [])
         .where((item) => item.contentType == 'jingle' && item.isReady)
         .toList();
+    final RadioDeskState desk = ref.watch(radioDeskControllerProvider);
+    final DeskPlayer? cart = desk.strips.where((s) => s.isCart).firstOrNull?.player;
+    // Into the desk while it runs; over the server's live sound otherwise.
+    final bool onDesk = desk.engineRunning;
+    final String? playing = onDesk ? (cart != null && cart.playing ? cart.title : null) : _playing;
+    final bool enabled = onDesk || _live;
     return _Panel(
       title: 'Cartwall',
       expand: false,
       tools: [
-        if (_playing != null)
+        if (playing != null)
           TextButton.icon(
             onPressed: () async {
+              if (onDesk) {
+                await ref.read(radioDeskControllerProvider.notifier).cartStop();
+                return;
+              }
               await ref.read(mediaServerRemoteDataSourceProvider).stopJingle().catchError((_) {});
               if (mounted) setState(() => _playing = null);
             },
@@ -1311,13 +1192,13 @@ class _CartwallState extends ConsumerState<_Cartwall> {
                       _CartPad(
                         jingle: jingles[i],
                         slot: i + 1,
-                        enabled: _live,
-                        playing: _playing == jingles[i].title,
+                        enabled: enabled,
+                        playing: playing == jingles[i].title,
                         onTap: () => _fire(jingles[i]),
                       ),
                   ],
                 ),
-                if (!_live) ...[
+                if (!enabled) ...[
                   const SizedBox(height: AppSpacing.xs),
                   Text(
                     'Pads work while you’re live (microphone or Studio).',
@@ -1359,7 +1240,7 @@ class _CartPad extends StatelessWidget {
     final TextTheme text = Theme.of(context).textTheme;
     final Color tint = _tints[(slot - 1) % _tints.length];
     return Tooltip(
-      message: playing ? 'Stop "${jingle.title}"' : 'Play "${jingle.title}" over the live sound',
+      message: playing ? 'Stop "${jingle.title}"' : 'Play "${jingle.title}"',
       child: Material(
         color: playing ? _onAir : (enabled ? tint : _raised),
         borderRadius: BorderRadius.circular(8),
@@ -1429,14 +1310,16 @@ class _LibraryState extends ConsumerState<_Library> {
       _progress = 0;
     });
     try {
-      await ref.read(mediaServerRemoteDataSourceProvider).uploadMedia(
-        file: picked,
-        title: title,
-        contentType: type,
-        onProgress: (p) {
-          if (mounted) setState(() => _progress = p);
-        },
-      );
+      await ref
+          .read(mediaServerRemoteDataSourceProvider)
+          .uploadMedia(
+            file: picked,
+            title: title,
+            contentType: type,
+            onProgress: (p) {
+              if (mounted) setState(() => _progress = p);
+            },
+          );
       ref.invalidate(mediaServerItemsProvider);
       if (mounted) {
         showPremiumToast(
@@ -1471,6 +1354,7 @@ class _LibraryState extends ConsumerState<_Library> {
     final List<MediaServerItem> items = all.where((item) => item.contentType == _type).toList();
     final List<MediaServerItem> recordings = all.where((i) => i.contentType == 'radio_track' && i.isReady).toList();
     final bool busy = _uploadingTitle != null;
+    final bool deskRunning = ref.watch(radioDeskControllerProvider.select((d) => d.engineRunning));
 
     return _Panel(
       title: 'Library',
@@ -1499,7 +1383,10 @@ class _LibraryState extends ConsumerState<_Library> {
                 value: false,
                 label: Text('Tracks (${all.where((i) => i.contentType == 'radio_track').length})'),
               ),
-              ButtonSegment(value: true, label: Text('Jingles (${all.where((i) => i.contentType == 'jingle').length})')),
+              ButtonSegment(
+                value: true,
+                label: Text('Jingles (${all.where((i) => i.contentType == 'jingle').length})'),
+              ),
             ],
             selected: {_jingles},
             onSelectionChanged: (s) => setState(() => _jingles = s.first),
@@ -1547,10 +1434,24 @@ class _LibraryState extends ConsumerState<_Library> {
                             color: item.isReady ? _accent : _muted,
                           ),
                           title: item.title,
-                          detail: item.isReady ? _duration(item.durationSeconds) : 'Processing…',
+                          detail: !item.isReady
+                              ? 'Processing…'
+                              : [
+                                  _duration(item.durationSeconds),
+                                  if (!_jingles && item.speechCleanup) 'Speech cleanup',
+                                ].where((p) => p.isNotEmpty).join(' · '),
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
+                              if (!_jingles && deskRunning)
+                                IconButton(
+                                  visualDensity: VisualDensity.compact,
+                                  tooltip: 'Play "${item.title}" on the desk',
+                                  icon: const Icon(Icons.play_circle_outline, size: 18),
+                                  onPressed: item.isReady
+                                      ? () => ref.read(radioDeskControllerProvider.notifier).playOnDesk(item)
+                                      : null,
+                                ),
                               if (!_jingles) ...[
                                 IconButton(
                                   visualDensity: VisualDensity.compact,
@@ -1558,16 +1459,21 @@ class _LibraryState extends ConsumerState<_Library> {
                                   icon: const Icon(Icons.queue_play_next, size: 18),
                                   onPressed: item.isReady ? () => _playNext(item) : null,
                                 ),
-                                IconButton(
-                                  visualDensity: VisualDensity.compact,
-                                  tooltip: 'Schedule at a set time',
-                                  icon: const Icon(Icons.event_outlined, size: 18),
-                                  onPressed: item.isReady
-                                      ? () => showRadioProgrammeDialog(context, ref, recordings, itemId: item.id)
-                                      : null,
-                                ),
                               ],
-                              MediaItemActions(item: item, color: _muted),
+                              MediaItemActions(
+                                item: item,
+                                color: _muted,
+                                speechCleanup: !_jingles,
+                                extraActions: [
+                                  if (!_jingles && item.isReady)
+                                    MediaMenuAction(
+                                      icon: Icons.event_outlined,
+                                      label: 'Schedule at a set time',
+                                      onSelected: () =>
+                                          showRadioProgrammeDialog(context, ref, recordings, itemId: item.id),
+                                    ),
+                                ],
+                              ),
                             ],
                           ),
                         );
@@ -1650,16 +1556,18 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
       _error = null;
     });
     try {
-      await ref.read(mediaServerRemoteDataSourceProvider).createRadioScheduleEntry(
-        title: _title.text.trim(),
-        description: _description.text.trim().isEmpty ? null : _description.text.trim(),
-        isLive: _live,
-        mediaItemId: _live ? null : _mediaItemId,
-        durationMinutes: _live ? _durationMinutes : null,
-        startTime: _timeText,
-        dayOfWeek: _weekly ? _dayOfWeek : null,
-        airDate: _weekly ? null : _dateText,
-      );
+      await ref
+          .read(mediaServerRemoteDataSourceProvider)
+          .createRadioScheduleEntry(
+            title: _title.text.trim(),
+            description: _description.text.trim().isEmpty ? null : _description.text.trim(),
+            isLive: _live,
+            mediaItemId: _live ? null : _mediaItemId,
+            durationMinutes: _live ? _durationMinutes : null,
+            startTime: _timeText,
+            dayOfWeek: _weekly ? _dayOfWeek : null,
+            airDate: _weekly ? null : _dateText,
+          );
       widget.onSaved();
     } on Object catch (error) {
       if (mounted) setState(() => _error = _errorMessage(error));
@@ -1723,7 +1631,10 @@ class _EntryFormState extends ConsumerState<_EntryForm> {
             decoration: const InputDecoration(labelText: 'Recording'),
             items: [
               for (final item in widget.recordings)
-                DropdownMenuItem(value: item.id, child: Text(item.title, overflow: TextOverflow.ellipsis)),
+                DropdownMenuItem(
+                  value: item.id,
+                  child: Text(item.title, overflow: TextOverflow.ellipsis),
+                ),
             ],
             onChanged: (id) => setState(() {
               _mediaItemId = id;

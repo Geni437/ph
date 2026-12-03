@@ -177,7 +177,8 @@ dip 12 dB while any other strip is above its gate (150 ms down, 600 ms back).
 - Player strips (`addStrip` with `{"kind":"player"}`) play local files; downloading is the app's job:
   - `{"type":"playerLoad","stripId","path","title","loop":bool}`: loads paused at the start. The ack fails
     (and `player.error` is set) for a file that can't be played; the desk carries on.
-  - `{"type":"playerPlay","stripId"}`, `{"type":"playerPause","stripId"}`, `{"type":"playerSeek","stripId","seconds"}`.
+  - `{"type":"playerPlay","stripId"}`, `{"type":"playerPause","stripId"}`, `{"type":"playerSeek","stripId","seconds"}`,
+    `{"type":"playerLoop","stripId","loop":bool}`.
   - At the end a looping player starts again; otherwise it stops and goes back to the start.
 - `{"type":"cart","path","title"}`: plays a jingle once at 0 dB through the `cart` strip (made on the
   first jingle, never ducked, not saved), cutting the previous jingle. `{"type":"cartStop"}`.

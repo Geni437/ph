@@ -97,6 +97,10 @@ impl Radio {
             },
             "playerPlay" => s("stripId").ok_or("stripId is required".to_string()).and_then(|id| desk.player_play(&id)).map(|_| None),
             "playerPause" => s("stripId").ok_or("stripId is required".to_string()).and_then(|id| desk.player_pause(&id)).map(|_| None),
+            "playerLoop" => match (s("stripId"), cmd.get("loop").and_then(Value::as_bool)) {
+                (Some(id), Some(looping)) => desk.player_loop(&id, looping).map(|_| None),
+                _ => Err("stripId and loop are required".into()),
+            },
             "playerSeek" => match (s("stripId"), f("seconds")) {
                 (Some(id), Some(seconds)) => desk.player_seek(&id, seconds).map(|_| None),
                 _ => Err("stripId and seconds are required".into()),

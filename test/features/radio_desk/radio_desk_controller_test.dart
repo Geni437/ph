@@ -58,7 +58,16 @@ class _FakeEngine {
     });
   }
 
-  void send(Map<String, dynamic> event) => _socket?.add(jsonEncode(event));
+  void send(Map<String, dynamic> event) {
+    final WebSocket? socket = _socket;
+    // A test that ends quickly closes the socket under a late reply.
+    if (socket == null || socket.closeCode != null) return;
+    try {
+      socket.add(jsonEncode(event));
+    } on Object {
+      // Closed in between.
+    }
+  }
 
   Iterable<Map<String, dynamic>> sent(String type) => commands.where((c) => c['type'] == type);
 

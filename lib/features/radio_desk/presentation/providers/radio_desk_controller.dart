@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../live_church/domain/entities/tv_channel.dart';
 import '../../../live_church/presentation/providers/media_server_provider.dart';
 import '../../../live_production/data/mixer_engine_launcher.dart';
+import '../../data/desk_media_cache.dart';
 import '../../data/radio_desk_client.dart';
 import '../../data/radio_desk_protocol.dart';
 
@@ -18,10 +19,9 @@ final Provider<Future<MixerEngineEndpoint> Function()> radioDeskLauncherProvider
 );
 
 /// A local copy of a library item for the desk to play (the engine plays
-/// files, not URLs). The download cache is wired in with the desk screen.
+/// files, not URLs).
 final Provider<Future<String> Function(MediaServerItem item)> radioDeskMediaPathProvider = Provider(
-  (ref) =>
-      (item) async => throw StateError("This app can't download library audio for the desk yet"),
+  (ref) => ref.read(deskMediaCacheProvider).pathFor,
 );
 
 class RadioDeskState {
@@ -239,6 +239,10 @@ class RadioDeskController extends Notifier<RadioDeskState> {
 
   Future<void> playerPause(String id) => _send({'type': 'playerPause', 'stripId': id});
 
+  /// Beds loop; a track plays once.
+  Future<void> playerLoop(String id, {required bool loop}) =>
+      _send({'type': 'playerLoop', 'stripId': id, 'loop': loop});
+
   Future<void> playerSeek(String id, double seconds) =>
       _send({'type': 'playerSeek', 'stripId': id, 'seconds': seconds});
 
@@ -275,6 +279,8 @@ class RadioDeskController extends Notifier<RadioDeskState> {
     }
     await _send({'type': 'cart', 'path': path, 'title': item.title});
   }
+
+  Future<void> cartStop() => _send({'type': 'cartStop'});
 
   Future<void> goLive() async {
     _wantLive = true;

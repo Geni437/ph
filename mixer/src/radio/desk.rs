@@ -583,6 +583,12 @@ impl Desk {
         result
     }
 
+    pub fn player_loop(&self, id: &str, looping: bool) -> Result<(), String> {
+        self.player(id)?.set_loop(looping);
+        self.send_state();
+        Ok(())
+    }
+
     pub fn player_seek(&self, id: &str, seconds: f64) -> Result<(), String> {
         let result = self.player(id)?.seek(seconds);
         self.send_state();
@@ -1086,6 +1092,20 @@ mod tests {
         std::thread::sleep(Duration::from_millis(2500));
         assert!(wait_until(1, || desk.master_peak_db().is_some_and(|p| p > -30.0)), "loop stopped: {:?}", desk.master_peak_db());
         assert_eq!(player_status(&desk, &id)["playing"], true);
+    }
+
+    #[test]
+    fn loop_can_be_switched_on_while_playing() {
+        let file = tone_file(1);
+        let desk = desk();
+        let id = desk.add_strip("Bed", StripSource::Player, Preset::Music).unwrap();
+        desk.player_load(&id, file.to_str().unwrap(), "Bed", false).unwrap();
+        desk.player_play(&id).unwrap();
+        desk.player_loop(&id, true).unwrap();
+        assert_eq!(player_status(&desk, &id)["loop"], true);
+        std::thread::sleep(Duration::from_millis(2500));
+        assert_eq!(player_status(&desk, &id)["playing"], true, "{}", player_status(&desk, &id));
+        assert!(wait_until(1, || desk.master_peak_db().is_some_and(|p| p > -30.0)));
     }
 
     #[test]

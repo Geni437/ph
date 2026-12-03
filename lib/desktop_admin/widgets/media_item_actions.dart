@@ -37,16 +37,39 @@ String mediaErrorMessage(Object error) {
   return 'Something went wrong. Please try again.';
 }
 
+/// A screen's own entry at the top of [MediaItemActions]' menu.
+class MediaMenuAction {
+  const MediaMenuAction({required this.icon, required this.label, required this.onSelected});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onSelected;
+}
+
 /// The manage menu for one uploaded file: edit its details, replace the file
 /// (keeping its title and schedule slots), or delete it everywhere.
 class MediaItemActions extends ConsumerWidget {
-  const MediaItemActions({required this.item, this.onChanged, this.color, super.key});
+  const MediaItemActions({
+    required this.item,
+    this.onChanged,
+    this.color,
+    this.speechCleanup = false,
+    this.extraActions = const [],
+    super.key,
+  });
 
   final MediaServerItem item;
 
   /// After an edit, replace or delete (the item lists are refreshed already).
   final VoidCallback? onChanged;
   final Color? color;
+
+  /// Offers "Clean up speech": the radio cleans the item's speech as it plays
+  /// it (talks and sermons; never music).
+  final bool speechCleanup;
+
+  /// Shown first, e.g. the Radio's "Schedule at a set time".
+  final List<MediaMenuAction> extraActions;
 
   void _refresh(WidgetRef ref) {
     ref
@@ -80,6 +103,22 @@ class MediaItemActions extends ConsumerWidget {
     if (done ?? false) {
       _refresh(ref);
       if (context.mounted) showAdminDesktopToast(context, 'Replaced the file for "${item.title}"');
+    }
+  }
+
+  Future<void> _toggleSpeech(BuildContext context, WidgetRef ref) async {
+    final bool on = !item.speechCleanup;
+    try {
+      await ref.read(mediaServerRemoteDataSourceProvider).updateMediaItem(item.id, speechCleanup: on);
+      _refresh(ref);
+      if (context.mounted) {
+        showAdminDesktopToast(
+          context,
+          on ? 'The radio cleans up the speech in "${item.title}"' : 'The radio plays "${item.title}" as it is',
+        );
+      }
+    } on Object catch (error) {
+      if (context.mounted) showAdminDesktopToast(context, mediaErrorMessage(error), isError: true);
     }
   }
 
@@ -125,13 +164,20 @@ class MediaItemActions extends ConsumerWidget {
       tooltip: 'Manage "${item.title}"',
       icon: Icon(Icons.more_horiz, color: color ?? scheme.onSurfaceVariant),
       onSelected: (choice) => switch (choice) {
+        _ when choice.startsWith('extra:') => extraActions[int.parse(choice.substring(6))].onSelected(),
         'edit' => _edit(context, ref),
         'replace' => _replace(context, ref),
+        'speech' => _toggleSpeech(context, ref),
         _ => _delete(context, ref),
       },
       itemBuilder: (context) => [
+        for (final (int i, MediaMenuAction a) in extraActions.indexed)
+          PopupMenuItem(value: 'extra:$i', child: _MenuRow(a.icon, a.label)),
+        if (extraActions.isNotEmpty) const PopupMenuDivider(),
         const PopupMenuItem(value: 'edit', child: _MenuRow(Icons.edit_outlined, 'Edit details')),
         const PopupMenuItem(value: 'replace', child: _MenuRow(Icons.swap_horiz, 'Replace the file')),
+        if (speechCleanup)
+          CheckedPopupMenuItem(value: 'speech', checked: item.speechCleanup, child: const Text('Clean up speech')),
         const PopupMenuDivider(),
         PopupMenuItem(
           value: 'delete',
@@ -156,7 +202,11 @@ class _MenuRow extends StatelessWidget {
       Icon(icon, size: 18, color: color),
       const SizedBox(width: AppSpacing.md),
       Flexible(
-        child: Text(label, overflow: TextOverflow.ellipsis, style: color == null ? null : TextStyle(color: color)),
+        child: Text(
+          label,
+          overflow: TextOverflow.ellipsis,
+          style: color == null ? null : TextStyle(color: color),
+        ),
       ),
     ],
   );
@@ -193,12 +243,14 @@ class _EditMediaFormState extends ConsumerState<_EditMediaForm> {
       _error = null;
     });
     try {
-      await ref.read(mediaServerRemoteDataSourceProvider).updateMediaItem(
-        widget.item.id,
-        title: _title.text.trim(),
-        description: _description.text.trim(),
-        contentType: _type == widget.item.contentType ? null : _type,
-      );
+      await ref
+          .read(mediaServerRemoteDataSourceProvider)
+          .updateMediaItem(
+            widget.item.id,
+            title: _title.text.trim(),
+            description: _description.text.trim(),
+            contentType: _type == widget.item.contentType ? null : _type,
+          );
       widget.onSaved();
     } on Object catch (error) {
       if (mounted) setState(() => _error = mediaErrorMessage(error));
@@ -226,7 +278,10 @@ class _EditMediaFormState extends ConsumerState<_EditMediaForm> {
           ),
           items: [
             for (final MapEntry<String, String> e in mediaTypeLabels.entries)
-              DropdownMenuItem(value: e.key, child: Text(e.value, overflow: TextOverflow.ellipsis)),
+              DropdownMenuItem(
+                value: e.key,
+                child: Text(e.value, overflow: TextOverflow.ellipsis),
+              ),
           ],
           onChanged: (t) => setState(() => _type = t ?? _type),
         ),
@@ -268,14 +323,16 @@ class _ReplaceProgressDialogState extends ConsumerState<_ReplaceProgressDialog> 
   Future<void> _upload() async {
     setState(() => _error = null);
     try {
-      await ref.read(mediaServerRemoteDataSourceProvider).uploadMedia(
-        file: widget.file,
-        title: widget.item.title,
-        replaceItemId: widget.item.id,
-        onProgress: (p) {
-          if (mounted) setState(() => _progress = p);
-        },
-      );
+      await ref
+          .read(mediaServerRemoteDataSourceProvider)
+          .uploadMedia(
+            file: widget.file,
+            title: widget.item.title,
+            replaceItemId: widget.item.id,
+            onProgress: (p) {
+              if (mounted) setState(() => _progress = p);
+            },
+          );
       if (mounted) Navigator.of(context).pop(true);
     } on Object catch (error) {
       if (mounted) setState(() => _error = mediaErrorMessage(error));

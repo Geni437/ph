@@ -168,6 +168,11 @@ impl Player {
         pipeline.seek_simple(gst::SeekFlags::FLUSH | gst::SeekFlags::ACCURATE, to).map_err(|_| "couldn't seek".to_string())
     }
 
+    /// Beds loop; a track plays once. Takes effect at the end of the file.
+    pub fn set_loop(&self, looping: bool) {
+        self.inner.lock().unwrap().looping = looping;
+    }
+
     /// Unloads (the cart's previous jingle, a removed strip).
     pub fn stop(&self) {
         let pipeline = {
