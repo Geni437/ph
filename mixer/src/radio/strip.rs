@@ -123,7 +123,20 @@ fn dsp_probe(el: &gst::Element, dsp: Arc<Mutex<StripDsp>>, f: fn(&mut StripDsp, 
 
 /// Builds the strip for `strip`, whose input has `in_channels` channels
 /// (0 for a player: whatever the file decodes to).
+/// GStreamer's equalizer registers its band type the first time one is made,
+/// and that isn't safe from two threads at once (two strips built together
+/// crash). One is made here, once, before any strip.
+fn register_equalizer_once() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        if let Ok(eq) = gst::ElementFactory::make("equalizer-nbands").build() {
+            eq.set_property("num-bands", 1u32);
+        }
+    });
+}
+
 pub fn build_strip(strip: &Strip, in_channels: u32) -> Result<StripHandle, String> {
+    register_equalizer_once();
     let s = &strip.settings;
     let matrix = match &strip.source {
         StripSource::Device { channels, .. } => mix_matrix(*channels, in_channels)?,

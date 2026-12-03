@@ -75,9 +75,14 @@ impl MonitorStatus {
 }
 
 /// The headphone branch off the master tee.
+/// The headphones run in a pipeline of their own, fed from the master's tee
+/// (queue → appsink here, appsrc → audioconvert → wasapi2sink there): a
+/// device that won't open or goes away can't disturb the air pipeline.
 struct Monitor {
     tee_pad: gst::Pad,
+    /// The queue and appsink in the desk's pipeline.
     elements: Vec<gst::Element>,
+    pipeline: gst::Pipeline,
 }
 
 /// Headphones hear the master at most this far behind (a leaky queue drops
@@ -342,6 +347,7 @@ impl Desk {
 
     /// Ducking, reconnects and meters; called every ~20 ms by the bus thread.
     fn tick(&self) {
+        self.check_monitor();
         let now = Instant::now();
         let mut retry = Vec::new();
         let meters;
@@ -648,7 +654,11 @@ impl Desk {
     }
 
     fn teardown(&self, w: Wired) {
+        // Locked first: a state change of the whole desk still in progress
+        // (it is just starting, say) would otherwise set them playing again
+        // after they stop, and they'd be freed while running.
         for el in &w.elements {
+            el.set_locked_state(true);
             let _ = el.set_state(gst::State::Null);
         }
         for (mixer, pad) in &w.pads {
@@ -686,6 +696,31 @@ impl Desk {
 
     fn build_monitor(&self, device: &str) -> Result<Monitor, String> {
         let tee = self.out_tee().ok_or("no master output")?;
+        // The headphones' own pipeline.
+        let appsrc = gstreamer_app::AppSrc::builder()
+            .name("monitor_src")
+            .caps(&desk_caps())
+            .format(gst::Format::Time)
+            .is_live(true)
+            .build();
+        // Older audio is dropped rather than letting the delay grow.
+        appsrc.set_property("max-time", MONITOR_QUEUE_MS * 1_000_000);
+        appsrc.set_property("max-bytes", 0u64);
+        appsrc.set_property_from_str("leaky-type", "downstream");
+        let convert = make("audioconvert")?;
+        let sink = gst::ElementFactory::make("wasapi2sink")
+            .name("monitor_sink")
+            .property("device", device)
+            .property("low-latency", true)
+            // The desk paces the audio; play it as it comes.
+            .property("sync", false)
+            .build()
+            .map_err(|_| "GStreamer element wasapi2sink is missing".to_string())?;
+        let pipeline = gst::Pipeline::with_name("monitor");
+        pipeline.add_many([appsrc.upcast_ref(), &convert, &sink]).map_err(|e| e.to_string())?;
+        gst::Element::link_many([appsrc.upcast_ref(), &convert, &sink]).map_err(|e| e.to_string())?;
+        // Its feed in the desk: a short leaky queue to an appsink that never
+        // holds the pipeline up.
         let queue = gst::ElementFactory::make("queue")
             .name("monitor_queue")
             .property_from_str("leaky", "downstream")
@@ -694,31 +729,62 @@ impl Desk {
             .property("max-size-bytes", 0u32)
             .build()
             .map_err(|e| e.to_string())?;
-        let convert = make("audioconvert")?;
-        let sink = gst::ElementFactory::make("wasapi2sink")
-            .name("monitor_sink")
-            .property("device", device)
-            .property("low-latency", true)
-            .build()
-            .map_err(|_| "GStreamer element wasapi2sink is missing".to_string())?;
-        let elements = vec![queue.clone(), convert, sink];
-        self.pipeline.add_many(&elements).map_err(|e| e.to_string())?;
+        let appsink = gstreamer_app::AppSink::builder().name("monitor_tap").sync(false).async_(false).build();
+        let feed = appsrc.clone();
+        appsink.set_callbacks(
+            gstreamer_app::AppSinkCallbacks::builder()
+                .new_sample(move |s| {
+                    let sample = s.pull_sample().map_err(|_| gst::FlowError::Eos)?;
+                    if let Some(buf) = sample.buffer_owned() {
+                        let mut buf = buf;
+                        let b = buf.make_mut();
+                        b.set_pts(gst::ClockTime::NONE);
+                        b.set_dts(gst::ClockTime::NONE);
+                        // A failing headphone pipeline is reported on its
+                        // bus; the desk keeps flowing either way.
+                        let _ = feed.push_buffer(buf);
+                    }
+                    Ok(gst::FlowSuccess::Ok)
+                })
+                .build(),
+        );
+        let elements = vec![queue.clone(), appsink.upcast()];
         let tee_pad = tee.request_pad_simple("src_%u").ok_or("the desk refused the headphones")?;
-        let monitor = Monitor { tee_pad, elements };
-        let linked = gst::Element::link_many(&monitor.elements)
+        let monitor = Monitor { tee_pad, elements, pipeline };
+        if monitor.pipeline.set_state(gst::State::Playing).is_err() {
+            self.teardown_monitor(monitor);
+            return Err("the headphones couldn't be opened".into());
+        }
+        let started = self
+            .pipeline
+            .add_many(&monitor.elements)
             .map_err(|e| e.to_string())
-            .and_then(|_| monitor.tee_pad.link(&queue.static_pad("sink").unwrap()).map(|_| ()).map_err(|e| format!("{e:?}")));
-        let started = linked.and_then(|_| {
-            for el in monitor.elements.iter().rev() {
-                el.sync_state_with_parent().map_err(|_| "the headphones couldn't be opened".to_string())?;
-            }
-            Ok(())
-        });
+            .and_then(|_| gst::Element::link_many(&monitor.elements).map_err(|e| e.to_string()))
+            .and_then(|_| monitor.tee_pad.link(&queue.static_pad("sink").unwrap()).map(|_| ()).map_err(|e| format!("{e:?}")))
+            .and_then(|_| {
+                for el in monitor.elements.iter().rev() {
+                    el.sync_state_with_parent().map_err(|_| "the desk couldn't feed the headphones".to_string())?;
+                }
+                Ok(())
+            });
         if let Err(e) = started {
             self.teardown_monitor(monitor);
             return Err(e);
         }
         Ok(monitor)
+    }
+
+    /// Errors from the headphones' pipeline (polled on each tick).
+    fn check_monitor(&self) {
+        let bus = self.state().monitor_branch.as_ref().and_then(|m| m.pipeline.bus());
+        let Some(bus) = bus else { return };
+        if let Some(msg) = bus.pop_filtered(&[gst::MessageType::Error]) {
+            if let gst::MessageView::Error(err) = msg.view() {
+                eprintln!("[radio] headphones: {}", err.error());
+                self.drop_monitor(MonitorStatus::Error, Some(format!("Headphones: {}", err.error())));
+                self.send_state();
+            }
+        }
     }
 
     fn drop_monitor(&self, status: MonitorStatus, error: Option<String>) {
@@ -741,9 +807,11 @@ impl Desk {
             tee.release_request_pad(&m.tee_pad);
         }
         for el in &m.elements {
+            el.set_locked_state(true);
             let _ = el.set_state(gst::State::Null);
         }
         let _ = self.pipeline.remove_many(&m.elements);
+        let _ = m.pipeline.set_state(gst::State::Null);
     }
 
     pub fn monitor_status(&self) -> MonitorStatus {
@@ -928,6 +996,23 @@ mod tests {
         // Turning monitoring off clears the error.
         desk.set_monitor(None);
         assert_eq!(desk.monitor_status(), MonitorStatus::Off);
+    }
+
+    /// Plays a quiet tone on this PC's first output for two seconds:
+    /// `cargo test monitor_plays -- --ignored`.
+    #[test]
+    #[ignore]
+    fn monitor_plays_to_a_real_output() {
+        let desk = desk();
+        let outputs = crate::radio::inputs::list_outputs();
+        let Some(id) = outputs["outputs"][0]["id"].as_str() else { return eprintln!("no output device here") };
+        let _mic = desk.add_strip("Mic", device(0.02), Preset::Music).unwrap();
+        desk.set_monitor(Some(id.to_string()));
+        std::thread::sleep(Duration::from_secs(2));
+        assert_eq!(desk.monitor_status(), MonitorStatus::Ok, "{:?}", desk.state_json()["monitor"]);
+        let bytes = tap(&desk);
+        assert!(wait_until(3, || bytes.lock().unwrap().len() > 8000), "air stopped");
+        desk.set_monitor(None);
     }
 
     #[test]
