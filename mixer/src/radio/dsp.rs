@@ -130,6 +130,48 @@ impl Compressor {
     }
 }
 
+const ECHO_MAX_MS: u32 = 2_000;
+const ECHO_FEEDBACK: f32 = 0.35;
+
+/// Echo for the desk's echo return: only the repeats come out (the dry sound
+/// already reaches the bus directly), each one quieter than the last.
+pub struct Echo {
+    delay_ms: u32,
+    channels: usize,
+    line: Vec<f32>,
+    pos: usize,
+}
+
+impl Echo {
+    pub fn new(delay_ms: u32) -> Self {
+        Echo { delay_ms: delay_ms.clamp(1, ECHO_MAX_MS), channels: 0, line: Vec::new(), pos: 0 }
+    }
+
+    pub fn set_delay_ms(&mut self, ms: u32) {
+        self.delay_ms = ms.clamp(1, ECHO_MAX_MS);
+    }
+
+    pub fn process(&mut self, buf: &mut [f32], channels: usize, rate: f32) {
+        let channels = channels.max(1);
+        let capacity = (ECHO_MAX_MS as f32 * 0.001 * rate) as usize + 1;
+        if channels != self.channels {
+            self.channels = channels;
+            self.line = vec![0.0; capacity * channels];
+            self.pos = 0;
+        }
+        let delay = ((self.delay_ms as f32 * 0.001 * rate) as usize).clamp(1, capacity - 1);
+        for frame in buf.chunks_exact_mut(channels) {
+            let read = (self.pos + capacity - delay) % capacity;
+            for (c, v) in frame.iter_mut().enumerate() {
+                let out = self.line[read * channels + c];
+                self.line[self.pos * channels + c] = *v + ECHO_FEEDBACK * out;
+                *v = out;
+            }
+            self.pos = (self.pos + 1) % capacity;
+        }
+    }
+}
+
 const LIMITER_LOOKAHEAD_MS: f32 = 1.5;
 const LIMITER_RELEASE_MS: f32 = 80.0;
 
@@ -271,6 +313,33 @@ mod tests {
         assert_eq!(Compressor::new(0.0).ratio(), 1.0);
         assert_eq!(Compressor::new(0.5).ratio(), 3.0);
         assert_eq!(Compressor::new(1.0).ratio(), 5.0);
+    }
+
+    #[test]
+    fn echo_is_wet_only_and_delayed() {
+        let mut e = Echo::new(100);
+        // A click at the start: nothing comes out until the delay, then the
+        // click again (feedback makes later repeats quieter).
+        let mut buf = vec![0.0f32; 2 * 48_000 / 2];
+        buf[0] = 1.0;
+        buf[1] = 1.0;
+        e.process(&mut buf, 2, RATE);
+        let first = buf.iter().position(|v| v.abs() > 0.01).unwrap() / 2;
+        assert_eq!(first, 4800, "first repeat after 100 ms");
+        let second = buf[2 * 4801..].iter().position(|v| v.abs() > 0.01).unwrap() / 2 + 4801;
+        assert_eq!(second, 9600);
+        assert!(buf[2 * 9600].abs() < buf[2 * 4800].abs());
+    }
+
+    #[test]
+    fn echo_delay_change_keeps_running() {
+        let mut e = Echo::new(300);
+        let mut buf = sine(-10.0, 0.5);
+        e.process(&mut buf, 2, RATE);
+        e.set_delay_ms(120);
+        let mut more = sine(-10.0, 0.5);
+        e.process(&mut more, 2, RATE);
+        assert!(peak_db(&more) < 0.0 && peak_db(&more) > -20.0);
     }
 
     #[test]

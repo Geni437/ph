@@ -1,0 +1,787 @@
+// The sound desk: every strip into one bus, reverb and echo returns, master
+// fader, limiter and meter, then out to the air (AAC in FLV for the WebSocket
+// publish) and, in Task 5, the presenter's headphones.
+//
+//   strip -> tee -+-> queue -> bus (audiomixer)            -> master volume
+//                 +-> queue -> volume (send) -> rev_bus -> freeverb  -> bus
+//                 +-> queue -> volume (send) -> echo_bus -> audioecho -> bus
+//   bus -> master volume -> identity (limiter) -> level -> tee (out)
+//   out -> queue -> avenc_aac -> aacparse -> flvmux -> appsink (air)
+
+use super::dsp::{db_to_lin, Echo, Limiter};
+use super::publish::AirTap;
+use super::settings::{DeskFile, Preset, Strip, StripSettings, StripSource};
+use super::strip::{build_strip, desk_caps, StripHandle, CHANNELS, RATE};
+use gstreamer as gst;
+use gstreamer::glib;
+use gstreamer::prelude::*;
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
+
+/// How far music beds dip under a voice.
+pub const DUCK_DB: f64 = -12.0;
+const DUCK_ATTACK_MS: f64 = 150.0;
+const DUCK_RELEASE_MS: f64 = 600.0;
+/// A voice strip counts as speaking above its gate, or this without a gate.
+const VOICE_FLOOR_DB: f64 = -45.0;
+const RETRY_EVERY: Duration = Duration::from_secs(5);
+const METERS_EVERY: Duration = Duration::from_millis(100);
+const LIMITER_CEILING_DB: f32 = -1.0;
+const AIR_KBPS: i32 = 128;
+
+/// Makes the capture element for an input device (wasapi2src in the app; test
+/// tones in tests). Returns the element (with a src pad) and its channel count.
+pub trait SourceFactory: Send + Sync {
+    fn make(&self, device_id: &str) -> Result<(gst::Element, u32), String>;
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StripStatus {
+    Ok,
+    /// The device is gone (unplugged); retried every 5 s.
+    Disconnected,
+    Error,
+}
+
+impl StripStatus {
+    fn as_str(self) -> &'static str {
+        match self {
+            StripStatus::Ok => "ok",
+            StripStatus::Disconnected => "disconnected",
+            StripStatus::Error => "error",
+        }
+    }
+}
+
+/// A strip's elements while it's in the pipeline.
+struct Wired {
+    source: gst::Element,
+    handle: StripHandle,
+    /// Everything added to the pipeline for this strip, source first.
+    elements: Vec<gst::Element>,
+    /// (mixer, its request pad) to release on removal; the bus pad first.
+    pads: Vec<(gst::Element, gst::Pad)>,
+    rev_send: gst::Element,
+    echo_send: gst::Element,
+}
+
+struct Entry {
+    strip: Strip,
+    status: StripStatus,
+    error: Option<String>,
+    wired: Option<Wired>,
+    retry_at: Option<Instant>,
+    rms_db: f64,
+    peak_db: f64,
+    /// Current dip (0 or toward DUCK_DB) and where it's heading.
+    duck_db: f64,
+}
+
+struct State {
+    file: DeskFile,
+    entries: Vec<Entry>,
+    master_rms: Option<f64>,
+    master_peak: Option<f64>,
+    live: &'static str,
+    live_error: Option<String>,
+    listener: Option<tokio::sync::mpsc::UnboundedSender<Value>>,
+    last_meters: Instant,
+    last_tick: Instant,
+    next_id: u64,
+}
+
+pub struct Desk {
+    pipeline: gst::Pipeline,
+    bus_mix: gst::Element,
+    rev_mix: gst::Element,
+    echo_mix: gst::Element,
+    master: gst::Element,
+    reverb: gst::Element,
+    echo: Arc<Mutex<Echo>>,
+    limiter: Arc<Mutex<Limiter>>,
+    air: AirTap,
+    sources: Arc<dyn SourceFactory>,
+    data_dir: Option<PathBuf>,
+    state: Mutex<State>,
+}
+
+fn make(factory: &str) -> Result<gst::Element, String> {
+    gst::ElementFactory::make(factory).build().map_err(|_| format!("GStreamer element {factory} is missing"))
+}
+
+fn caps_filter() -> Result<gst::Element, String> {
+    let f = make("capsfilter")?;
+    f.set_property("caps", desk_caps());
+    Ok(f)
+}
+
+/// Runs `f` on every F32 buffer leaving `el`, in place.
+fn probe_f32(el: &gst::Element, f: impl Fn(&mut [f32]) + Send + Sync + 'static) {
+    el.static_pad("src").unwrap().add_probe(gst::PadProbeType::BUFFER, move |_, info| {
+        if let Some(gst::PadProbeData::Buffer(buffer)) = info.data.as_mut() {
+            if let Ok(mut map) = buffer.make_mut().map_writable() {
+                // SAFETY: f32 has no invalid bit patterns; misaligned buffers are skipped.
+                let (head, samples, tail) = unsafe { map.as_mut_slice().align_to_mut::<f32>() };
+                if head.is_empty() && tail.is_empty() {
+                    f(samples);
+                }
+            }
+        }
+        gst::PadProbeReturn::Ok
+    });
+}
+
+/// The loudest channel of a `level` message's `field` (rms or peak), in dB.
+fn level_db(s: &gst::StructureRef, field: &str) -> Option<f64> {
+    let list = s.get::<glib::ValueArray>(field).ok()?;
+    list.iter().filter_map(|v| v.get::<f64>().ok()).reduce(f64::max)
+}
+
+impl Desk {
+    pub fn new(sources: Arc<dyn SourceFactory>, data_dir: Option<PathBuf>) -> Result<Arc<Desk>, String> {
+        let pipeline = gst::Pipeline::with_name("radio_desk");
+        let mixer = |name: &str| -> Result<gst::Element, String> {
+            gst::ElementFactory::make("audiomixer")
+                .name(name)
+                .property("force-live", true)
+                .build()
+                .map_err(|_| "GStreamer element audiomixer is missing".to_string())
+        };
+        let bus_mix = mixer("bus")?;
+        let rev_mix = mixer("rev_bus")?;
+        let echo_mix = mixer("echo_bus")?;
+
+        // Reverb and echo returns: only the effect comes back into the bus.
+        let reverb = make("freeverb")?;
+        reverb.set_property("level", 1.0f32);
+        let rev_chain = [rev_mix.clone(), caps_filter()?, reverb.clone(), make("audioconvert")?, caps_filter()?];
+        let echo_id = make("identity")?;
+        let echo_chain = [echo_mix.clone(), caps_filter()?, echo_id.clone()];
+
+        let master = make("volume")?;
+        let limiter_id = make("identity")?;
+        let master_level = gst::ElementFactory::make("level")
+            .name("master_level")
+            .property("interval", 100_000_000u64)
+            .property("post-messages", true)
+            .build()
+            .map_err(|e| e.to_string())?;
+        let out = gst::ElementFactory::make("tee").name("out").property("allow-not-linked", true).build().map_err(|e| e.to_string())?;
+        let main_chain = [bus_mix.clone(), caps_filter()?, master.clone(), limiter_id.clone(), master_level, out.clone()];
+
+        let air_queue = make("queue")?;
+        let aac = make("avenc_aac")?;
+        aac.set_property("bitrate", AIR_KBPS * 1000);
+        let flvmux = gst::ElementFactory::make("flvmux").property("streamable", true).build().map_err(|e| e.to_string())?;
+        let appsink = gstreamer_app::AppSink::builder().sync(false).build();
+        let air_chain = [air_queue, make("audioconvert")?, aac, make("aacparse")?, flvmux, appsink.clone().upcast()];
+
+        for chain in [&rev_chain[..], &echo_chain[..], &main_chain[..], &air_chain[..]] {
+            pipeline.add_many(chain).map_err(|e| e.to_string())?;
+            gst::Element::link_many(chain).map_err(|e| format!("desk wiring: {e}"))?;
+        }
+        rev_chain.last().unwrap().link(&bus_mix).map_err(|e| e.to_string())?;
+        echo_chain.last().unwrap().link(&bus_mix).map_err(|e| e.to_string())?;
+        out.link(&air_chain[0]).map_err(|e| e.to_string())?;
+
+        let file = data_dir.as_deref().map(DeskFile::load).unwrap_or_default();
+        let echo = Arc::new(Mutex::new(Echo::new(file.echo_ms)));
+        let e = echo.clone();
+        probe_f32(&echo_id, move |buf| e.lock().unwrap().process(buf, CHANNELS, RATE as f32));
+        let limiter = Arc::new(Mutex::new(Limiter::new(LIMITER_CEILING_DB)));
+        let l = limiter.clone();
+        probe_f32(&limiter_id, move |buf| l.lock().unwrap().process(buf, CHANNELS, RATE as f32));
+
+        let air = AirTap::install(&appsink);
+        let saved: Vec<Strip> = file.strips.clone();
+        let desk = Arc::new(Desk {
+            pipeline,
+            bus_mix,
+            rev_mix,
+            echo_mix,
+            master,
+            reverb,
+            echo,
+            limiter,
+            air,
+            sources,
+            data_dir,
+            state: Mutex::new(State {
+                file: DeskFile { strips: Vec::new(), ..file },
+                entries: Vec::new(),
+                master_rms: None,
+                master_peak: None,
+                live: "off",
+                live_error: None,
+                listener: None,
+                last_meters: Instant::now(),
+                last_tick: Instant::now(),
+                next_id: 1,
+            }),
+        });
+        {
+            let st = desk.state();
+            desk.apply_master(&st.file);
+        }
+        desk.pipeline.set_state(gst::State::Playing).map_err(|_| "the sound desk could not start".to_string())?;
+        desk.spawn_bus_thread();
+        for strip in saved {
+            desk.insert(strip);
+        }
+        Ok(desk)
+    }
+
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap()
+    }
+
+    pub fn air(&self) -> &AirTap {
+        &self.air
+    }
+
+    fn spawn_bus_thread(self: &Arc<Self>) {
+        let weak = Arc::downgrade(self);
+        let bus = self.pipeline.bus().unwrap();
+        std::thread::spawn(move || loop {
+            let msg = bus.timed_pop(gst::ClockTime::from_mseconds(20));
+            let Some(desk) = weak.upgrade() else { break };
+            if let Some(msg) = msg {
+                desk.on_message(&msg);
+            }
+            desk.tick();
+        });
+    }
+
+    fn on_message(&self, msg: &gst::Message) {
+        match msg.view() {
+            gst::MessageView::Element(e) => {
+                let Some(s) = e.structure() else { return };
+                if s.name() != "level" {
+                    return;
+                }
+                let name = msg.src().map(|o| o.name().to_string()).unwrap_or_default();
+                let (rms, peak) = (level_db(s, "rms"), level_db(s, "peak"));
+                let mut st = self.state();
+                if name == "master_level" {
+                    st.master_rms = rms;
+                    st.master_peak = peak;
+                } else if let Some(id) = msg.src().and_then(|o| o.parent()).and_then(|p| p.name().strip_prefix("strip_").map(String::from)) {
+                    if let Some(entry) = st.entries.iter_mut().find(|e| e.strip.id == id) {
+                        entry.rms_db = rms.unwrap_or(-100.0);
+                        entry.peak_db = peak.unwrap_or(-100.0);
+                    }
+                }
+            }
+            gst::MessageView::Error(err) => {
+                let path = msg.src().map(|o| o.path_string().to_string()).unwrap_or_default();
+                let id = {
+                    let st = self.state();
+                    st.entries.iter().find(|e| path.contains(&format!("src_{}", e.strip.id)) || path.contains(&format!("strip_{}", e.strip.id))).map(|e| e.strip.id.clone())
+                };
+                match id {
+                    Some(id) => {
+                        eprintln!("[radio] strip {id} lost its input: {}", err.error());
+                        self.unwire(&id, StripStatus::Disconnected, Some(err.error().to_string()));
+                        self.send_state();
+                    }
+                    None => eprintln!("[radio] desk error at {path}: {}", err.error()),
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Ducking, reconnects and meters; called every ~20 ms by the bus thread.
+    fn tick(&self) {
+        let now = Instant::now();
+        let mut retry = Vec::new();
+        let meters;
+        {
+            let mut st = self.state();
+            let dt = now.duration_since(st.last_tick).as_secs_f64() * 1000.0;
+            st.last_tick = now;
+            let speaking = st.entries.iter().any(|e| {
+                e.wired.is_some()
+                    && !e.strip.settings.duck
+                    && !e.strip.settings.mute
+                    && e.rms_db > e.strip.settings.gate_db.unwrap_or(VOICE_FLOOR_DB)
+            });
+            for e in st.entries.iter_mut() {
+                let target = if e.strip.settings.duck && speaking { DUCK_DB } else { 0.0 };
+                let tc = if target < e.duck_db { DUCK_ATTACK_MS } else { DUCK_RELEASE_MS };
+                e.duck_db = target + (e.duck_db - target) * (-dt / tc).exp();
+                if (e.duck_db - target).abs() < 0.05 {
+                    e.duck_db = target;
+                }
+                if let Some(w) = &e.wired {
+                    if let Some((_, pad)) = w.pads.first() {
+                        pad.set_property("volume", db_to_lin(e.duck_db as f32) as f64);
+                    }
+                }
+                if e.wired.is_none() && e.retry_at.is_some_and(|t| t <= now) {
+                    e.retry_at = None;
+                    retry.push(e.strip.id.clone());
+                }
+            }
+            meters = if now.duration_since(st.last_meters) >= METERS_EVERY && st.listener.is_some() {
+                st.last_meters = now;
+                Some(self.meters_json(&st))
+            } else {
+                None
+            };
+        }
+        if let Some(m) = meters {
+            self.emit(m);
+        }
+        for id in retry {
+            if self.wire(&id).is_ok() {
+                self.send_state();
+            }
+        }
+    }
+
+    fn meters_json(&self, st: &State) -> Value {
+        let mut strips = serde_json::Map::new();
+        for e in &st.entries {
+            let (gate, comp) = e.wired.as_ref().map(|w| {
+                let d = w.handle.dsp();
+                (d.gate.reduction_db(), d.comp.reduction_db())
+            }).unwrap_or((0.0, 0.0));
+            strips.insert(e.strip.id.clone(), json!({"rmsDb": e.rms_db, "peakDb": e.peak_db, "gateDb": gate, "grDb": comp, "duckDb": e.duck_db}));
+        }
+        json!({
+            "type": "meters",
+            "strips": strips,
+            "master": {"rmsDb": st.master_rms, "peakDb": st.master_peak, "limiterGrDb": self.limiter.lock().unwrap().reduction_db()},
+        })
+    }
+
+    pub fn set_listener(&self, listener: Option<tokio::sync::mpsc::UnboundedSender<Value>>) {
+        self.state().listener = listener;
+    }
+
+    pub fn emit(&self, v: Value) {
+        if let Some(l) = &self.state().listener {
+            let _ = l.send(v);
+        }
+    }
+
+    pub fn state_json(&self) -> Value {
+        let st = self.state();
+        let strips: Vec<Value> = st.entries.iter().map(|e| {
+            let mut v = serde_json::to_value(&e.strip).unwrap_or(Value::Null);
+            v["status"] = json!(e.status.as_str());
+            if let Some(err) = &e.error {
+                v["error"] = json!(err);
+            }
+            v
+        }).collect();
+        json!({
+            "type": "state",
+            "strips": strips,
+            "master": {"db": st.file.master_db},
+            "effects": {"reverb": st.file.reverb, "echoMs": st.file.echo_ms},
+            "monitor": {"deviceId": st.file.monitor_device},
+            "live": st.live,
+            "liveError": st.live_error,
+        })
+    }
+
+    pub fn send_state(&self) {
+        let s = self.state_json();
+        self.emit(s);
+    }
+
+    pub fn set_live(&self, live: &'static str, error: Option<String>) {
+        {
+            let mut st = self.state();
+            st.live = live;
+            st.live_error = error;
+        }
+        self.send_state();
+    }
+
+    fn save(&self, st: &State) {
+        let Some(dir) = &self.data_dir else { return };
+        let file = DeskFile { strips: st.entries.iter().map(|e| e.strip.clone()).collect(), ..st.file.clone() };
+        if let Err(e) = file.save(dir) {
+            eprintln!("[radio] couldn't save the desk: {e}");
+        }
+    }
+
+    pub fn add_strip(&self, name: &str, source: StripSource, preset: Preset) -> Result<String, String> {
+        let id = {
+            let mut st = self.state();
+            let mut n = st.next_id;
+            while st.entries.iter().any(|e| e.strip.id == format!("s{n}")) {
+                n += 1;
+            }
+            st.next_id = n + 1;
+            format!("s{n}")
+        };
+        self.insert(Strip { id: id.clone(), name: name.to_string(), source, settings: StripSettings::preset(preset) });
+        self.send_state();
+        Ok(id)
+    }
+
+    /// Adds `strip` (new or saved) and tries to connect it.
+    fn insert(&self, strip: Strip) {
+        let id = strip.id.clone();
+        {
+            let mut st = self.state();
+            if let Some(n) = id.strip_prefix('s').and_then(|n| n.parse::<u64>().ok()) {
+                st.next_id = st.next_id.max(n + 1);
+            }
+            st.entries.push(Entry { strip, status: StripStatus::Disconnected, error: None, wired: None, retry_at: None, rms_db: -100.0, peak_db: -100.0, duck_db: 0.0 });
+        }
+        if let Err(e) = self.wire(&id) {
+            eprintln!("[radio] strip {id}: {e}");
+        }
+        let st = self.state();
+        self.save(&st);
+    }
+
+    pub fn remove_strip(&self, id: &str) -> Result<(), String> {
+        if !self.state().entries.iter().any(|e| e.strip.id == id) {
+            return Err("no such strip".into());
+        }
+        self.unwire(id, StripStatus::Disconnected, None);
+        let mut st = self.state();
+        st.entries.retain(|e| e.strip.id != id);
+        self.save(&st);
+        drop(st);
+        self.send_state();
+        Ok(())
+    }
+
+    pub fn set_strip(&self, id: &str, patch: &Value) -> Result<(), String> {
+        let rebuild = {
+            let mut st = self.state();
+            let entry = st.entries.iter_mut().find(|e| e.strip.id == id).ok_or("no such strip")?;
+            let mut settings = entry.strip.settings.clone();
+            settings.patch(patch)?;
+            // Any processing change by hand makes it a custom setup.
+            if patch.get("preset").is_none() && ["highpass", "denoise", "gateDb", "eq", "comp"].iter().any(|k| patch.get(*k).is_some()) {
+                settings.preset = Preset::Custom;
+            }
+            entry.strip.settings = settings;
+            let rebuild = match &entry.wired {
+                Some(w) => {
+                    w.rev_send.set_property("volume", entry.strip.settings.reverb_send.clamp(0.0, 1.0));
+                    w.echo_send.set_property("volume", entry.strip.settings.echo_send.clamp(0.0, 1.0));
+                    !w.handle.apply(&entry.strip.settings)
+                }
+                None => false,
+            };
+            self.save(&st);
+            rebuild
+        };
+        if rebuild {
+            self.unwire(id, StripStatus::Disconnected, None);
+            self.wire(id)?;
+        }
+        self.send_state();
+        Ok(())
+    }
+
+    pub fn set_master(&self, db: f64) {
+        let mut st = self.state();
+        st.file.master_db = db.clamp(-60.0, 10.0);
+        self.apply_master(&st.file);
+        self.save(&st);
+        drop(st);
+        self.send_state();
+    }
+
+    pub fn set_effects(&self, reverb: f64, echo_ms: u32) {
+        let mut st = self.state();
+        st.file.reverb = reverb.clamp(0.0, 1.0);
+        st.file.echo_ms = echo_ms.clamp(50, 2000);
+        self.apply_master(&st.file);
+        self.save(&st);
+        drop(st);
+        self.send_state();
+    }
+
+    fn apply_master(&self, file: &DeskFile) {
+        self.master.set_property("volume", db_to_lin(file.master_db as f32) as f64);
+        self.reverb.set_property("room-size", (0.3 + file.reverb * 0.65) as f32);
+        self.echo.lock().unwrap().set_delay_ms(file.echo_ms);
+    }
+
+    /// Connects a strip's input and processing into the running desk.
+    fn wire(&self, id: &str) -> Result<(), String> {
+        let strip = {
+            let st = self.state();
+            st.entries.iter().find(|e| e.strip.id == id).map(|e| e.strip.clone()).ok_or("no such strip")?
+        };
+        let result = self.build_branch(&strip);
+        let mut st = self.state();
+        let Some(entry) = st.entries.iter_mut().find(|e| e.strip.id == id) else {
+            if let Ok(w) = result {
+                self.teardown(w);
+            }
+            return Err("strip removed".into());
+        };
+        match result {
+            Ok(w) => {
+                entry.wired = Some(w);
+                entry.status = StripStatus::Ok;
+                entry.error = None;
+                Ok(())
+            }
+            Err(e) => {
+                entry.status = StripStatus::Disconnected;
+                entry.error = Some(e.clone());
+                entry.retry_at = Some(Instant::now() + RETRY_EVERY);
+                Err(e)
+            }
+        }
+    }
+
+    fn build_branch(&self, strip: &Strip) -> Result<Wired, String> {
+        let (source, channels) = match &strip.source {
+            StripSource::Device { device_id, .. } => self.sources.make(device_id)?,
+            StripSource::Player => return Err("players aren't available yet".into()),
+        };
+        source.set_property("name", format!("src_{}", strip.id));
+        let handle = build_strip(strip, channels)?;
+        let tee = gst::ElementFactory::make("tee").property("allow-not-linked", true).build().map_err(|e| e.to_string())?;
+        let (q_bus, q_rev, q_echo) = (make("queue")?, make("queue")?, make("queue")?);
+        let rev_send = make("volume")?;
+        rev_send.set_property("volume", strip.settings.reverb_send.clamp(0.0, 1.0));
+        let echo_send = make("volume")?;
+        echo_send.set_property("volume", strip.settings.echo_send.clamp(0.0, 1.0));
+        let elements = vec![source.clone(), handle.bin.clone().upcast(), tee.clone(), q_bus.clone(), q_rev.clone(), rev_send.clone(), q_echo.clone(), echo_send.clone()];
+        self.pipeline.add_many(&elements).map_err(|e| e.to_string())?;
+        let mut pads = Vec::new();
+        let linked = (|| -> Result<(), String> {
+            gst::Element::link_many([&source, handle.bin.upcast_ref(), &tee]).map_err(|e| e.to_string())?;
+            for (queue, tail, mixer) in [(&q_bus, &q_bus, &self.bus_mix), (&q_rev, &rev_send, &self.rev_mix), (&q_echo, &echo_send, &self.echo_mix)] {
+                tee.link(queue).map_err(|e| e.to_string())?;
+                if queue != tail {
+                    queue.link(tail).map_err(|e| e.to_string())?;
+                }
+                let pad = mixer.request_pad_simple("sink_%u").ok_or("the desk refused a channel")?;
+                tail.static_pad("src").unwrap().link(&pad).map_err(|e| format!("{e:?}"))?;
+                pads.push((mixer.clone(), pad));
+            }
+            Ok(())
+        })();
+        let wired = Wired { source, handle, elements, pads, rev_send, echo_send };
+        if let Err(e) = linked {
+            self.teardown(wired);
+            return Err(e);
+        }
+        for el in &wired.elements {
+            let _ = el.sync_state_with_parent();
+        }
+        Ok(wired)
+    }
+
+    /// Takes a strip out of the running desk; it stays on the desk with `status`.
+    fn unwire(&self, id: &str, status: StripStatus, error: Option<String>) {
+        let wired = {
+            let mut st = self.state();
+            let Some(entry) = st.entries.iter_mut().find(|e| e.strip.id == id) else { return };
+            entry.status = status;
+            entry.error = error;
+            entry.rms_db = -100.0;
+            entry.peak_db = -100.0;
+            if status == StripStatus::Disconnected {
+                entry.retry_at = Some(Instant::now() + RETRY_EVERY);
+            }
+            entry.wired.take()
+        };
+        if let Some(w) = wired {
+            self.teardown(w);
+        }
+    }
+
+    fn teardown(&self, w: Wired) {
+        for el in &w.elements {
+            let _ = el.set_state(gst::State::Null);
+        }
+        for (mixer, pad) in &w.pads {
+            if let Some(peer) = pad.peer() {
+                let _ = peer.unlink(pad);
+            }
+            mixer.release_request_pad(pad);
+        }
+        let _ = self.pipeline.remove_many(&w.elements);
+    }
+
+    pub fn strip_status(&self, id: &str) -> Option<StripStatus> {
+        self.state().entries.iter().find(|e| e.strip.id == id).map(|e| e.status)
+    }
+
+    pub fn source_of(&self, id: &str) -> Option<gst::Element> {
+        self.state().entries.iter().find(|e| e.strip.id == id).and_then(|e| e.wired.as_ref().map(|w| w.source.clone()))
+    }
+
+    /// The dip currently applied to a strip (0 = none).
+    pub fn duck_gain_db(&self, id: &str) -> Option<f64> {
+        self.state().entries.iter().find(|e| e.strip.id == id).map(|e| e.duck_db)
+    }
+
+    pub fn master_peak_db(&self) -> Option<f64> {
+        self.state().master_peak
+    }
+
+    /// The master's tee, for the monitor branch.
+    pub fn out_tee(&self) -> Option<gst::Element> {
+        self.pipeline.by_name("out")
+    }
+
+    pub fn pipeline(&self) -> &gst::Pipeline {
+        &self.pipeline
+    }
+}
+
+impl Drop for Desk {
+    fn drop(&mut self) {
+        let _ = self.pipeline.set_state(gst::State::Null);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::radio::settings::{ChannelPick, Preset, StripSource};
+    use std::time::{Duration, Instant};
+
+    /// Live test tones instead of sound cards: device id = "tone:<volume>".
+    struct Tones;
+    impl SourceFactory for Tones {
+        fn make(&self, device_id: &str) -> Result<(gst::Element, u32), String> {
+            let volume: f64 = device_id.strip_prefix("tone:").and_then(|v| v.parse().ok()).ok_or("no such device")?;
+            let bin = gst::Bin::new();
+            let src = gst::ElementFactory::make("audiotestsrc")
+                .property("is-live", true)
+                .property("volume", volume)
+                .build()
+                .unwrap();
+            let caps = gst::ElementFactory::make("capsfilter")
+                .property("caps", crate::radio::strip::desk_caps())
+                .build()
+                .unwrap();
+            bin.add_many([&src, &caps]).unwrap();
+            src.link(&caps).unwrap();
+            bin.add_pad(&gst::GhostPad::with_target(&caps.static_pad("src").unwrap()).unwrap()).unwrap();
+            Ok((bin.upcast(), 2))
+        }
+    }
+
+    fn desk() -> Arc<Desk> {
+        gst::init().unwrap();
+        Desk::new(Arc::new(Tones), None).unwrap()
+    }
+
+    fn device(volume: f64) -> StripSource {
+        StripSource::Device { device_id: format!("tone:{volume}"), channels: ChannelPick::Stereo }
+    }
+
+    fn wait_until(seconds: u64, mut f: impl FnMut() -> bool) -> bool {
+        let until = Instant::now() + Duration::from_secs(seconds);
+        while Instant::now() < until {
+            if f() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        false
+    }
+
+    /// Collects what would go to the server.
+    fn tap(desk: &Desk) -> Arc<Mutex<Vec<u8>>> {
+        let bytes = Arc::new(Mutex::new(Vec::new()));
+        let sink = bytes.clone();
+        desk.air().connect(Box::new(move |chunk| sink.lock().unwrap().extend(chunk)));
+        bytes
+    }
+
+    #[test]
+    fn publish_runs_with_empty_bus() {
+        let desk = desk();
+        let bytes = tap(&desk);
+        assert!(wait_until(3, || bytes.lock().unwrap().len() > 2000), "no air output");
+        assert_eq!(&bytes.lock().unwrap()[..3], b"FLV");
+    }
+
+    #[test]
+    fn going_live_late_still_starts_with_the_flv_header() {
+        let desk = desk();
+        std::thread::sleep(Duration::from_millis(1500));
+        let bytes = tap(&desk);
+        assert!(wait_until(3, || bytes.lock().unwrap().len() > 100));
+        assert_eq!(&bytes.lock().unwrap()[..3], b"FLV");
+    }
+
+    #[test]
+    fn strip_source_lost_keeps_bus_running() {
+        let desk = desk();
+        let a = desk.add_strip("Mic 1", device(0.3), Preset::Music).unwrap();
+        let _b = desk.add_strip("Mic 2", device(0.3), Preset::Music).unwrap();
+        assert!(wait_until(3, || desk.master_peak_db().is_some_and(|p| p > -30.0)));
+        let src = desk.source_of(&a).unwrap();
+        let msg = gst::message::Error::builder(gst::ResourceError::NotFound, "unplugged").src(&src).build();
+        src.post_message(msg).unwrap();
+        assert!(wait_until(3, || desk.strip_status(&a) == Some(StripStatus::Disconnected)));
+        let bytes = tap(&desk);
+        let before = Instant::now();
+        assert!(wait_until(3, || bytes.lock().unwrap().len() > 8000), "air stopped");
+        assert!(before.elapsed() < Duration::from_secs(3));
+        assert!(wait_until(2, || desk.master_peak_db().is_some_and(|p| p > -30.0)), "the other mic went quiet");
+    }
+
+    #[test]
+    fn ducking_lowers_player() {
+        let desk = desk();
+        let voice = desk.add_strip("Voice", device(0.25), Preset::StudioMic).unwrap();
+        let bed = desk.add_strip("Bed", device(0.25), Preset::Music).unwrap();
+        assert!(wait_until(4, || desk.duck_gain_db(&bed).is_some_and(|g| (g - DUCK_DB).abs() < 1.0)), "bed not ducked: {:?}", desk.duck_gain_db(&bed));
+        assert_eq!(desk.duck_gain_db(&voice), Some(0.0), "voices are never ducked");
+        desk.set_strip(&voice, &serde_json::json!({"mute": true})).unwrap();
+        assert!(wait_until(4, || desk.duck_gain_db(&bed).is_some_and(|g| g > -0.5)), "bed not released");
+    }
+
+    #[test]
+    fn master_limiter_holds_ceiling() {
+        let desk = desk();
+        let id = desk.add_strip("Hot", device(1.0), Preset::Music).unwrap();
+        desk.set_strip(&id, &serde_json::json!({"gainDb": 6.0})).unwrap();
+        std::thread::sleep(Duration::from_millis(1500));
+        let mut worst = f64::MIN;
+        let until = Instant::now() + Duration::from_secs(1);
+        while Instant::now() < until {
+            if let Some(p) = desk.master_peak_db() {
+                worst = worst.max(p);
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        assert!(worst <= -1.0 + 0.1 && worst > -6.0, "master peak {worst}");
+    }
+
+    #[test]
+    fn strips_can_be_removed_and_unknown_ids_refused() {
+        let desk = desk();
+        let id = desk.add_strip("Mic", device(0.3), Preset::StudioMic).unwrap();
+        assert!(desk.add_strip("Nope", StripSource::Device { device_id: "missing".into(), channels: ChannelPick::Stereo }, Preset::StudioMic).is_ok(),
+            "a missing device still gets a strip (disconnected, retried)");
+        desk.remove_strip(&id).unwrap();
+        assert!(desk.strip_status(&id).is_none());
+        assert!(desk.set_strip("nope", &serde_json::json!({})).is_err());
+        assert!(desk.remove_strip("nope").is_err());
+    }
+
+    #[test]
+    fn switching_noise_removal_rebuilds_the_strip() {
+        let desk = desk();
+        let id = desk.add_strip("Mic", device(0.3), Preset::Music).unwrap();
+        desk.set_strip(&id, &serde_json::json!({"denoise": true})).unwrap();
+        assert!(wait_until(3, || desk.master_peak_db().is_some_and(|p| p > -30.0)), "no sound after rebuild");
+        assert_eq!(desk.state_json()["strips"][0]["settings"]["denoise"], true);
+    }
+}

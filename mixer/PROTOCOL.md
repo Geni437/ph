@@ -137,3 +137,68 @@ All graphics are drawn with no background box: text has an outline and shadow in
 - Go Live in the admin app also creates a `live_tv_segments` row (stream URL
   `https://media-live.<domain>/hls/live/<key>/index.m3u8`), so the members app's Watch
   Live switches over. Stop Live ends that row.
+
+## 4. Radio mode (`kingdom_mixer --mode radio`, `ws://127.0.0.1:9011/control?key=<launch key>`)
+
+The radio's sound desk is the same exe in its own process (`--mode radio
+--control-port 9011 --launch-key <16+> --data-dir <dir> [--parent-pid <pid>]`),
+with no camera port, so it can run beside the Studio. Handshake, `hello`
+(with `"mode":"radio"`) and acks (`{"type":"ack","id","ok","error"}`) are as in §2.
+The desk runs from start-up: inputs are live and metered before going on air.
+
+Inside, every strip is: channel pick → 80 Hz high-pass → AI noise removal
+(RNNoise, optional) → gate → 4-band EQ (100 Hz, 1 kHz, 4 kHz, 8 kHz) →
+compressor (ratio 1+4×comp above -20 dBFS) → trim + fader → meter, then the bus,
+plus reverb (freeverb) and echo returns that carry only the effect. The master
+then has a fader, a -1 dBFS lookahead limiter and a meter. The output is 128k AAC
+in FLV, sent to the server as stream key `radiodesk`. Strips set to `duck` (Music)
+dip 12 dB while any other strip is above its gate (150 ms down, 600 ms back).
+
+### Commands
+
+- `{"type":"listInputs"}` → `{"type":"inputs","inputs":[{"id","name","channels","virtual"}]}`:
+  real devices first. Virtual devices (Steam, VB-Audio…) are flagged.
+- `{"type":"listOutputs"}` → `{"type":"outputs","outputs":[{"id","name"}]}`.
+- `{"type":"addStrip","name","source":{"kind":"device","deviceId","channels":"stereo"|{"mono":n}|{"pair":[a,b]}}|{"kind":"player"},"preset":"studioMic"|"laptopMic"|"mixerMainMix"|"music"}`
+  → `{"type":"stripAdded","stripId"}`.
+  - Channels are 0-based. "stereo" takes channels 1–2; a mono device feeds both sides.
+  - A device that isn't plugged in still gets a strip, `disconnected`, retried every 5 s.
+- `{"type":"removeStrip","stripId"}`
+- `{"type":"setStrip","stripId","settings":{…}}`: a partial update of
+  `{preset, gainDb, faderDb, mute, highpass, denoise, gateDb|null, eq:[4 dB], comp 0..1, reverbSend 0..1, echoSend 0..1, duck}`.
+  - A `preset` resets the processing to that preset, keeping trim, fader and mute.
+  - Changing processing by hand makes the preset `custom`.
+  - Switching `denoise` rebuilds the strip, a brief gap in that strip only.
+- `{"type":"setMaster","db"}` (-60..+10), `{"type":"setEffects","reverb":0..1,"echoMs":50..2000}`
+- `{"type":"goLive","url":"wss://…/api/live/ingest/radiodesk?sign=…"}`: the signed
+  `wsUrl` from `POST /api/live/publish-url {"streamKey":"radiodesk"}`. A newer `goLive` replaces the
+  current publish. `{"type":"stopLive"}`.
+
+### Events
+
+- `state`, sent on every change:
+
+  ```
+  {"type":"state",
+   "strips":[{"id","name","source","settings","status":"ok"|"disconnected","error"?}],
+   "master":{"db"},
+   "effects":{"reverb","echoMs"},
+   "monitor":{"deviceId"},
+   "live":"off"|"connecting"|"live"|"reconnecting",
+   "liveError"}
+  ```
+
+- `meters`, at 10 Hz:
+
+  ```
+  {"type":"meters",
+   "strips":{"<id>":{"rmsDb","peakDb","gateDb","grDb","duckDb"}},
+   "master":{"rmsDb","peakDb","limiterGrDb"}}
+  ```
+
+  - `gateDb`: how far the gate has turned the strip down.
+  - `grDb`: the compressor's gain reduction.
+- `{"type":"needPublishUrl"}`: the publish failed or dropped. Fetch a freshly
+  signed URL and send `goLive` again (the desk shows `reconnecting` until then).
+
+Settings persist in `<data-dir>/radio_desk.json` and are restored at start-up.

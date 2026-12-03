@@ -105,6 +105,10 @@ fn parent_gone() -> ! {
 
 #[tokio::main(flavor = "multi_thread")]
 async fn main() {
+    if std::env::args().skip(1).collect::<Vec<_>>().windows(2).any(|w| w[0] == "--mode" && w[1] == "radio") {
+        radio::run().await;
+        return;
+    }
     let args = match parse_args() {
         Ok(a) => a,
         Err(e) => {
