@@ -26,20 +26,23 @@ export async function removeStoredFiles(id: string, filePath: string | null): Pr
 }
 
 export async function mediaRoutes(app: FastifyInstance) {
-  app.post<{ Body: { title: string; description?: string; category?: string; contentType?: string } }>(
+  app.post<{ Body: { title: string; description?: string; category?: string; contentType?: string; speechCleanup?: boolean } }>(
     '/api/media',
     async (request, reply) => {
       if (rejectUnlessAuthorized(request, reply)) return;
-      const { title, description, category, contentType } = request.body ?? {};
+      const { title, description, category, contentType, speechCleanup } = request.body ?? {};
       if (!title) {
         return reply.code(400).send({ error: 'title is required' });
+      }
+      if (speechCleanup !== undefined && typeof speechCleanup !== 'boolean') {
+        return reply.code(400).send({ error: 'speechCleanup must be true or false' });
       }
       if (contentType !== undefined && !VALID_CONTENT_TYPES.includes(contentType)) {
         return reply.code(400).send({
           error: `contentType must be one of: ${VALID_CONTENT_TYPES.join(', ')}`,
         });
       }
-      const item = await createMediaItem({ title, description, category, contentType });
+      const item = await createMediaItem({ title, description, category, contentType, speechCleanup });
       return reply.code(201).send(item);
     },
   );
@@ -56,12 +59,15 @@ export async function mediaRoutes(app: FastifyInstance) {
   });
 
   // Rename, describe, or move to another type (e.g. a radio track becomes TV filler).
-  app.patch<{ Params: { id: string }; Body: { title?: string; description?: string | null; contentType?: string } }>(
+  app.patch<{ Params: { id: string }; Body: { title?: string; description?: string | null; contentType?: string; speechCleanup?: boolean } }>(
     '/api/media/:id',
     async (request, reply) => {
       if (rejectUnlessAuthorized(request, reply)) return;
       if (!UUID_RE.test(request.params.id)) return reply.code(404).send({ error: 'not found' });
-      const { title, description, contentType } = request.body ?? {};
+      const { title, description, contentType, speechCleanup } = request.body ?? {};
+      if (speechCleanup !== undefined && typeof speechCleanup !== 'boolean') {
+        return reply.code(400).send({ error: 'speechCleanup must be true or false' });
+      }
       if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 200)) {
         return reply.code(400).send({ error: 'title must be 1-200 characters' });
       }
@@ -72,6 +78,7 @@ export async function mediaRoutes(app: FastifyInstance) {
         title: title?.trim(),
         description: description === undefined ? undefined : description?.trim() || null,
         contentType,
+        speechCleanup,
       });
       if (!item) return reply.code(404).send({ error: 'not found' });
       return item;

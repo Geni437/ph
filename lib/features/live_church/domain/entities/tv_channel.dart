@@ -11,6 +11,7 @@ class MediaServerItem {
     this.filePath,
     this.fileSizeBytes,
     this.createdAt,
+    this.speechCleanup = false,
   });
 
   factory MediaServerItem.fromJson(Map<String, dynamic> json) => MediaServerItem(
@@ -24,6 +25,7 @@ class MediaServerItem {
     filePath: json['file_path'] as String?,
     fileSizeBytes: int.tryParse('${json['file_size_bytes'] ?? ''}'),
     createdAt: json['created_at'] == null ? null : DateTime.tryParse(json['created_at'] as String),
+    speechCleanup: json['speech_cleanup'] as bool? ?? false,
   );
 
   final String id;
@@ -39,6 +41,10 @@ class MediaServerItem {
   final String? filePath;
   final int? fileSizeBytes;
   final DateTime? createdAt;
+
+  /// The radio removes background noise and evens out the voice when it plays
+  /// this item. On by default for sermons and messages; never meant for music.
+  final bool speechCleanup;
 
   bool get isReady => status == 'ready';
   bool get isFiller => contentType == 'tv_filler';

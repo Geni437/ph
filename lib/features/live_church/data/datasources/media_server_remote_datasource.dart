@@ -318,11 +318,18 @@ class MediaServerRemoteDataSource {
     );
   }
 
-  /// Rename, describe, or move an item to another type.
-  Future<void> updateMediaItem(String id, {String? title, String? description, String? contentType}) async {
+  /// Rename, describe, move an item to another type, or switch the radio's
+  /// speech cleanup for it.
+  Future<void> updateMediaItem(
+    String id, {
+    String? title,
+    String? description,
+    String? contentType,
+    bool? speechCleanup,
+  }) async {
     await _dio.patch<void>(
       '$_baseUrl/api/media/$id',
-      data: {'title': ?title, 'description': ?description, 'contentType': ?contentType},
+      data: {'title': ?title, 'description': ?description, 'contentType': ?contentType, 'speechCleanup': ?speechCleanup},
       options: Options(headers: _authHeaders),
     );
   }

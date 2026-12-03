@@ -15,22 +15,30 @@ export interface MediaItem {
   thumbnail_path: string | null;
   hls_path: string | null;
   transcode_status: 'pending' | 'processing' | 'ready' | 'failed' | 'skipped' | null;
+  /** The radio cleans up the voice when it plays this item (never for music). */
+  speech_cleanup: boolean;
   created_at: string;
   updated_at: string;
   published_at: string | null;
 }
+
+/** Spoken content: cleaned up on air unless the admin turns it off. */
+const SPEECH_BY_DEFAULT = ['sermon', 'message'];
 
 export async function createMediaItem(input: {
   title: string;
   description?: string;
   category?: string;
   contentType?: string;
+  speechCleanup?: boolean;
 }): Promise<MediaItem> {
+  const contentType = input.contentType ?? 'sermon';
+  const speechCleanup = input.speechCleanup ?? SPEECH_BY_DEFAULT.includes(contentType);
   const { rows } = await pool.query<MediaItem>(
-    `insert into media_items (title, description, category, content_type, status)
-     values ($1, $2, $3, $4, 'processing')
+    `insert into media_items (title, description, category, content_type, status, speech_cleanup)
+     values ($1, $2, $3, $4, 'processing', $5)
      returning *`,
-    [input.title, input.description ?? null, input.category ?? null, input.contentType ?? 'sermon'],
+    [input.title, input.description ?? null, input.category ?? null, contentType, speechCleanup],
   );
   return rows[0];
 }
@@ -64,17 +72,18 @@ export async function getMediaItem(id: string): Promise<MediaItem | null> {
 
 export async function updateMediaItem(
   id: string,
-  input: { title?: string; description?: string | null; contentType?: string },
+  input: { title?: string; description?: string | null; contentType?: string; speechCleanup?: boolean },
 ): Promise<MediaItem | null> {
   const { rows } = await pool.query<MediaItem>(
     `update media_items
      set title = coalesce($2, title),
          description = case when $3::boolean then $4 else description end,
          content_type = coalesce($5, content_type),
+         speech_cleanup = coalesce($6, speech_cleanup),
          updated_at = now()
      where id = $1
      returning *`,
-    [id, input.title ?? null, input.description !== undefined, input.description ?? null, input.contentType ?? null],
+    [id, input.title ?? null, input.description !== undefined, input.description ?? null, input.contentType ?? null, input.speechCleanup ?? null],
   );
   return rows[0] ?? null;
 }
