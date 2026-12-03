@@ -22,9 +22,11 @@ const FRAME_S = 1024 / SAMPLE_RATE;
 const NATURAL_GAP_S = 0.05;
 // A killed feeder's last reported time can trail what it wrote by one stats period.
 const CUT_GAP_S = 0.3;
-// How far ahead of real time a recorded feeder may run: enough to cover the
-// next feeder's start-up, little enough that a cut takes effect quickly.
-const LEAD_S = 2;
+// How far ahead of real time a recorded feeder may read. loudnorm holds back
+// 3 s before its first output, so this leaves the feeder ~2 s ahead: enough to
+// cover the next feeder's start-up, little enough that a cut is heard quickly.
+// With less, every feeder change left the sink a little further behind.
+const LEAD_S = 5;
 
 export interface Segment {
   label: string;
@@ -73,7 +75,7 @@ function feederArgs(segment: Segment, offsetSeconds: number): string[] {
   if (segment.live) {
     // The cartwall's input: raw PCM on pipe:3, silent until a jingle fires,
     // mixed under the live source (cart.ts).
-    args.push('-f', 's16le', '-ar', String(PCM_RATE), '-ac', '2', '-thread_queue_size', '64', '-i', 'pipe:3');
+    args.push('-f', 's16le', '-ar', String(PCM_RATE), '-ac', '2', '-i', 'pipe:3');
     args.push(
       '-filter_complex',
       // Both inputs restart their clocks at zero: the live stream's timestamps
@@ -111,7 +113,9 @@ export class Channel {
     const url = `${config.relayRtmpBase}${config.streamPath}${signedQuery(config.streamPath)}`;
     const sink = spawn(config.ffmpegPath, [
       '-hide_banner', '-loglevel', 'warning', '-nostdin',
-      '-re', '-readrate_initial_burst', '0',
+      // After a gap (a feeder failing to start) the sink catches up quickly
+      // from the lead feeders keep, instead of staying behind for good.
+      '-re', '-readrate_initial_burst', '0', '-readrate_catchup', '1.5',
       '-f', 'mpegts', '-i', 'pipe:0',
       '-c', 'copy', '-f', 'flv', url,
     ], { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
