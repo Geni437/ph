@@ -56,6 +56,8 @@ const SAFETY_LIMITER = 'alimiter=limit=0.89:level=false';
 export interface SegmentResult {
   ok: boolean;
   playedSeconds: number;
+  /** Ended by cut() rather than by itself. */
+  cut: boolean;
 }
 
 function signedQuery(streamPath: string, ttlSeconds = 120): string {
@@ -140,6 +142,8 @@ export class Channel {
   private origin = Infinity;
   /** The current feeder has written its first audio. */
   private feederStarted = false;
+  /** The current feeder carries a live source. */
+  private feederLive = false;
   /** The cartwall input of the live feeder now on air; null otherwise. */
   cart: CartWriter | null = null;
 
@@ -149,7 +153,10 @@ export class Channel {
       '-hide_banner', '-loglevel', 'warning', '-nostdin',
       // After a gap (a feeder failing to start) the sink catches up quickly
       // from the lead feeders keep, instead of staying behind for good.
-      '-re', '-readrate_initial_burst', '0', '-readrate_catchup', '1.5',
+      // After a stall it sends whatever is ready at once: the station skips
+      // ahead instead of building a backlog (play()), so that's at most the
+      // feeders' small lead. A gentler rate held the skip back for seconds.
+      '-re', '-readrate_initial_burst', '0', '-readrate_catchup', '1000',
       // A catch-up to real time is a forward timestamp jump (play()). Without
       // this, a jump over 10 s is taken for a broken stream and undone, and
       // the station stays behind.
@@ -213,8 +220,9 @@ export class Channel {
     if (!feeder) return;
     this.cutFeeders.add(feeder);
     // Not started yet (still connecting or probing): nothing to flush, and it
-    // wouldn't read the 'q' until it starts.
-    if (!this.feederStarted) {
+    // wouldn't read the 'q' until it starts. A live feeder likewise: its
+    // source has usually gone, and it only reads the 'q' when data arrives.
+    if (!this.feederStarted || this.feederLive) {
       feeder.kill();
       return;
     }
@@ -226,7 +234,7 @@ export class Channel {
 
   play(segment: Segment): Promise<SegmentResult> {
     const sink = this.sink;
-    if (!sink) return Promise.resolve({ ok: false, playedSeconds: 0 });
+    if (!sink) return Promise.resolve({ ok: false, playedSeconds: 0, cut: false });
     // Never behind real time: when the timeline has fallen behind the clock (a
     // live source that arrived slowly, a feeder that started late), the next
     // feeder starts at the present. Listeners hear a short gap instead of a
@@ -247,6 +255,7 @@ export class Channel {
       feeder.stdin!.on('error', () => {});
       this.feeder = feeder;
       this.feederStarted = false;
+      this.feederLive = segment.live;
       feeder.stdout!.once('data', () => { if (this.feeder === feeder) this.feederStarted = true; });
       this.cart = segment.live ? new CartWriter(feeder.stdio[3] as import('node:stream').Writable) : null;
 
@@ -277,7 +286,7 @@ export class Channel {
         // A live source ending (presenter stopped) is a normal end too.
         const ok = cut || code === 0 || segment.live;
         console.log(`[radio:feeder] ${segment.label}: ended after ${played.toFixed(2)}s (${hardKilled ? 'hard-killed' : cut ? 'cut cleanly' : `exit ${code}`})`);
-        resolve({ ok, playedSeconds: played });
+        resolve({ ok, playedSeconds: played, cut });
       });
     });
   }

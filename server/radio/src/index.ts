@@ -251,9 +251,10 @@ async function runStation(): Promise<never> {
     if (!result.ok && pick.mediaItemId) markFailed(pick.mediaItemId, 'ffmpeg failed while playing');
     // A live source that drops straight away mustn't spin the loop.
     if (pick.segment.live && Date.now() - startedMs < 1000) await new Promise((r) => setTimeout(r, 1000));
-    // After live, ask the relay afresh rather than trust the last check: the
-    // presenter may have just stopped. (The next feeder catches up the wait.)
-    if (pick.segment.live) lastLive = await liveSource().catch(() => null);
+    // A live source that ended by itself: ask the relay afresh rather than
+    // trust the last check (the presenter may have just stopped). When the
+    // watcher cut it, it has just checked.
+    if (pick.segment.live && !result.cut) lastLive = await liveSource().catch(() => null);
   }
 }
 

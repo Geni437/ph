@@ -51,6 +51,10 @@ const liveWorst = await worstLag(60);
 check(liveWorst <= 4, `a 0.8x presenter is kept within 4 s of real time: worst lag ${liveWorst.toFixed(2)} s over 60 s`);
 presenter.kill();
 
+// When they stop, the station moves on within a few seconds (no long dead air
+// while it waits for a source that has gone).
+const endWorst = await worstLag(25);
+check(endWorst <= 5, `a presenter stopping leaves at most 5 s of dead air: worst lag ${endWorst.toFixed(2)} s`);
 for (let i = 0; i < 30 && (await kind()) === 'live'; i++) await sleep(1000);
 await sleep(8000);
 const afterWorst = await worstLag(40);
