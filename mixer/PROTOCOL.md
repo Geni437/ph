@@ -169,6 +169,10 @@ dip 12 dB while any other strip is above its gate (150 ms down, 600 ms back).
   - A `preset` resets the processing to that preset, keeping trim, fader and mute.
   - Changing processing by hand makes the preset `custom`.
   - Switching `denoise` rebuilds the strip, a brief gap in that strip only.
+- `{"type":"setMonitor","deviceId"|null}`: plays the master to a Windows output (from `listOutputs`)
+  for the presenter's headphones. It goes through a 40 ms leaky queue: the desk adds about 20 ms including
+  a 10 ms input, plus about 10 ms for the output, so about 30 ms in total. A device that fails or goes away
+  sets `monitor.status` to `error`; the air is never affected.
 - `{"type":"setMaster","db"}` (-60..+10), `{"type":"setEffects","reverb":0..1,"echoMs":50..2000}`
 - `{"type":"goLive","url":"wss://…/api/live/ingest/radiodesk?sign=…"}`: the signed
   `wsUrl` from `POST /api/live/publish-url {"streamKey":"radiodesk"}`. A newer `goLive` replaces the
@@ -183,7 +187,7 @@ dip 12 dB while any other strip is above its gate (150 ms down, 600 ms back).
    "strips":[{"id","name","source","settings","status":"ok"|"disconnected","error"?}],
    "master":{"db"},
    "effects":{"reverb","echoMs"},
-   "monitor":{"deviceId"},
+   "monitor":{"deviceId","status":"off"|"ok"|"error","error"},
    "live":"off"|"connecting"|"live"|"reconnecting",
    "liveError"}
   ```

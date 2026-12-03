@@ -30,6 +30,7 @@ const RETRY_EVERY: Duration = Duration::from_secs(5);
 const METERS_EVERY: Duration = Duration::from_millis(100);
 const LIMITER_CEILING_DB: f32 = -1.0;
 const AIR_KBPS: i32 = 128;
+const MIX_BLOCK_NS: u64 = 5_000_000;
 
 /// Makes the capture element for an input device (wasapi2src in the app; test
 /// tones in tests). Returns the element (with a src pad) and its channel count.
@@ -54,6 +55,34 @@ impl StripStatus {
         }
     }
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MonitorStatus {
+    Off,
+    Ok,
+    /// The headphone device couldn't be opened or went away; air is unaffected.
+    Error,
+}
+
+impl MonitorStatus {
+    fn as_str(self) -> &'static str {
+        match self {
+            MonitorStatus::Off => "off",
+            MonitorStatus::Ok => "ok",
+            MonitorStatus::Error => "error",
+        }
+    }
+}
+
+/// The headphone branch off the master tee.
+struct Monitor {
+    tee_pad: gst::Pad,
+    elements: Vec<gst::Element>,
+}
+
+/// Headphones hear the master at most this far behind (a leaky queue drops
+/// older audio rather than letting the delay grow).
+const MONITOR_QUEUE_MS: u64 = 40;
 
 /// A strip's elements while it's in the pipeline.
 struct Wired {
@@ -86,6 +115,9 @@ struct State {
     master_peak: Option<f64>,
     live: &'static str,
     live_error: Option<String>,
+    monitor: MonitorStatus,
+    monitor_error: Option<String>,
+    monitor_branch: Option<Monitor>,
     listener: Option<tokio::sync::mpsc::UnboundedSender<Value>>,
     last_meters: Instant,
     last_tick: Instant,
@@ -146,6 +178,8 @@ impl Desk {
             gst::ElementFactory::make("audiomixer")
                 .name(name)
                 .property("force-live", true)
+                // 5 ms blocks (default 10): less delay in the headphones.
+                .property("output-buffer-duration", MIX_BLOCK_NS)
                 .build()
                 .map_err(|_| "GStreamer element audiomixer is missing".to_string())
         };
@@ -215,6 +249,9 @@ impl Desk {
                 master_peak: None,
                 live: "off",
                 live_error: None,
+                monitor: MonitorStatus::Off,
+                monitor_error: None,
+                monitor_branch: None,
                 listener: None,
                 last_meters: Instant::now(),
                 last_tick: Instant::now(),
@@ -229,6 +266,10 @@ impl Desk {
         desk.spawn_bus_thread();
         for strip in saved {
             desk.insert(strip);
+        }
+        let monitor = desk.state().file.monitor_device.clone();
+        if monitor.is_some() {
+            desk.set_monitor(monitor);
         }
         Ok(desk)
     }
@@ -276,6 +317,12 @@ impl Desk {
             }
             gst::MessageView::Error(err) => {
                 let path = msg.src().map(|o| o.path_string().to_string()).unwrap_or_default();
+                if path.contains("monitor_") {
+                    eprintln!("[radio] headphones: {}", err.error());
+                    self.drop_monitor(MonitorStatus::Error, Some(format!("Headphones: {}", err.error())));
+                    self.send_state();
+                    return;
+                }
                 let id = {
                     let st = self.state();
                     st.entries.iter().find(|e| path.contains(&format!("src_{}", e.strip.id)) || path.contains(&format!("strip_{}", e.strip.id))).map(|e| e.strip.id.clone())
@@ -383,7 +430,7 @@ impl Desk {
             "strips": strips,
             "master": {"db": st.file.master_db},
             "effects": {"reverb": st.file.reverb, "echoMs": st.file.echo_ms},
-            "monitor": {"deviceId": st.file.monitor_device},
+            "monitor": {"deviceId": st.file.monitor_device, "status": st.monitor.as_str(), "error": st.monitor_error},
             "live": st.live,
             "liveError": st.live_error,
         })
@@ -613,6 +660,96 @@ impl Desk {
         let _ = self.pipeline.remove_many(&w.elements);
     }
 
+    /// Sends the master to `device` (a Windows output) for the presenter's
+    /// headphones; None turns monitoring off. Never affects the air.
+    pub fn set_monitor(&self, device: Option<String>) {
+        self.drop_monitor(MonitorStatus::Off, None);
+        {
+            let mut st = self.state();
+            st.file.monitor_device = device.clone();
+            self.save(&st);
+        }
+        if let Some(id) = device {
+            let (status, error) = match self.build_monitor(&id) {
+                Ok(m) => {
+                    self.state().monitor_branch = Some(m);
+                    (MonitorStatus::Ok, None)
+                }
+                Err(e) => (MonitorStatus::Error, Some(e)),
+            };
+            let mut st = self.state();
+            st.monitor = status;
+            st.monitor_error = error;
+        }
+        self.send_state();
+    }
+
+    fn build_monitor(&self, device: &str) -> Result<Monitor, String> {
+        let tee = self.out_tee().ok_or("no master output")?;
+        let queue = gst::ElementFactory::make("queue")
+            .name("monitor_queue")
+            .property_from_str("leaky", "downstream")
+            .property("max-size-time", MONITOR_QUEUE_MS * 1_000_000)
+            .property("max-size-buffers", 0u32)
+            .property("max-size-bytes", 0u32)
+            .build()
+            .map_err(|e| e.to_string())?;
+        let convert = make("audioconvert")?;
+        let sink = gst::ElementFactory::make("wasapi2sink")
+            .name("monitor_sink")
+            .property("device", device)
+            .property("low-latency", true)
+            .build()
+            .map_err(|_| "GStreamer element wasapi2sink is missing".to_string())?;
+        let elements = vec![queue.clone(), convert, sink];
+        self.pipeline.add_many(&elements).map_err(|e| e.to_string())?;
+        let tee_pad = tee.request_pad_simple("src_%u").ok_or("the desk refused the headphones")?;
+        let monitor = Monitor { tee_pad, elements };
+        let linked = gst::Element::link_many(&monitor.elements)
+            .map_err(|e| e.to_string())
+            .and_then(|_| monitor.tee_pad.link(&queue.static_pad("sink").unwrap()).map(|_| ()).map_err(|e| format!("{e:?}")));
+        let started = linked.and_then(|_| {
+            for el in monitor.elements.iter().rev() {
+                el.sync_state_with_parent().map_err(|_| "the headphones couldn't be opened".to_string())?;
+            }
+            Ok(())
+        });
+        if let Err(e) = started {
+            self.teardown_monitor(monitor);
+            return Err(e);
+        }
+        Ok(monitor)
+    }
+
+    fn drop_monitor(&self, status: MonitorStatus, error: Option<String>) {
+        let branch = {
+            let mut st = self.state();
+            st.monitor = status;
+            st.monitor_error = error;
+            st.monitor_branch.take()
+        };
+        if let Some(m) = branch {
+            self.teardown_monitor(m);
+        }
+    }
+
+    fn teardown_monitor(&self, m: Monitor) {
+        if let Some(peer) = m.tee_pad.peer() {
+            let _ = m.tee_pad.unlink(&peer);
+        }
+        if let Some(tee) = self.out_tee() {
+            tee.release_request_pad(&m.tee_pad);
+        }
+        for el in &m.elements {
+            let _ = el.set_state(gst::State::Null);
+        }
+        let _ = self.pipeline.remove_many(&m.elements);
+    }
+
+    pub fn monitor_status(&self) -> MonitorStatus {
+        self.state().monitor
+    }
+
     pub fn strip_status(&self, id: &str) -> Option<StripStatus> {
         self.state().entries.iter().find(|e| e.strip.id == id).map(|e| e.status)
     }
@@ -661,6 +798,8 @@ mod tests {
             let src = gst::ElementFactory::make("audiotestsrc")
                 .property("is-live", true)
                 .property("volume", volume)
+                // 10 ms buffers, like wasapi2src in low-latency mode.
+                .property("samplesperbuffer", 480i32)
                 .build()
                 .unwrap();
             let caps = gst::ElementFactory::make("capsfilter")
@@ -774,6 +913,37 @@ mod tests {
         assert!(desk.strip_status(&id).is_none());
         assert!(desk.set_strip("nope", &serde_json::json!({})).is_err());
         assert!(desk.remove_strip("nope").is_err());
+    }
+
+    #[test]
+    fn monitor_failure_does_not_stop_air() {
+        let desk = desk();
+        let _mic = desk.add_strip("Mic", device(0.3), Preset::Music).unwrap();
+        desk.set_monitor(Some("{no-such-device}".into()));
+        assert!(wait_until(5, || desk.monitor_status() == MonitorStatus::Error), "status {:?}", desk.monitor_status());
+        assert!(desk.state_json()["monitor"]["error"].is_string());
+        let bytes = tap(&desk);
+        assert!(wait_until(3, || bytes.lock().unwrap().len() > 8000), "air stopped");
+        assert!(wait_until(2, || desk.master_peak_db().is_some_and(|p| p > -30.0)), "desk went quiet");
+        // Turning monitoring off clears the error.
+        desk.set_monitor(None);
+        assert_eq!(desk.monitor_status(), MonitorStatus::Off);
+    }
+
+    #[test]
+    fn desk_processing_latency_is_small() {
+        // What the desk itself adds between input and output (device buffers
+        // come on top: ~10 ms each way with wasapi2 low-latency).
+        let desk = desk();
+        let _mic = desk.add_strip("Mic", device(0.3), Preset::StudioMic).unwrap();
+        std::thread::sleep(Duration::from_millis(800));
+        let mut q = gst::query::Latency::new();
+        // Everything upstream of the master output: inputs, strips, bus, limiter.
+        assert!(desk.out_tee().unwrap().static_pad("sink").unwrap().peer_query(&mut q));
+        let (live, min, _) = q.result();
+        assert!(live);
+        eprintln!("desk latency including a 10 ms input: {min}");
+        assert!(min <= gst::ClockTime::from_mseconds(40), "desk latency {min}");
     }
 
     #[test]

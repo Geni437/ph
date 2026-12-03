@@ -83,6 +83,10 @@ impl Radio {
                 desk.set_effects(f("reverb").unwrap_or(0.5), f("echoMs").map(|v| v as u32).unwrap_or(300));
                 Ok(None)
             }
+            "setMonitor" => {
+                desk.set_monitor(s("deviceId"));
+                Ok(None)
+            }
             "goLive" => match s("url") {
                 Some(url) if url.starts_with("ws://") || url.starts_with("wss://") => {
                     self.go_live(&url);
