@@ -36,7 +36,19 @@ export interface Segment {
   seekSeconds: number;
   /** Infinity for a live source: it plays until the source ends or is cut. */
   maxSeconds: number;
+  /** 'speech': take out background noise and even out the voice (uploads marked "clean up speech"). */
+  cleanup?: 'none' | 'speech';
+  /** Already cleaned, mixed and limited (the admin app's sound desk): a
+   * limiter only. The leveller would pull room noise up in the pauses. */
+  processed?: boolean;
 }
+
+// Spoken recordings with "clean up speech": rumble cut, noise reduction (16 dB
+// measured ~9.5 dB clearer gaps on a noisy test tone; 20 starts to sound
+// underwater), then gentle compression to even the voice out.
+const SPEECH_CLEANUP = 'highpass=f=80,afftdn=nr=16:nf=-40,acompressor=threshold=-20dB:ratio=3:attack=10:release=200';
+// About -1 dBTP: a safety net for the desk, which has its own limiter.
+const SAFETY_LIMITER = 'alimiter=limit=0.89:level=false';
 
 export interface SegmentResult {
   ok: boolean;
@@ -71,7 +83,10 @@ function feederArgs(segment: Segment, offsetSeconds: number): string[] {
     args.push(...paced, '-i', segment.input);
   }
   // Even loudness between tracks, sermons and live microphones.
-  const loudness = 'loudnorm=I=-16:TP=-1.5:LRA=11';
+  const loudness = [
+    ...(segment.cleanup === 'speech' ? [SPEECH_CLEANUP] : []),
+    segment.processed ? SAFETY_LIMITER : 'loudnorm=I=-16:TP=-1.5:LRA=11',
+  ].join(',');
   if (segment.live) {
     // The cartwall's input: raw PCM on pipe:3, silent until a jingle fires,
     // mixed under the live source (cart.ts).

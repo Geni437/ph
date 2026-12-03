@@ -19,6 +19,9 @@ export const config = {
   // A presenter's microphone, published from the admin app (through the API's
   // WebSocket ingest when off the LAN) as stream key `radio`.
   micPath: '/live/radio',
+  // The admin app's sound desk: already cleaned, mixed and limited on the
+  // presenter's PC, so it airs without the leveller.
+  deskPath: '/live/radiodesk',
   // The Broadcast Studio's programme, carried when "Same as the Studio" is on.
   studioPath: process.env.RADIO_STUDIO_PATH ?? '/live/main',
   // Must equal media-relay's RTMP_PUBLISH_SECRET when that is set.

@@ -105,10 +105,12 @@ const restreamProcesses = new Map<string, RestreamEntry>();
 // Only the `live` app (the Broadcast Studio's services) goes to Facebook/YouTube.
 // The 24/7 TV channel publishes under `tv` and must stay HLS-only, or it would
 // restream to the church's social pages around the clock.
-// live/radio is a radio presenter's microphone (server/radio carries it on the
-// radio channel), not a video service, so it stays off social too.
+// live/radio (a presenter's microphone) and live/radiodesk (the admin app's
+// sound desk) are radio sources server/radio carries on the radio channel,
+// not video services, so they stay off social too.
+const RADIO_SOURCES = ['radio', 'radiodesk'];
 function restreamsToSocial(session: PublishSession): boolean {
-  return session.streamApp === 'live' && session.streamName !== 'radio';
+  return session.streamApp === 'live' && !RADIO_SOURCES.includes(session.streamName);
 }
 
 // ffmpeg runs with cwd = the stream's HLS directory, so paths here are

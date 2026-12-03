@@ -41,6 +41,8 @@ interface Pick {
   title: string;
   mediaItemId?: string;
   scheduleId?: string;
+  /** Which live source is on, for a live pick. */
+  source?: 'desk' | 'mic' | 'studio';
   segment: Segment;
 }
 
@@ -90,7 +92,8 @@ function silence(seconds: number): Pick {
   };
 }
 
-async function liveSource(): Promise<'mic' | 'studio' | null> {
+async function liveSource(): Promise<'desk' | 'mic' | 'studio' | null> {
+  if (await isPublishing(config.deskPath)) return 'desk';
   if (await isPublishing(config.micPath)) return 'mic';
   if ((await followStudio()) && (await isPublishing(config.studioPath))) return 'studio';
   return null;
@@ -106,17 +109,20 @@ async function choose(now: Date): Promise<Pick> {
 
   const live = await liveSource();
   if (live) {
-    const title = slot?.isLive ? slot.title : live === 'mic' ? 'Live' : 'Live from the service';
+    const presenter = live !== 'studio';
+    const title = slot?.isLive ? slot.title : presenter ? 'Live' : 'Live from the service';
     return {
-      kind: live === 'mic' ? 'live' : 'studio',
+      kind: presenter ? 'live' : 'studio',
       title,
       scheduleId: slot?.isLive ? slot.entryId : undefined,
+      source: live,
       segment: {
-        label: live === 'mic' ? 'live microphone' : 'studio sound',
-        input: flvUrl(live === 'mic' ? config.micPath : config.studioPath),
+        label: live === 'desk' ? 'sound desk' : live === 'mic' ? 'live microphone' : 'studio sound',
+        input: flvUrl(live === 'desk' ? config.deskPath : live === 'mic' ? config.micPath : config.studioPath),
         live: true,
         seekSeconds: 0,
         maxSeconds: Infinity,
+        processed: live === 'desk',
       },
     };
   }
@@ -133,7 +139,7 @@ async function choose(now: Date): Promise<Pick> {
           title: slot.title,
           mediaItemId: slot.track.mediaItemId,
           scheduleId: slot.entryId,
-          segment: { label: slot.title, input: slot.track.absolutePath, live: false, seekSeconds, maxSeconds },
+          segment: { label: slot.title, input: slot.track.absolutePath, live: false, seekSeconds, maxSeconds, cleanup: slot.track.speechCleanup ? 'speech' : 'none' },
         };
       }
     }
@@ -157,7 +163,7 @@ async function choose(now: Date): Promise<Pick> {
       title: queued.title,
       mediaItemId: queued.mediaItemId,
       scheduleId: slot?.isLive ? slot.entryId : undefined,
-      segment: { label: queued.title, input: queued.absolutePath, live: false, seekSeconds: 0, maxSeconds },
+      segment: { label: queued.title, input: queued.absolutePath, live: false, seekSeconds: 0, maxSeconds, cleanup: queued.speechCleanup ? 'speech' : 'none' },
     };
   }
 
@@ -175,7 +181,7 @@ async function choose(now: Date): Promise<Pick> {
       title: track.title,
       mediaItemId: track.mediaItemId,
       scheduleId: slot?.isLive ? slot.entryId : undefined,
-      segment: { label: track.title, input: track.absolutePath, live: false, seekSeconds: 0, maxSeconds },
+      segment: { label: track.title, input: track.absolutePath, live: false, seekSeconds: 0, maxSeconds, cleanup: track.speechCleanup ? 'speech' : 'none' },
     };
   }
 
@@ -237,22 +243,30 @@ async function watchLive(): Promise<void> {
   if (!current || !channel.connected) return;
   const live = await liveSource();
   if (current.kind === 'live') {
-    // Backs up the feeder's own 5 s read timeout.
-    if (live !== 'mic') {
-      console.log('[radio] presenter stopped, switching');
+    // Backs up the feeder's own 5 s read timeout. The desk also takes over
+    // from a plain microphone (and the other way round).
+    if (live !== current.source) {
+      console.log(`[radio] ${live === 'desk' || live === 'mic' ? `${live} took over` : 'presenter stopped'}, switching`);
       channel.cut();
     }
     return;
   }
   if (current.kind === 'studio') {
     if (live !== 'studio') {
-      console.log(`[radio] ${live === 'mic' ? 'presenter went live' : 'stopped following the Studio'}, switching`);
+      console.log(`[radio] ${live ? 'presenter went live' : 'stopped following the Studio'}, switching`);
       channel.cut();
     }
     return;
   }
   if (live) {
-    console.log(`[radio] ${live === 'mic' ? 'presenter' : 'Studio'} went live, switching`);
+    console.log(`[radio] ${live === 'studio' ? 'Studio' : 'presenter'} went live, switching`);
+    channel.cut();
+    return;
+  }
+  // Silence is read in real time, so don't sit out the rest of a silence
+  // block once there is something to play (a first upload, a Play next).
+  if (current.kind === 'off' && ((await peekQueue()) || (await loadRotation()).length > 0)) {
+    console.log('[radio] something to play, ending the silence');
     channel.cut();
   }
 }

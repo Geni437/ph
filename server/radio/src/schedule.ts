@@ -9,6 +9,8 @@ export interface Track {
   title: string;
   absolutePath: string;
   durationSeconds: number | null;
+  /** Clean up the voice as it airs (media_items.speech_cleanup). */
+  speechCleanup: boolean;
 }
 
 /** One concrete airing of a schedule entry. `track` is null for a live slot. */
@@ -32,6 +34,7 @@ interface OccurrenceRow {
   media_title: string | null;
   file_path: string | null;
   duration_seconds: number | null;
+  speech_cleanup: boolean | null;
 }
 
 /** Every airing from yesterday through a week ahead. Postgres turns local
@@ -46,7 +49,7 @@ export async function loadOccurrences(now: Date): Promise<Occurrence[]> {
                                 interval '1 day') d
      )
      select s.id as entry_id, s.title, s.is_live, s.duration_minutes,
-            m.id as media_item_id, m.title as media_title, m.file_path, m.duration_seconds,
+            m.id as media_item_id, m.title as media_title, m.file_path, m.duration_seconds, m.speech_cleanup,
             (days.day + s.start_time) at time zone tz.name as starts_at
      from radio_schedule s
      left join media_items m on m.id = s.media_item_id
@@ -69,14 +72,15 @@ export async function loadOccurrences(now: Date): Promise<Occurrence[]> {
           title: row.media_title ?? row.title,
           absolutePath: join(config.mediaStorageDir, row.file_path),
           durationSeconds: row.duration_seconds,
+          speechCleanup: row.speech_cleanup === true,
         }
       : null,
   }));
 }
 
 export async function loadRotation(): Promise<Track[]> {
-  const { rows } = await pool.query<{ id: string; title: string; file_path: string; duration_seconds: number | null }>(
-    `select id, title, file_path, duration_seconds from media_items
+  const { rows } = await pool.query<{ id: string; title: string; file_path: string; duration_seconds: number | null; speech_cleanup: boolean }>(
+    `select id, title, file_path, duration_seconds, speech_cleanup from media_items
      where content_type = 'radio_track' and status = 'ready' and file_path is not null
      order by sort_order asc nulls last, created_at asc`,
   );
@@ -85,13 +89,14 @@ export async function loadRotation(): Promise<Track[]> {
     title: row.title,
     absolutePath: join(config.mediaStorageDir, row.file_path),
     durationSeconds: row.duration_seconds,
+    speechCleanup: row.speech_cleanup,
   }));
 }
 
 /** The head of "play next" (queued from the studio), without removing it. */
 export async function peekQueue(): Promise<(Track & { queueId: string }) | null> {
-  const { rows } = await pool.query<{ queue_id: string; id: string; title: string; file_path: string; duration_seconds: number | null }>(
-    `select q.id as queue_id, m.id, m.title, m.file_path, m.duration_seconds
+  const { rows } = await pool.query<{ queue_id: string; id: string; title: string; file_path: string; duration_seconds: number | null; speech_cleanup: boolean }>(
+    `select q.id as queue_id, m.id, m.title, m.file_path, m.duration_seconds, m.speech_cleanup
      from radio_queue q join media_items m on m.id = q.media_item_id
      where m.status = 'ready' and m.file_path is not null
      order by q.position, q.created_at limit 1`,
@@ -104,6 +109,7 @@ export async function peekQueue(): Promise<(Track & { queueId: string }) | null>
     title: row.title,
     absolutePath: join(config.mediaStorageDir, row.file_path),
     durationSeconds: row.duration_seconds,
+    speechCleanup: row.speech_cleanup,
   };
 }
 
@@ -114,14 +120,14 @@ export async function removeQueued(queueId: string): Promise<void> {
 /** A ready file to play on the cartwall (any type; jingles are the usual). */
 export async function findJingle(mediaItemId: string): Promise<Track | null> {
   if (!/^[0-9a-f-]{36}$/i.test(mediaItemId)) return null;
-  const { rows } = await pool.query<{ id: string; title: string; file_path: string; duration_seconds: number | null }>(
-    `select id, title, file_path, duration_seconds from media_items
+  const { rows } = await pool.query<{ id: string; title: string; file_path: string; duration_seconds: number | null; speech_cleanup: boolean }>(
+    `select id, title, file_path, duration_seconds, speech_cleanup from media_items
      where id = $1 and status = 'ready' and file_path is not null`,
     [mediaItemId],
   );
   const row = rows[0];
   return row
-    ? { mediaItemId: row.id, title: row.title, absolutePath: join(config.mediaStorageDir, row.file_path), durationSeconds: row.duration_seconds }
+    ? { mediaItemId: row.id, title: row.title, absolutePath: join(config.mediaStorageDir, row.file_path), durationSeconds: row.duration_seconds, speechCleanup: row.speech_cleanup }
     : null;
 }
 
