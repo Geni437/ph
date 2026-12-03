@@ -27,6 +27,7 @@ final Provider<Future<String> Function(MediaServerItem item)> radioDeskMediaPath
 class RadioDeskState {
   const RadioDeskState({
     this.engineRunning = false,
+    this.stopped = false,
     this.strips = const [],
     this.master = const DeskMaster(),
     this.monitor = const DeskMonitor(),
@@ -38,6 +39,9 @@ class RadioDeskState {
 
   /// The engine is up and connected.
   final bool engineRunning;
+
+  /// The engine process ended: the desk is gone until the Radio reopens.
+  final bool stopped;
   final List<DeskStrip> strips;
   final DeskMaster master;
   final DeskMonitor monitor;
@@ -50,6 +54,7 @@ class RadioDeskState {
 
   RadioDeskState copyWith({
     bool? engineRunning,
+    bool? stopped,
     List<DeskStrip>? strips,
     DeskMaster? master,
     DeskMonitor? monitor,
@@ -60,6 +65,7 @@ class RadioDeskState {
     List<DeskOutput>? outputs,
   }) => RadioDeskState(
     engineRunning: engineRunning ?? this.engineRunning,
+    stopped: stopped ?? this.stopped,
     strips: strips ?? this.strips,
     master: master ?? this.master,
     monitor: monitor ?? this.monitor,
@@ -91,7 +97,7 @@ class RadioDeskController extends Notifier<RadioDeskState> {
   Stream<DeskMeters> get meters => _meters.stream;
 
   /// True once the engine answers; false if it can't start.
-  Future<bool> get ready => _ready.future;
+  Future<bool> get ready => state.stopped ? Future.value(false) : _ready.future;
 
   @override
   RadioDeskState build() {
@@ -135,7 +141,16 @@ class RadioDeskController extends Notifier<RadioDeskState> {
       endpoint.process?.exitCode.then((code) {
         if (!ref.mounted) return;
         final String tail = endpoint.recentLog.isEmpty ? '' : ': ${endpoint.recentLog.last}';
-        state = state.copyWith(engineRunning: false, problem: 'The sound desk stopped (code $code)$tail');
+        final String why = 'The sound desk stopped (code $code)$tail';
+        // Nothing reaches air any more: say so, and let the mic take over.
+        _wantLive = false;
+        _retry?.cancel();
+        state = state.copyWith(
+          engineRunning: false,
+          stopped: true,
+          live: DeskLive(error: state.live.status == DeskLiveStatus.off ? null : why),
+          problem: why,
+        );
         _settle(false);
       }),
     );

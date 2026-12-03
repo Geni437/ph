@@ -156,14 +156,14 @@ void main() {
 
   tearDown(() => engine.stop());
 
-  ProviderContainer container({bool engineStarts = true}) {
+  ProviderContainer container({bool engineStarts = true, Process? process}) {
     final c = ProviderContainer(
       overrides: [
         mediaServerRemoteDataSourceProvider.overrideWithValue(media),
         radioMicBackendProvider.overrideWithValue(mic),
         radioDeskLauncherProvider.overrideWithValue(
           () async => engineStarts
-              ? MixerEngineEndpoint(controlUri: engine.uri)
+              ? MixerEngineEndpoint(controlUri: engine.uri, process: process)
               : throw const MixerEngineNotInstalled(['C:/nowhere/kingdom_mixer.exe']),
         ),
       ],
@@ -282,6 +282,31 @@ void main() {
     expect(media.streamKeys, ['radio']);
     expect(mic.started.single, contains('/radio?'));
     expect(c.read(radioMicControllerProvider).problem, contains('without the sound desk'));
+    await mics.endBroadcast();
+  });
+
+  test('engine exit mid-broadcast hands the presenter to the plain mic', () async {
+    // Stands in for kingdom_mixer.exe: alive until killed.
+    final Process process = await Process.start('cmd', ['/q']);
+    addTearDown(process.kill);
+    final c = container(process: process);
+    final desk = c.read(radioDeskControllerProvider.notifier);
+    expect(await desk.ready, isTrue);
+    await engine.connected;
+    final mics = c.read(radioMicControllerProvider.notifier);
+    await _until(() => c.read(radioMicControllerProvider).input != null);
+    await mics.goLive();
+    await _until(() => engine.sent('goLive').isNotEmpty);
+    engine.send(_state([], live: 'live'));
+    await _until(() => c.read(radioMicControllerProvider).status == RadioMicStatus.live);
+
+    process.kill();
+    await _until(() => mic.started.isNotEmpty);
+    expect(media.streamKeys, ['radiodesk', 'radio']);
+    expect(c.read(radioDeskControllerProvider).live.status, DeskLiveStatus.off);
+    await _until(() => c.read(radioMicControllerProvider).status == RadioMicStatus.live);
+    expect(c.read(radioMicControllerProvider).problem, contains('without the sound desk'));
+    expect(await desk.ready, isFalse);
     await mics.endBroadcast();
   });
 }

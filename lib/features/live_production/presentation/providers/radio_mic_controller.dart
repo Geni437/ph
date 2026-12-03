@@ -133,7 +133,11 @@ class RadioMicController extends Notifier<RadioMicState> {
       return;
     }
     _viaDesk = false;
-    final String why = ref.read(radioDeskControllerProvider).problem ?? "The sound desk couldn't start";
+    await _fallBack(ref.read(radioDeskControllerProvider).problem ?? "The sound desk couldn't start");
+  }
+
+  /// Broadcasts the plain microphone (the path from before the desk).
+  Future<void> _fallBack(String why) async {
     _fallback = '$why. Broadcasting the microphone without the sound desk.';
     final RadioInput? input = state.input;
     if (input == null) {
@@ -152,6 +156,12 @@ class RadioMicController extends Notifier<RadioMicState> {
   /// Follows the desk's broadcast while it carries this one.
   void _mirror(RadioDeskState desk) {
     if (!_viaDesk || !_wanted) return;
+    if (desk.stopped) {
+      // The desk's engine died mid-broadcast: keep the presenter on air.
+      _viaDesk = false;
+      unawaited(_fallBack(desk.problem ?? 'The sound desk stopped'));
+      return;
+    }
     final RadioMicStatus status = switch (desk.live.status) {
       DeskLiveStatus.live => RadioMicStatus.live,
       DeskLiveStatus.reconnecting => RadioMicStatus.reconnecting,

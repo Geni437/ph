@@ -11,11 +11,20 @@ import '../../live_church/domain/entities/tv_channel.dart';
 /// `/files/` and kept. A replaced file has a new name on the server, so it is
 /// fetched again.
 class DeskMediaCache {
-  DeskMediaCache({required this.dio, required this.baseUrl, required this.dir});
+  DeskMediaCache({
+    required this.dio,
+    required this.baseUrl,
+    required this.dir,
+    this.stallTimeout = const Duration(seconds: 20),
+  });
 
   final Dio dio;
   final String baseUrl;
   final Directory dir;
+
+  /// A download that receives nothing for this long fails, so a later try
+  /// starts afresh instead of waiting on it.
+  final Duration stallTimeout;
   final Map<String, Future<String>> _inFlight = {};
 
   /// `%LOCALAPPDATA%\Awaken Admin\desk-cache`.
@@ -47,7 +56,11 @@ class DeskMediaCache {
     final File part = File('${file.path}.part');
     final String relative = filePath.startsWith('files/') ? filePath : 'files/$filePath';
     try {
-      await dio.download('${baseUrl.replaceAll(RegExp(r'/+$'), '')}/$relative', part.path);
+      await dio.download(
+        '${baseUrl.replaceAll(RegExp(r'/+$'), '')}/$relative',
+        part.path,
+        options: Options(receiveTimeout: stallTimeout),
+      );
       await part.rename(file.path);
     } on Object {
       if (part.existsSync()) await part.delete();
@@ -58,5 +71,9 @@ class DeskMediaCache {
 }
 
 final Provider<DeskMediaCache> deskMediaCacheProvider = Provider(
-  (ref) => DeskMediaCache(dio: Dio(), baseUrl: Env.mediaServerBaseUrl, dir: DeskMediaCache.defaultDir()),
+  (ref) => DeskMediaCache(
+    dio: Dio(BaseOptions(connectTimeout: const Duration(seconds: 15))),
+    baseUrl: Env.mediaServerBaseUrl,
+    dir: DeskMediaCache.defaultDir(),
+  ),
 );

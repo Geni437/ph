@@ -94,6 +94,17 @@ class _IdleDesk extends RadioDeskController {
   RadioDeskState build() => const RadioDeskState();
 }
 
+/// The desk's engine is up but the desk isn't on the air.
+class _RunningDesk extends RadioDeskController {
+  final List<String> fired = [];
+
+  @override
+  RadioDeskState build() => const RadioDeskState(engineRunning: true);
+
+  @override
+  Future<void> fireCart(MediaServerItem jingle) async => fired.add(jingle.id);
+}
+
 Future<void> _loadFonts() async {
   // Real glyphs for the screenshot (tests otherwise draw boxes).
   final String flutterRoot = File(Platform.resolvedExecutable).parent.parent.parent.parent.parent.parent.path;
@@ -114,7 +125,12 @@ Future<void> _loadFonts() async {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  Future<_FakeMediaServer> pump(WidgetTester tester, {Size size = const Size(1600, 1000), bool live = true}) async {
+  Future<_FakeMediaServer> pump(
+    WidgetTester tester, {
+    Size size = const Size(1600, 1000),
+    bool live = true,
+    RadioDeskController Function()? desk,
+  }) async {
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
@@ -125,7 +141,7 @@ void main() {
         overrides: [
           mediaServerRemoteDataSourceProvider.overrideWithValue(server),
           radioMicControllerProvider.overrideWith(_FakeMic.new),
-          radioDeskControllerProvider.overrideWith(_IdleDesk.new),
+          radioDeskControllerProvider.overrideWith(desk ?? _IdleDesk.new),
         ],
         child: MaterialApp(
           debugShowCheckedModeBanner: false,
@@ -168,6 +184,16 @@ void main() {
     await tester.pump();
     expect(server.calls, isNot(contains('fire:j1')));
     expect(find.textContaining('Pads work while you’re live'), findsOneWidget);
+    await unmount(tester);
+  });
+
+  testWidgets("jingles reach the Studio's live sound while the desk isn't on air", (tester) async {
+    final _RunningDesk desk = _RunningDesk();
+    final server = await pump(tester, desk: () => desk);
+    await tester.tap(find.text('Station ID'));
+    await tester.pump();
+    expect(server.calls, contains('fire:j1'));
+    expect(desk.fired, isEmpty);
     await unmount(tester);
   });
 

@@ -366,8 +366,11 @@ void main() {
     expect(find.text('Go live'), findsOneWidget);
   });
 
-  testWidgets('the cart pad fires into the desk while it runs, and to the server otherwise', (tester) async {
-    await pumpScreen(tester);
+  testWidgets('the cart pad fires into the desk while it is on air, and to the server otherwise', (tester) async {
+    await pumpScreen(
+      tester,
+      state: _running.copyWith(live: const DeskLive(status: DeskLiveStatus.live)),
+    );
     await tester.tap(find.text('Station ID'));
     await tester.pump();
     expect(desk.calls, contains('cart:j1'));

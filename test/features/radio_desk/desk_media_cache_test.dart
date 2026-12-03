@@ -18,6 +18,13 @@ void main() {
         requested.add(request.uri.path);
         if (request.uri.path == '/files/missing.mp3') {
           request.response.statusCode = 404;
+        } else if (request.uri.path == '/files/stalled.mp3') {
+          // Starts the reply, then never sends more.
+          request.response
+            ..contentLength = 1000
+            ..add(List<int>.filled(10, 7));
+          await request.response.flush();
+          return;
         } else {
           request.response.add(List<int>.filled(1000, 7));
         }
@@ -58,6 +65,25 @@ void main() {
   test('a failed download leaves nothing behind', () async {
     await expectLater(cache().pathFor(item('files/missing.mp3')), throwsA(anything));
     expect(dir.listSync(), isEmpty);
+  });
+
+  test('a stalled download gives up, and a later try starts afresh', () async {
+    final DeskMediaCache c = DeskMediaCache(
+      dio: Dio(),
+      baseUrl: 'http://127.0.0.1:${server.port}',
+      dir: dir,
+      stallTimeout: const Duration(milliseconds: 300),
+    );
+    await expectLater(
+      c.pathFor(item('files/stalled.mp3')).timeout(const Duration(seconds: 5)),
+      throwsA(isA<DioException>()),
+    );
+    expect(dir.listSync(), isEmpty);
+    await expectLater(
+      c.pathFor(item('files/stalled.mp3')).timeout(const Duration(seconds: 5)),
+      throwsA(isA<DioException>()),
+    );
+    expect(requested, ['/files/stalled.mp3', '/files/stalled.mp3']);
   });
 
   test("an item that isn't uploaded yet can't be played", () async {

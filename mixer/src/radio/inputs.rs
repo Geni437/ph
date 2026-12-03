@@ -25,6 +25,7 @@ fn channels_of(device: &gst::Device) -> u32 {
         .unwrap_or(2)
 }
 
+#[derive(Clone)]
 struct Found {
     id: String,
     name: String,
@@ -53,9 +54,44 @@ fn scan(class: &str) -> Vec<Found> {
     found
 }
 
+/// The last input scan, reused for a few seconds: when a mixer with many
+/// channel strips is unplugged, every strip retries in the same round, and a
+/// scan each would stall the desk's tick (ducking, meters, players).
+struct ScanCache {
+    ttl: std::time::Duration,
+    last: std::sync::Mutex<Option<(std::time::Instant, Vec<Found>)>>,
+}
+
+impl ScanCache {
+    const fn new(ttl: std::time::Duration) -> Self {
+        ScanCache { ttl, last: std::sync::Mutex::new(None) }
+    }
+
+    fn get(&self, now: std::time::Instant, scan: impl FnOnce() -> Vec<Found>) -> Vec<Found> {
+        let mut last = self.last.lock().unwrap();
+        if let Some((at, found)) = last.as_ref() {
+            if now.saturating_duration_since(*at) < self.ttl {
+                return found.clone();
+            }
+        }
+        let found = scan();
+        *last = Some((now, found.clone()));
+        found
+    }
+
+    fn put(&self, now: std::time::Instant, found: Vec<Found>) {
+        *self.last.lock().unwrap() = Some((now, found));
+    }
+}
+
+static INPUTS: ScanCache = ScanCache::new(std::time::Duration::from_secs(3));
+
 /// `{"type":"inputs","inputs":[{"id","name","channels","virtual"}]}`, real devices first.
 pub fn list_inputs() -> Value {
-    let inputs: Vec<Value> = scan("Audio/Source")
+    // Asked for by a person: always a fresh scan, which the retries then reuse.
+    let found = scan("Audio/Source");
+    INPUTS.put(std::time::Instant::now(), found.clone());
+    let inputs: Vec<Value> = found
         .into_iter()
         .map(|f| json!({"id": f.id, "name": f.name, "channels": f.channels, "virtual": is_virtual(&f.name)}))
         .collect();
@@ -73,7 +109,7 @@ pub struct Wasapi;
 
 impl SourceFactory for Wasapi {
     fn make(&self, device_id: &str) -> Result<(gst::Element, u32), String> {
-        let device = scan("Audio/Source").into_iter().find(|f| f.id == device_id).ok_or("the input isn't plugged in")?;
+        let device = INPUTS.get(std::time::Instant::now(), || scan("Audio/Source")).into_iter().find(|f| f.id == device_id).ok_or("the input isn't plugged in")?;
         let bin = gst::Bin::new();
         let src = gst::ElementFactory::make("wasapi2src")
             .property("device", device_id)
@@ -96,6 +132,23 @@ impl SourceFactory for Wasapi {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retries_in_one_round_share_one_scan() {
+        let cache = ScanCache::new(std::time::Duration::from_secs(3));
+        let scans = std::cell::Cell::new(0);
+        let scan = || {
+            scans.set(scans.get() + 1);
+            vec![Found { id: "a".into(), name: "Mixer".into(), channels: 18 }]
+        };
+        let t0 = std::time::Instant::now();
+        for _ in 0..18 {
+            assert_eq!(cache.get(t0, scan)[0].channels, 18);
+        }
+        assert_eq!(scans.get(), 1, "18 strips retrying together must scan once");
+        cache.get(t0 + std::time::Duration::from_secs(4), scan);
+        assert_eq!(scans.get(), 2, "a later round scans again");
+    }
 
     #[test]
     fn virtual_devices_are_recognised() {

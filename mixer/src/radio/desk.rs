@@ -335,9 +335,15 @@ impl Desk {
                     self.send_state();
                     return;
                 }
+                // The failing element or one of its parents is named exactly
+                // src_<id> or strip_<id> (s1 must not match s10).
+                let names: Vec<String> = path.split('/').filter_map(|part| part.rsplit(':').next()).map(String::from).collect();
                 let id = {
                     let st = self.state();
-                    st.entries.iter().find(|e| path.contains(&format!("src_{}", e.strip.id)) || path.contains(&format!("strip_{}", e.strip.id))).map(|e| e.strip.id.clone())
+                    st.entries
+                        .iter()
+                        .find(|e| names.iter().any(|n| *n == format!("src_{}", e.strip.id) || *n == format!("strip_{}", e.strip.id)))
+                        .map(|e| e.strip.id.clone())
                 };
                 match id {
                     Some(id) => {
@@ -1019,6 +1025,18 @@ mod tests {
         assert!(wait_until(3, || bytes.lock().unwrap().len() > 8000), "air stopped");
         assert!(before.elapsed() < Duration::from_secs(3));
         assert!(wait_until(2, || desk.master_peak_db().is_some_and(|p| p > -30.0)), "the other mic went quiet");
+    }
+
+    #[test]
+    fn error_goes_to_the_strip_named_exactly() {
+        let desk = desk();
+        let ids: Vec<String> = (0..10).map(|i| desk.add_strip(&format!("Ch {i}"), device(0.1), Preset::Music).unwrap()).collect();
+        let (first, tenth) = (&ids[0], &ids[9]);
+        assert!(tenth.starts_with(first.as_str()), "test needs ids sharing a prefix: {first} {tenth}");
+        let src = desk.source_of(tenth).unwrap();
+        src.post_message(gst::message::Error::builder(gst::ResourceError::NotFound, "unplugged").src(&src).build()).unwrap();
+        assert!(wait_until(3, || desk.strip_status(tenth) == Some(StripStatus::Disconnected)), "the unplugged strip wasn't marked");
+        assert_eq!(desk.strip_status(first), Some(StripStatus::Ok), "a healthy strip was blamed");
     }
 
     /// A tone of `seconds` encoded to MP3 by GStreamer itself, with the Xing

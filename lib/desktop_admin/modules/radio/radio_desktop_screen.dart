@@ -1121,9 +1121,11 @@ class _CartwallState extends ConsumerState<_Cartwall> {
     }
   }
 
+  static bool _deskOnAir(RadioDeskState desk) => desk.engineRunning && desk.live.status != DeskLiveStatus.off;
+
   Future<void> _fire(MediaServerItem jingle) async {
     final desk = ref.read(radioDeskControllerProvider);
-    if (desk.engineRunning) {
+    if (_deskOnAir(desk)) {
       final controller = ref.read(radioDeskControllerProvider.notifier);
       final DeskPlayer? cart = desk.strips.where((s) => s.isCart).firstOrNull?.player;
       await (cart != null && cart.playing && cart.title == jingle.title
@@ -1153,8 +1155,9 @@ class _CartwallState extends ConsumerState<_Cartwall> {
         .toList();
     final RadioDeskState desk = ref.watch(radioDeskControllerProvider);
     final DeskPlayer? cart = desk.strips.where((s) => s.isCart).firstOrNull?.player;
-    // Into the desk while it runs; over the server's live sound otherwise.
-    final bool onDesk = desk.engineRunning;
+    // Into the desk while it's on the air; over the server's live sound
+    // (microphone or Studio) otherwise, as before the desk.
+    final bool onDesk = _deskOnAir(desk);
     final String? playing = onDesk ? (cart != null && cart.playing ? cart.title : null) : _playing;
     final bool enabled = onDesk || _live;
     return _Panel(
