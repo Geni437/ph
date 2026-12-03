@@ -6,6 +6,7 @@ mod devices;
 mod engine;
 mod local;
 mod output;
+mod radio;
 mod server;
 mod stats;
 
