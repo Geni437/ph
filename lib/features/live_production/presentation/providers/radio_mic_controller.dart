@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../live_church/presentation/providers/media_server_provider.dart';
+import '../../../radio_desk/data/radio_desk_protocol.dart';
+import '../../../radio_desk/presentation/providers/radio_desk_controller.dart';
 import '../../data/radio_mic_broadcaster.dart';
 
 enum RadioMicStatus { off, starting, live, reconnecting }
@@ -48,7 +50,21 @@ class RadioMicState {
   );
 }
 
-/// The admin's "Go live on the radio" from a microphone or sound desk. Keeps
+/// The plain microphone broadcast (GStreamer's tools sending one input as
+/// `radio`), used when the sound desk can't start.
+class RadioMicBackend {
+  const RadioMicBackend();
+
+  Future<List<RadioInput>> listInputs() => RadioMicBroadcaster.listInputs();
+
+  RadioMicBroadcaster create(void Function(String reason) onEnded) => RadioMicBroadcaster(onEnded: onEnded);
+}
+
+final Provider<RadioMicBackend> radioMicBackendProvider = Provider((ref) => const RadioMicBackend());
+
+/// The admin's "Go live on the radio". Goes through the sound desk (its
+/// master, as `radiodesk`) when the desk runs; otherwise it broadcasts the
+/// chosen input directly, as before, and says the desk isn't in use. Keeps
 /// the broadcast up: if the connection drops it reconnects with a fresh
 /// signed address until the presenter ends it.
 class RadioMicController extends Notifier<RadioMicState> {
@@ -57,19 +73,28 @@ class RadioMicController extends Notifier<RadioMicState> {
   RadioMicBroadcaster? _broadcaster;
   bool _wanted = false;
 
+  /// This broadcast goes through the sound desk.
+  bool _viaDesk = false;
+  ProviderSubscription<RadioDeskState>? _desk;
+
+  /// Why the desk isn't in use, kept on screen for the whole broadcast.
+  String? _fallback;
+
   @override
   RadioMicState build() {
     ref.onDispose(() {
       _wanted = false;
+      _desk?.close();
       unawaited(_broadcaster?.stop());
     });
-    unawaited(loadInputs());
+    // After build: loading reads and sets this notifier's state.
+    unawaited(Future<void>.microtask(loadInputs));
     return const RadioMicState();
   }
 
   Future<void> loadInputs() async {
     state = RadioMicState(status: state.status, since: state.since, problem: state.problem);
-    final List<RadioInput> inputs = await RadioMicBroadcaster.listInputs();
+    final List<RadioInput> inputs = await ref.read(radioMicBackendProvider).listInputs();
     final SharedPreferences prefs = await SharedPreferences.getInstance();
     final String? remembered = prefs.getString(_inputPref);
     final String? pick = inputs.any((i) => i.id == remembered) ? remembered : defaultInput(inputs)?.id;
@@ -97,22 +122,54 @@ class RadioMicController extends Notifier<RadioMicState> {
   }
 
   Future<void> goLive() async {
-    final RadioInput? input = state.input;
-    if (input == null) return;
     _wanted = true;
     state = state.copyWith(status: RadioMicStatus.starting, since: DateTime.now(), clearProblem: true);
+    final desk = ref.read(radioDeskControllerProvider.notifier);
+    if (await desk.ready) {
+      _viaDesk = true;
+      _fallback = null;
+      _desk ??= ref.listen(radioDeskControllerProvider, (_, next) => _mirror(next));
+      await desk.goLive();
+      return;
+    }
+    _viaDesk = false;
+    final String why = ref.read(radioDeskControllerProvider).problem ?? "The sound desk couldn't start";
+    _fallback = '$why. Broadcasting the microphone without the sound desk.';
+    final RadioInput? input = state.input;
+    if (input == null) {
+      _wanted = false;
+      state = state.copyWith(
+        status: RadioMicStatus.off,
+        clearSince: true,
+        problem: '$why, and no microphone was found.',
+      );
+      return;
+    }
+    state = state.copyWith(problem: _fallback);
     await _connect(input);
+  }
+
+  /// Follows the desk's broadcast while it carries this one.
+  void _mirror(RadioDeskState desk) {
+    if (!_viaDesk || !_wanted) return;
+    final RadioMicStatus status = switch (desk.live.status) {
+      DeskLiveStatus.live => RadioMicStatus.live,
+      DeskLiveStatus.reconnecting => RadioMicStatus.reconnecting,
+      DeskLiveStatus.connecting || DeskLiveStatus.off => RadioMicStatus.starting,
+    };
+    final String? problem = desk.live.error ?? (status == RadioMicStatus.live ? null : desk.problem);
+    state = state.copyWith(status: status, problem: problem, clearProblem: problem == null);
   }
 
   Future<void> _connect(RadioInput input) async {
     if (!_wanted) return;
-    final broadcaster = RadioMicBroadcaster(onEnded: (why) => unawaited(_dropped(input, why)));
+    final broadcaster = ref.read(radioMicBackendProvider).create((why) => unawaited(_dropped(input, why)));
     _broadcaster = broadcaster;
     try {
       final target = await ref.read(mediaServerRemoteDataSourceProvider).requestLivePublishUrl(streamKey: 'radio');
       await broadcaster.start(input, RadioPublishTarget(rtmpUrl: target.rtmpUrl, wsUrl: target.wsUrl));
       if (_wanted && _broadcaster == broadcaster) {
-        state = state.copyWith(status: RadioMicStatus.live, clearProblem: true);
+        state = state.copyWith(status: RadioMicStatus.live, problem: _fallback, clearProblem: _fallback == null);
       }
     } on Object catch (error) {
       await _dropped(input, error is StateError ? error.message : _describe(error));
@@ -121,13 +178,18 @@ class RadioMicController extends Notifier<RadioMicState> {
 
   Future<void> _dropped(RadioInput input, String why) async {
     if (!_wanted) return;
-    state = state.copyWith(status: RadioMicStatus.reconnecting, problem: why);
+    state = state.copyWith(status: RadioMicStatus.reconnecting, problem: _fallback == null ? why : '$_fallback $why');
     await Future<void>.delayed(const Duration(seconds: 3));
     await _connect(input);
   }
 
   Future<void> endBroadcast() async {
     _wanted = false;
+    if (_viaDesk) {
+      _viaDesk = false;
+      await ref.read(radioDeskControllerProvider.notifier).endBroadcast();
+    }
+    _fallback = null;
     await _broadcaster?.stop();
     _broadcaster = null;
     state = state.copyWith(status: RadioMicStatus.off, clearSince: true, clearProblem: true);

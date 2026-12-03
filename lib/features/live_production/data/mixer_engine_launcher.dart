@@ -67,7 +67,9 @@ class MixerEngineLauncher {
     ];
   }
 
-  Future<MixerEngineEndpoint> launch() async {
+  /// [mode] `radio` starts the radio sound desk (PROTOCOL §4): its own
+  /// control port and no camera port, so it runs beside the Studio's engine.
+  Future<MixerEngineEndpoint> launch({String mode = 'studio'}) async {
     final List<String> candidates = candidatePaths();
     final String? path = candidates.where((p) => File(p).existsSync()).firstOrNull;
     if (path == null) throw MixerEngineNotInstalled(candidates);
@@ -81,10 +83,10 @@ class MixerEngineLauncher {
         // closed or crashed admin app never leaves an orphan holding the
         // camera/control ports.
         [
+          if (mode != 'studio') ...['--mode', mode],
           '--control-port',
           '$controlPort',
-          '--camera-port',
-          '$cameraPort',
+          if (mode == 'studio') ...['--camera-port', '$cameraPort'],
           '--launch-key',
           key,
           '--parent-pid',
