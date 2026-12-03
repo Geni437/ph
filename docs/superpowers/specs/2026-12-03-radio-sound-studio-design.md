@@ -1,6 +1,6 @@
 # Radio Sound Studio: design
 
-Date: 2026-12-03. Status: awaiting approval.
+Date: 2026-12-03. Status: approved 2026-12-03. Mixer model unknown: both a main-mix-only USB mixer and a per-channel one must work.
 
 ## Why
 
