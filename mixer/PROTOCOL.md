@@ -174,6 +174,13 @@ dip 12 dB while any other strip is above its gate (150 ms down, 600 ms back).
   a 10 ms input, plus about 10 ms for the output, so about 30 ms in total. A device that fails or goes away
   sets `monitor.status` to `error`; the air is never affected.
 - `{"type":"setMaster","db"}` (-60..+10), `{"type":"setEffects","reverb":0..1,"echoMs":50..2000}`
+- Player strips (`addStrip` with `{"kind":"player"}`) play local files; downloading is the app's job:
+  - `{"type":"playerLoad","stripId","path","title","loop":bool}`: loads paused at the start. The ack fails
+    (and `player.error` is set) for a file that can't be played; the desk carries on.
+  - `{"type":"playerPlay","stripId"}`, `{"type":"playerPause","stripId"}`, `{"type":"playerSeek","stripId","seconds"}`.
+  - At the end a looping player starts again; otherwise it stops and goes back to the start.
+- `{"type":"cart","path","title"}`: plays a jingle once at 0 dB through the `cart` strip (made on the
+  first jingle, never ducked, not saved), cutting the previous jingle. `{"type":"cartStop"}`.
 - `{"type":"goLive","url":"wss://…/api/live/ingest/radiodesk?sign=…"}`: the signed
   `wsUrl` from `POST /api/live/publish-url {"streamKey":"radiodesk"}`. A newer `goLive` replaces the
   current publish. `{"type":"stopLive"}`.
@@ -184,7 +191,8 @@ dip 12 dB while any other strip is above its gate (150 ms down, 600 ms back).
 
   ```
   {"type":"state",
-   "strips":[{"id","name","source","settings","status":"ok"|"disconnected","error"?}],
+   "strips":[{"id","name","source","settings","status":"ok"|"disconnected","error"?,
+              "player"?:{"title","positionS","durationS","playing","loop","error"?}}],
    "master":{"db"},
    "effects":{"reverb","echoMs"},
    "monitor":{"deviceId","status":"off"|"ok"|"error","error"},
@@ -196,7 +204,7 @@ dip 12 dB while any other strip is above its gate (150 ms down, 600 ms back).
 
   ```
   {"type":"meters",
-   "strips":{"<id>":{"rmsDb","peakDb","gateDb","grDb","duckDb"}},
+   "strips":{"<id>":{"rmsDb","peakDb","gateDb","grDb","duckDb","positionS"?}},
    "master":{"rmsDb","peakDb","limiterGrDb"}}
   ```
 

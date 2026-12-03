@@ -87,6 +87,28 @@ impl Radio {
                 desk.set_monitor(s("deviceId"));
                 Ok(None)
             }
+            "playerLoad" => match (s("stripId"), s("path")) {
+                (Some(id), Some(path)) => {
+                    let title = s("title").unwrap_or_default();
+                    let looping = cmd.get("loop").and_then(Value::as_bool).unwrap_or(false);
+                    desk.player_load(&id, &path, &title, looping).map(|_| None)
+                }
+                _ => Err("stripId and path are required".into()),
+            },
+            "playerPlay" => s("stripId").ok_or("stripId is required".to_string()).and_then(|id| desk.player_play(&id)).map(|_| None),
+            "playerPause" => s("stripId").ok_or("stripId is required".to_string()).and_then(|id| desk.player_pause(&id)).map(|_| None),
+            "playerSeek" => match (s("stripId"), f("seconds")) {
+                (Some(id), Some(seconds)) => desk.player_seek(&id, seconds).map(|_| None),
+                _ => Err("stripId and seconds are required".into()),
+            },
+            "cart" => match s("path") {
+                Some(path) => desk.cart(&path, &s("title").unwrap_or_default()).map(|_| None),
+                None => Err("path is required".into()),
+            },
+            "cartStop" => {
+                desk.cart_stop();
+                Ok(None)
+            }
             "goLive" => match s("url") {
                 Some(url) if url.starts_with("ws://") || url.starts_with("wss://") => {
                     self.go_live(&url);

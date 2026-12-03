@@ -9,6 +9,7 @@
 //   out -> queue -> avenc_aac -> aacparse -> flvmux -> appsink (air)
 
 use super::dsp::{db_to_lin, Echo, Limiter};
+use super::player::Player;
 use super::publish::AirTap;
 use super::settings::{DeskFile, Preset, Strip, StripSettings, StripSource};
 use super::strip::{build_strip, desk_caps, StripHandle, CHANNELS, RATE};
@@ -19,6 +20,10 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
+
+/// The strip the cartwall's jingles play through (made on the first jingle,
+/// never saved).
+pub const CART_ID: &str = "cart";
 
 /// How far music beds dip under a voice.
 pub const DUCK_DB: f64 = -12.0;
@@ -111,6 +116,8 @@ struct Entry {
     peak_db: f64,
     /// Current dip (0 or toward DUCK_DB) and where it's heading.
     duck_db: f64,
+    /// A player strip's file playback (kept across rebuilds of the strip).
+    player: Option<Arc<Player>>,
 }
 
 struct State {
@@ -348,6 +355,10 @@ impl Desk {
     /// Ducking, reconnects and meters; called every ~20 ms by the bus thread.
     fn tick(&self) {
         self.check_monitor();
+        let players: Vec<Arc<Player>> = self.state().entries.iter().filter_map(|e| e.player.clone()).collect();
+        if players.iter().fold(false, |changed, p| p.poll() || changed) {
+            self.send_state();
+        }
         let now = Instant::now();
         let mut retry = Vec::new();
         let meters;
@@ -402,7 +413,11 @@ impl Desk {
                 let d = w.handle.dsp();
                 (d.gate.reduction_db(), d.comp.reduction_db())
             }).unwrap_or((0.0, 0.0));
-            strips.insert(e.strip.id.clone(), json!({"rmsDb": e.rms_db, "peakDb": e.peak_db, "gateDb": gate, "grDb": comp, "duckDb": e.duck_db}));
+            let mut m = json!({"rmsDb": e.rms_db, "peakDb": e.peak_db, "gateDb": gate, "grDb": comp, "duckDb": e.duck_db});
+            if let Some(p) = &e.player {
+                m["positionS"] = p.status_json()["positionS"].clone();
+            }
+            strips.insert(e.strip.id.clone(), m);
         }
         json!({
             "type": "meters",
@@ -428,6 +443,9 @@ impl Desk {
             v["status"] = json!(e.status.as_str());
             if let Some(err) = &e.error {
                 v["error"] = json!(err);
+            }
+            if let Some(p) = &e.player {
+                v["player"] = p.status_json();
             }
             v
         }).collect();
@@ -458,7 +476,7 @@ impl Desk {
 
     fn save(&self, st: &State) {
         let Some(dir) = &self.data_dir else { return };
-        let file = DeskFile { strips: st.entries.iter().map(|e| e.strip.clone()).collect(), ..st.file.clone() };
+        let file = DeskFile { strips: st.entries.iter().filter(|e| e.strip.id != CART_ID).map(|e| e.strip.clone()).collect(), ..st.file.clone() };
         if let Err(e) = file.save(dir) {
             eprintln!("[radio] couldn't save the desk: {e}");
         }
@@ -487,7 +505,8 @@ impl Desk {
             if let Some(n) = id.strip_prefix('s').and_then(|n| n.parse::<u64>().ok()) {
                 st.next_id = st.next_id.max(n + 1);
             }
-            st.entries.push(Entry { strip, status: StripStatus::Disconnected, error: None, wired: None, retry_at: None, rms_db: -100.0, peak_db: -100.0, duck_db: 0.0 });
+            let player = matches!(strip.source, StripSource::Player).then(Player::new);
+            st.entries.push(Entry { strip, status: StripStatus::Disconnected, error: None, wired: None, retry_at: None, rms_db: -100.0, peak_db: -100.0, duck_db: 0.0, player });
         }
         if let Err(e) = self.wire(&id) {
             eprintln!("[radio] strip {id}: {e}");
@@ -539,6 +558,59 @@ impl Desk {
         Ok(())
     }
 
+    fn player(&self, id: &str) -> Result<Arc<Player>, String> {
+        let st = self.state();
+        let entry = st.entries.iter().find(|e| e.strip.id == id).ok_or("no such strip")?;
+        entry.player.clone().ok_or_else(|| "that strip isn't a player".to_string())
+    }
+
+    /// Loads a local file onto a player strip, paused at the start.
+    pub fn player_load(&self, id: &str, path: &str, title: &str, looping: bool) -> Result<(), String> {
+        let result = self.player(id)?.load(path, title, looping, self.pipeline.clock());
+        self.send_state();
+        result
+    }
+
+    pub fn player_play(&self, id: &str) -> Result<(), String> {
+        let result = self.player(id)?.play();
+        self.send_state();
+        result
+    }
+
+    pub fn player_pause(&self, id: &str) -> Result<(), String> {
+        let result = self.player(id)?.pause();
+        self.send_state();
+        result
+    }
+
+    pub fn player_seek(&self, id: &str, seconds: f64) -> Result<(), String> {
+        let result = self.player(id)?.seek(seconds);
+        self.send_state();
+        result
+    }
+
+    /// Plays a jingle once at 0 dB through the cart strip, cutting the
+    /// previous one. Jingles aren't ducked under the presenter.
+    pub fn cart(&self, path: &str, title: &str) -> Result<(), String> {
+        if !self.state().entries.iter().any(|e| e.strip.id == CART_ID) {
+            let mut settings = StripSettings::preset(Preset::Music);
+            settings.duck = false;
+            settings.fader_db = 0.0;
+            self.insert(Strip { id: CART_ID.into(), name: "Cart".into(), source: StripSource::Player, settings });
+        }
+        let player = self.player(CART_ID)?;
+        let result = player.load(path, title, false, self.pipeline.clock()).and_then(|_| player.play());
+        self.send_state();
+        result
+    }
+
+    pub fn cart_stop(&self) {
+        if let Ok(p) = self.player(CART_ID) {
+            p.stop();
+        }
+        self.send_state();
+    }
+
     pub fn set_master(&self, db: f64) {
         let mut st = self.state();
         st.file.master_db = db.clamp(-60.0, 10.0);
@@ -566,11 +638,11 @@ impl Desk {
 
     /// Connects a strip's input and processing into the running desk.
     fn wire(&self, id: &str) -> Result<(), String> {
-        let strip = {
+        let (strip, player) = {
             let st = self.state();
-            st.entries.iter().find(|e| e.strip.id == id).map(|e| e.strip.clone()).ok_or("no such strip")?
+            st.entries.iter().find(|e| e.strip.id == id).map(|e| (e.strip.clone(), e.player.clone())).ok_or("no such strip")?
         };
-        let result = self.build_branch(&strip);
+        let result = self.build_branch(&strip, player.as_deref());
         let mut st = self.state();
         let Some(entry) = st.entries.iter_mut().find(|e| e.strip.id == id) else {
             if let Ok(w) = result {
@@ -594,10 +666,10 @@ impl Desk {
         }
     }
 
-    fn build_branch(&self, strip: &Strip) -> Result<Wired, String> {
+    fn build_branch(&self, strip: &Strip, player: Option<&Player>) -> Result<Wired, String> {
         let (source, channels) = match &strip.source {
             StripSource::Device { device_id, .. } => self.sources.make(device_id)?,
-            StripSource::Player => return Err("players aren't available yet".into()),
+            StripSource::Player => (player.ok_or("the strip has no player")?.source()?, CHANNELS as u32),
         };
         source.set_property("name", format!("src_{}", strip.id));
         let handle = build_strip(strip, channels)?;
@@ -941,6 +1013,108 @@ mod tests {
         assert!(wait_until(3, || bytes.lock().unwrap().len() > 8000), "air stopped");
         assert!(before.elapsed() < Duration::from_secs(3));
         assert!(wait_until(2, || desk.master_peak_db().is_some_and(|p| p > -30.0)), "the other mic went quiet");
+    }
+
+    /// A tone of `seconds` encoded to MP3 by GStreamer itself, with the Xing
+    /// header that tells players its length (as the media server's files have).
+    fn tone_file(seconds: u32) -> PathBuf {
+        gst::init().unwrap();
+        let dir = std::env::temp_dir().join(format!("radio-desk-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join(format!("tone-{seconds}s-xing.mp3"));
+        if path.exists() {
+            return path;
+        }
+        let tmp = dir.join(format!("tone-{seconds}s-{:?}.part", std::thread::current().id()));
+        let p = gst::parse::launch(&format!(
+            "audiotestsrc num-buffers={} samplesperbuffer=4410 freq=440 volume=0.5 ! audio/x-raw,rate=44100,channels=2 ! audioconvert ! lamemp3enc ! xingmux ! filesink location=\"{}\"",
+            seconds * 10,
+            tmp.display().to_string().replace('\\', "/")
+        ))
+        .unwrap();
+        p.set_state(gst::State::Playing).unwrap();
+        p.bus().unwrap().timed_pop_filtered(gst::ClockTime::from_seconds(20), &[gst::MessageType::Eos, gst::MessageType::Error]).unwrap();
+        p.set_state(gst::State::Null).unwrap();
+        let _ = std::fs::rename(&tmp, &path);
+        path
+    }
+
+    fn player_status(desk: &Desk, id: &str) -> Value {
+        desk.state_json()["strips"].as_array().unwrap().iter().find(|s| s["id"] == id).unwrap()["player"].clone()
+    }
+
+    #[test]
+    fn player_plays_file_into_bus() {
+        let file = tone_file(3);
+        let desk = desk();
+        let id = desk.add_strip("Player", StripSource::Player, Preset::Music).unwrap();
+        desk.player_load(&id, file.to_str().unwrap(), "Tone", false).unwrap();
+        assert_eq!(player_status(&desk, &id)["title"], "Tone");
+        assert!(player_status(&desk, &id)["durationS"].as_f64().is_some_and(|d| (d - 3.0).abs() < 0.3), "{}", player_status(&desk, &id));
+        desk.player_play(&id).unwrap();
+        assert!(wait_until(1, || desk.master_peak_db().is_some_and(|p| p > -30.0)), "bus quiet: {:?}", desk.master_peak_db());
+        assert_eq!(player_status(&desk, &id)["playing"], true);
+        desk.player_pause(&id).unwrap();
+        assert!(wait_until(2, || desk.master_peak_db().is_some_and(|p| p < -60.0)), "pause didn't stop it: {:?}", desk.master_peak_db());
+    }
+
+    #[test]
+    fn player_bad_file_reports_error_and_bus_continues() {
+        let dir = std::env::temp_dir().join(format!("radio-desk-bad-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let bad = dir.join("not-audio.mp3");
+        std::fs::write(&bad, "this is a text file, not a song
+".repeat(200)).unwrap();
+        let desk = desk();
+        let _mic = desk.add_strip("Mic", device(0.3), Preset::Music).unwrap();
+        let id = desk.add_strip("Player", StripSource::Player, Preset::Music).unwrap();
+        assert!(desk.player_load(&id, bad.to_str().unwrap(), "Bad", false).is_err());
+        assert!(player_status(&desk, &id)["error"].is_string(), "{}", player_status(&desk, &id));
+        assert!(desk.player_play(&id).is_err(), "nothing loaded to play");
+        let bytes = tap(&desk);
+        assert!(wait_until(3, || bytes.lock().unwrap().len() > 8000), "air stopped");
+        assert!(wait_until(2, || desk.master_peak_db().is_some_and(|p| p > -30.0)), "the mic went quiet");
+    }
+
+    #[test]
+    fn loop_restarts() {
+        let file = tone_file(1);
+        let desk = desk();
+        let id = desk.add_strip("Bed", StripSource::Player, Preset::Music).unwrap();
+        desk.player_load(&id, file.to_str().unwrap(), "Bed", true).unwrap();
+        desk.player_play(&id).unwrap();
+        std::thread::sleep(Duration::from_millis(2500));
+        assert!(wait_until(1, || desk.master_peak_db().is_some_and(|p| p > -30.0)), "loop stopped: {:?}", desk.master_peak_db());
+        assert_eq!(player_status(&desk, &id)["playing"], true);
+    }
+
+    #[test]
+    fn player_without_loop_stops_at_the_end() {
+        let file = tone_file(1);
+        let desk = desk();
+        let id = desk.add_strip("Player", StripSource::Player, Preset::Music).unwrap();
+        desk.player_load(&id, file.to_str().unwrap(), "Tone", false).unwrap();
+        desk.player_play(&id).unwrap();
+        assert!(wait_until(4, || player_status(&desk, &id)["playing"] == false), "{}", player_status(&desk, &id));
+        assert!(wait_until(2, || desk.master_peak_db().is_some_and(|p| p < -60.0)));
+    }
+
+    #[test]
+    fn cart_cuts_previous() {
+        let (one, three) = (tone_file(1), tone_file(3));
+        let desk = desk();
+        desk.cart(three.to_str().unwrap(), "Long jingle").unwrap();
+        std::thread::sleep(Duration::from_millis(200));
+        desk.cart(one.to_str().unwrap(), "Short jingle").unwrap();
+        let carts: Vec<Value> = desk.state_json()["strips"].as_array().unwrap().iter().filter(|s| s["source"]["kind"] == "player" && s["id"] == CART_ID).cloned().collect();
+        assert_eq!(carts.len(), 1, "one cart strip");
+        assert_eq!(carts[0]["player"]["title"], "Short jingle");
+        assert_eq!(carts[0]["settings"]["duck"], false, "jingles aren't ducked");
+        assert!(wait_until(1, || desk.master_peak_db().is_some_and(|p| p > -30.0)));
+        // The 1 s jingle ends; the 3 s one was cut, so the desk goes quiet
+        // well before the 3 s one would have ended.
+        assert!(wait_until(2, || desk.master_peak_db().is_some_and(|p| p < -60.0)), "the first cart still plays: {:?}", desk.master_peak_db());
+        desk.cart_stop();
     }
 
     #[test]

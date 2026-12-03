@@ -5,6 +5,7 @@ pub mod control;
 pub mod desk;
 pub mod dsp;
 pub mod inputs;
+pub mod player;
 pub mod publish;
 pub mod settings;
 pub mod strip;

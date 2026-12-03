@@ -5,7 +5,8 @@
 //   API_AUTH_TOKEN=<token> node radio_desk.mjs [exe]
 // Env: API_URL (http://127.0.0.1:3000), RELAY_HTTP (http://127.0.0.1:8000),
 //      RADIO_INPUT (part of the input's name; default: first real input),
-//      FILE (a local audio file: played on a player strip as well; Task 6).
+//      FILE (a local audio file: also played on a player strip, and then the
+//      stream must be louder than -30 dB).
 import { spawn, spawnSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -61,8 +62,16 @@ check(input, `an input to use (${input?.name}, ${input?.channels} ch); virtual o
 const added = await send({ type: 'addStrip', name: 'Mic 1', source: { kind: 'device', deviceId: input.id, channels: 'stereo' }, preset: 'laptopMic' });
 check(added.ok, `strip added ${added.error ?? ''}`);
 await sleep(1000);
-const strip = (await next((m) => m.type === 'state' && m.strips.length === 1)).strips[0];
+const strip = (await next((m) => m.type === 'state' && m.strips.length >= 1)).strips[0];
 check(strip.status === 'ok', `strip status ${strip.status} ${strip.error ?? ''}`);
+const file = process.env.FILE;
+if (file) {
+  const p = await send({ type: 'addStrip', name: 'Player', source: { kind: 'player' } });
+  const playerId = seen.find((m) => m.type === 'stripAdded' && m.id === p.id)?.stripId;
+  const loaded = await send({ type: 'playerLoad', stripId: playerId, path: file, title: 'e2e', loop: true });
+  check(loaded.ok, `file loaded on the player ${loaded.error ?? ''}`);
+  check((await send({ type: 'playerPlay', stripId: playerId })).ok, 'player plays');
+}
 const meters = await next((m) => m.type === 'meters' && m.strips[strip.id]);
 check(meters.master.peakDb !== null, `meters arrive (master peak ${meters.master.peakDb?.toFixed(1)} dB)`);
 
@@ -91,7 +100,10 @@ const seg = join(dir, 'seg.ts');
 writeFileSync(seg, Buffer.from(await (await fetch(`${relay}/hls/radio/channel/${name}`)).arrayBuffer()));
 const vd = spawnSync('ffmpeg', ['-hide_banner', '-i', seg, '-af', 'volumedetect', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
 const max = Number(/max_volume: (-?[\d.]+)/.exec(vd)?.[1]);
-check(max > -80, `the stream carries the desk's sound (max ${max} dB; silence is -91)`);
+const deskPeak = Math.max(...seen.filter((m) => m.type === 'meters').slice(-50).map((m) => m.master.peakDb ?? -100));
+console.log(`     desk master peak over the last 5 s: ${deskPeak.toFixed(1)} dB`);
+if (file) check(max > -30, `the stream carries the player (max ${max} dB)`);
+else check(max > -80, `the stream carries the desk's sound (max ${max} dB; silence is -91)`);
 
 await send({ type: 'stopLive' });
 let after = 'live';
