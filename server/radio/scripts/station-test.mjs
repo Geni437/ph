@@ -153,6 +153,16 @@ const airedSpread = spread(await recentAudio(4, join(storage, 'radio-test', 'cle
 if (airedSpread - sourceSpread >= 8) console.log(`ok   speech cleanup: gaps ${(airedSpread - sourceSpread).toFixed(1)} dB quieter`);
 else { failures++; console.log(`FAIL speech cleanup: source spread ${sourceSpread.toFixed(1)} dB, aired ${airedSpread.toFixed(1)} dB`); }
 
+// After all that switching, the station is still on time (never behind real time).
+const radioStatus = process.env.RADIO_STATUS ?? 'http://127.0.0.1:8003/status';
+let worstLag = 0;
+for (let i = 0; i < 20; i++) {
+  worstLag = Math.max(worstLag, (await (await fetch(radioStatus)).json()).lagSeconds ?? Infinity);
+  await sleep(500);
+}
+if (worstLag < 1) console.log(`ok   the station is on time after every switch (lag ${worstLag.toFixed(2)} s)`);
+else { failures++; console.log(`FAIL the station fell behind real time: lag ${worstLag.toFixed(2)} s`); }
+
 await pool.end();
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exitCode = failures ? 1 : 0;

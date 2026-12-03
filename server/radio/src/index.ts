@@ -35,6 +35,11 @@ const SILENCE_MAX_S = 30;
 const FAILED_RETRY_MS = 10 * 60 * 1000;
 // How often live sources are checked while something else is on.
 const LIVE_CHECK_MS = 3000;
+// Backstop: a live source the station still fell this far behind (it keeps
+// real time by itself, channel.ts) is rejoined at its live edge.
+const LIVE_MAX_LAG_S = 3;
+// A live feeder needs a few seconds to start; it isn't judged before this.
+const LIVE_SETTLE_MS = 8000;
 
 interface Pick {
   kind: NowKind;
@@ -49,7 +54,7 @@ interface Pick {
 const channel = new Channel();
 const failedUntil = new Map<string, number>();
 let rotationIndex = 0;
-let current: (Pick & { airedAt: Date; plannedEnd: Date }) | null = null;
+let current: (Pick & { airedAt: Date; plannedEnd: Date; startedMs: number }) | null = null;
 let upNext: { title: string; startsAt: string; isLive: boolean } | null = null;
 
 function markFailed(mediaItemId: string, reason: unknown): void {
@@ -92,12 +97,24 @@ function silence(seconds: number): Pick {
   };
 }
 
-async function liveSource(): Promise<'desk' | 'mic' | 'studio' | null> {
-  if (await isPublishing(config.deskPath)) return 'desk';
-  if (await isPublishing(config.micPath)) return 'mic';
-  if ((await followStudio()) && (await isPublishing(config.studioPath))) return 'studio';
-  return null;
+type LiveSource = 'desk' | 'mic' | 'studio' | null;
+
+/** What is live, checked against the relay. Each check waits up to 1.5 s when
+ * nobody is publishing, so they run side by side. */
+async function liveSource(): Promise<LiveSource> {
+  const [desk, mic, studio] = await Promise.all([
+    isPublishing(config.deskPath),
+    isPublishing(config.micPath),
+    followStudio().then((follow) => follow && isPublishing(config.studioPath)),
+  ]);
+  return desk ? 'desk' : mic ? 'mic' : studio ? 'studio' : null;
 }
+
+/** The last answer of liveSource(), kept by watchLive(). Choosing the next
+ * segment uses it instead of asking the relay: a block change must not wait
+ * for checks, or the station falls behind real time (watchLive cuts as soon
+ * as something goes live). */
+let lastLive: LiveSource = null;
 
 async function choose(now: Date): Promise<Pick> {
   const nowMs = now.getTime();
@@ -107,7 +124,7 @@ async function choose(now: Date): Promise<Pick> {
   upNext = upcoming ? { title: upcoming.title, startsAt: upcoming.startsAt.toISOString(), isLive: upcoming.isLive } : null;
   const slot = onNow(occurrences, nowMs, nextStartMs);
 
-  const live = await liveSource();
+  const live = lastLive;
   if (live) {
     const presenter = live !== 'studio';
     const title = slot?.isLive ? slot.title : presenter ? 'Live' : 'Live from the service';
@@ -214,6 +231,7 @@ async function runStation(): Promise<never> {
     current = {
       ...pick,
       airedAt: airAt,
+      startedMs: Date.now(),
       plannedEnd: new Date(airAt.getTime() + (Number.isFinite(pick.segment.maxSeconds) ? pick.segment.maxSeconds * 1000 : 864e5)),
     };
     upcomingTitle()
@@ -233,6 +251,9 @@ async function runStation(): Promise<never> {
     if (!result.ok && pick.mediaItemId) markFailed(pick.mediaItemId, 'ffmpeg failed while playing');
     // A live source that drops straight away mustn't spin the loop.
     if (pick.segment.live && Date.now() - startedMs < 1000) await new Promise((r) => setTimeout(r, 1000));
+    // After live, ask the relay afresh rather than trust the last check: the
+    // presenter may have just stopped. (The next feeder catches up the wait.)
+    if (pick.segment.live) lastLive = await liveSource().catch(() => null);
   }
 }
 
@@ -242,6 +263,19 @@ async function runStation(): Promise<never> {
 async function watchLive(): Promise<void> {
   if (!current || !channel.connected) return;
   const live = await liveSource();
+  lastLive = live;
+  if (
+    (current.kind === 'live' || current.kind === 'studio') &&
+    live === current.source &&
+    Date.now() - current.startedMs > LIVE_SETTLE_MS &&
+    channel.lagSeconds > LIVE_MAX_LAG_S
+  ) {
+    // The source delivers slower than real time: rejoin at its live edge
+    // (a short gap) rather than let the delay grow.
+    console.log(`[radio] ${current.source} is ${channel.lagSeconds.toFixed(1)} s behind real time, rejoining live`);
+    channel.cut(1000);
+    return;
+  }
   if (current.kind === 'live') {
     // Backs up the feeder's own 5 s read timeout. The desk also takes over
     // from a plain microphone (and the other way round).
@@ -306,6 +340,7 @@ async function main(): Promise<void> {
   const app = Fastify({ logger: false });
   app.get('/status', async () => ({
     connected: channel.connected,
+    lagSeconds: Number(channel.lagSeconds.toFixed(2)),
     now: current && {
       kind: current.kind,
       title: current.title,

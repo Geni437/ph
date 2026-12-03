@@ -27,6 +27,9 @@ const CUT_GAP_S = 0.3;
 // cover the next feeder's start-up, little enough that a cut is heard quickly.
 // With less, every feeder change left the sink a little further behind.
 const LEAD_S = 5;
+// How far the timeline may trail the clock at a segment change before the
+// station skips ahead to the present.
+const REANCHOR_AFTER_S = 0.25;
 
 export interface Segment {
   label: string;
@@ -77,7 +80,13 @@ function feederArgs(segment: Segment, offsetSeconds: number): string[] {
     // media-relay keeps a player's connection open after its publisher leaves
     // (waiting for a re-publish), so a live source "ends" when no data has
     // arrived for 5 s.
-    args.push('-rw_timeout', '5000000', '-probesize', '64k', '-analyzeduration', '1000000', '-i', segment.input);
+    // Stamped with arrival time, so the station keeps real time whatever the
+    // presenter's connection does: a stall becomes a gap, audio that arrives
+    // too late to air on time is dropped, small jitter is smoothed (below).
+    args.push(
+      '-rw_timeout', '5000000', '-probesize', '64k', '-analyzeduration', '1000000',
+      '-use_wallclock_as_timestamps', '1', '-i', segment.input,
+    );
   } else {
     if (segment.seekSeconds > 0) args.push('-ss', segment.seekSeconds.toFixed(3));
     args.push(...paced, '-i', segment.input);
@@ -96,7 +105,9 @@ function feederArgs(segment: Segment, offsetSeconds: number): string[] {
       // Both inputs restart their clocks at zero: the live stream's timestamps
       // carry on from wherever its publish began, and amix would otherwise
       // drop the cart's samples as already past.
-      `[0:a:0]aresample=async=1000,asetpts=N/SR/TB[live];[1:a]asetpts=N/SR/TB[cart];` +
+      // Up to 0.5 s of jitter is evened out gently (at most 1% speed); a
+      // larger gap or backlog is filled with silence or dropped.
+      `[0:a:0]aresample=async=480:min_hard_comp=0.5,asetpts=N/SR/TB[live];[1:a]asetpts=N/SR/TB[cart];` +
         `[live][cart]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,${loudness}[out]`,
       '-map', '[out]',
     );
@@ -121,6 +132,14 @@ export class Channel {
   private t0 = 0;
   private offset = 0;
   private readonly cutFeeders = new WeakSet<ChildProcess>();
+  /** Seconds of audio the sink has sent to the relay (its -progress out_time). */
+  private sentSeconds = 0;
+  /** The wall-clock time (ms) at which the sink's timeline began: the smallest
+   * "now - sent" it has reported. Its -re pacing never runs ahead of real
+   * time, so the smallest value is when it was on time. */
+  private origin = Infinity;
+  /** The current feeder has written its first audio. */
+  private feederStarted = false;
   /** The cartwall input of the live feeder now on air; null otherwise. */
   cart: CartWriter | null = null;
 
@@ -131,9 +150,22 @@ export class Channel {
       // After a gap (a feeder failing to start) the sink catches up quickly
       // from the lead feeders keep, instead of staying behind for good.
       '-re', '-readrate_initial_burst', '0', '-readrate_catchup', '1.5',
+      // A catch-up to real time is a forward timestamp jump (play()). Without
+      // this, a jump over 10 s is taken for a broken stream and undone, and
+      // the station stays behind.
+      '-dts_delta_threshold', '86400',
       '-f', 'mpegts', '-i', 'pipe:0',
       '-c', 'copy', '-f', 'flv', url,
-    ], { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true });
+      '-stats_period', '0.5', '-progress', 'pipe:1',
+    ], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    sink.stdout!.on('data', (chunk: Buffer) => {
+      const times = [...chunk.toString().matchAll(/^out_time_us=(\d+)/gm)];
+      const last = times.at(-1);
+      if (last) {
+        this.sentSeconds = Number(last[1]) / 1e6;
+        this.origin = Math.min(this.origin, Date.now() - this.sentSeconds * 1000);
+      }
+    });
     sink.stdin!.on('error', () => {});
     sink.stderr!.on('data', (chunk: Buffer) => {
       // Each feeder restarts MPEG-TS continuity counters: harmless, not logged.
@@ -151,7 +183,15 @@ export class Channel {
     this.sink = sink;
     this.t0 = 0;
     this.offset = 0;
+    this.sentSeconds = 0;
+    this.origin = Infinity;
     console.log(`[radio:sink] publishing to ${config.relayRtmpBase}${config.streamPath}`);
+  }
+
+  /** How far the station's output is behind real time, in seconds (0 when on time). */
+  get lagSeconds(): number {
+    if (!Number.isFinite(this.origin)) return 0;
+    return Math.max(0, (Date.now() - this.origin) / 1000 - this.sentSeconds);
   }
 
   get connected(): boolean {
@@ -167,20 +207,37 @@ export class Channel {
     return new Date(this.t0 === 0 ? Date.now() : this.t0 + this.offset * 1000);
   }
 
-  /** Ends the current feeder early: 'q' flushes cleanly, a kill is the fallback. */
-  cut(): void {
+  /** Ends the current feeder early: 'q' flushes cleanly, a kill after [graceMs] is the fallback. */
+  cut(graceMs = 5000): void {
     const feeder = this.feeder;
     if (!feeder) return;
     this.cutFeeders.add(feeder);
+    // Not started yet (still connecting or probing): nothing to flush, and it
+    // wouldn't read the 'q' until it starts.
+    if (!this.feederStarted) {
+      feeder.kill();
+      return;
+    }
     feeder.stdin?.write('q');
     setTimeout(() => {
       if (feeder.exitCode === null && feeder.signalCode === null) feeder.kill();
-    }, 5000).unref();
+    }, graceMs).unref();
   }
 
   play(segment: Segment): Promise<SegmentResult> {
     const sink = this.sink;
     if (!sink) return Promise.resolve({ ok: false, playedSeconds: 0 });
+    // Never behind real time: when the timeline has fallen behind the clock (a
+    // live source that arrived slowly, a feeder that started late), the next
+    // feeder starts at the present. Listeners hear a short gap instead of a
+    // delay that keeps growing.
+    if (Number.isFinite(this.origin)) {
+      const nowS = (Date.now() - this.origin) / 1000;
+      if (nowS - this.offset > REANCHOR_AFTER_S) {
+        console.log(`[radio] ${(nowS - this.offset).toFixed(2)} s behind real time, catching up`);
+        this.offset = Math.ceil(nowS / FRAME_S) * FRAME_S;
+      }
+    }
     return new Promise((resolve) => {
       const feeder = spawn(config.ffmpegPath, feederArgs(segment, this.offset), {
         // pipe:3 is the cartwall input of a live feeder.
@@ -189,6 +246,8 @@ export class Channel {
       });
       feeder.stdin!.on('error', () => {});
       this.feeder = feeder;
+      this.feederStarted = false;
+      feeder.stdout!.once('data', () => { if (this.feeder === feeder) this.feederStarted = true; });
       this.cart = segment.live ? new CartWriter(feeder.stdio[3] as import('node:stream').Writable) : null;
 
       let lastUs = 0;
