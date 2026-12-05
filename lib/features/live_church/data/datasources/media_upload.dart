@@ -3,6 +3,9 @@ enum MediaUploadPhase {
   /// Queued behind another upload (they go one at a time).
   waiting,
 
+  /// A video being made smaller before it is sent.
+  compressing,
+
   /// Being sent.
   sending,
 
@@ -59,6 +62,8 @@ class PendingMediaUpload {
     required this.title,
     required this.replacing,
     this.previousFilePath,
+    this.sourcePath,
+    this.sourceLength,
   });
 
   factory PendingMediaUpload.fromJson(Map<String, dynamic> json) => PendingMediaUpload(
@@ -71,6 +76,8 @@ class PendingMediaUpload {
     title: json['title'] as String,
     replacing: json['replacing'] as bool? ?? false,
     previousFilePath: json['previousFilePath'] as String?,
+    sourcePath: json['sourcePath'] as String?,
+    sourceLength: json['sourceLength'] as int?,
   );
 
   final String mediaItemId;
@@ -86,8 +93,12 @@ class PendingMediaUpload {
   /// points at a different one.
   final String? previousFilePath;
 
+  /// When [path] is a compressed copy: the file that was picked.
+  final String? sourcePath;
+  final int? sourceLength;
+
   /// The same file (and target) picked again resumes this upload.
-  String get key => '$path|$length|${replacing ? mediaItemId : ''}';
+  String get key => '${sourcePath ?? path}|${sourceLength ?? length}|${replacing ? mediaItemId : ''}';
 
   Map<String, dynamic> toJson() => {
     'mediaItemId': mediaItemId,
@@ -99,5 +110,7 @@ class PendingMediaUpload {
     'title': title,
     'replacing': replacing,
     'previousFilePath': previousFilePath,
+    'sourcePath': sourcePath,
+    'sourceLength': sourceLength,
   };
 }

@@ -7,6 +7,7 @@ import 'package:cross_file/cross_file.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kingdom_platform/features/live_church/data/datasources/media_server_remote_datasource.dart';
+import 'package:kingdom_platform/features/live_church/data/media_compressor.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const int _mb = 1024 * 1024;
@@ -146,24 +147,66 @@ class _FakeServer implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// Stands in for GStreamer: "compresses" to a file of [shrinkTo] bytes, or
+/// leaves the file alone when that is null.
+class _FakeCompressor implements MediaCompressor {
+  _FakeCompressor(this.dir);
+
+  final Directory dir;
+  final List<String> offered = [];
+  int? shrinkTo;
+  bool fail = false;
+  Completer<void>? gate;
+  bool sawCancel = false;
+  Set<String>? kept;
+
+  @override
+  Future<XFile?> compress(
+    XFile file, {
+    required String name,
+    required void Function(double progress) onProgress,
+    required Future<void> cancelled,
+  }) async {
+    offered.add(file.name);
+    unawaited(cancelled.then((_) => sawCancel = true));
+    onProgress(0.5);
+    if (gate != null) await Future.any([gate!.future, cancelled]);
+    if (sawCancel) return null;
+    if (fail) throw const ProcessException('gst-launch-1.0', [], 'no encoder');
+    if (shrinkTo == null) return null;
+    final File out = File('${dir.path}/compressed-$name.mp4')..writeAsBytesSync(Uint8List(shrinkTo!));
+    return XFile(out.path);
+  }
+
+  @override
+  Future<void> removeLeftovers(Set<String> keep) async => kept = keep;
+}
+
 void main() {
   late Directory dir;
   late _FakeServer server;
+  late _FakeCompressor compressor;
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});
     dir = Directory.systemTemp.createTempSync('upload-test-');
     server = _FakeServer();
+    compressor = _FakeCompressor(dir);
   });
   tearDown(() => dir.deleteSync(recursive: true));
 
   XFile file(String name, int bytes) {
-    final File f = File('${dir.path}/$name')..writeAsBytesSync(Uint8List(bytes));
+    final File f = File('${dir.path}${Platform.pathSeparator}$name')..writeAsBytesSync(Uint8List(bytes));
     return XFile(f.path, name: name);
   }
 
-  MediaServerRemoteDataSource client() =>
-      MediaServerRemoteDataSource(Dio()..httpClientAdapter = server, retryDelay: (_) => Duration.zero);
+  MediaServerRemoteDataSource client() => MediaServerRemoteDataSource(
+    Dio()..httpClientAdapter = server,
+    retryDelay: (_) => Duration.zero,
+    compressor: compressor,
+  );
+
+  int uploadedLength(String itemId) => server.uploadsByUrl.values.lastWhere((u) => u.itemId == itemId).length;
 
   test('two uploads started together are sent one after the other', () async {
     final ds = client();
@@ -297,5 +340,71 @@ void main() {
     server.loseFinalReply = true;
     final result = await client().uploadMedia(file: file('a.mp3', 3 * _mb), title: 'A');
     expect(result.url, endsWith(server.items[result.mediaItemId]!['file_path'] as String));
+  });
+
+  group('compressing video first', () {
+    test('a video is compressed, the smaller copy uploaded, then removed', () async {
+      compressor
+        ..shrinkTo = 1 * _mb
+        ..gate = Completer<void>();
+      final ds = client();
+      final upload = ds.uploadMedia(file: file('talk.mp4', 6 * _mb), title: 'Talk', contentType: 'other');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      final MediaUpload row = ds.uploads.value.values.single;
+      expect((row.phase, row.progress), (MediaUploadPhase.compressing, 0.5));
+      compressor.gate!.complete();
+      final result = await upload;
+      expect(compressor.offered, ['talk.mp4']);
+      expect(uploadedLength(result.mediaItemId), 1 * _mb);
+      expect(File('${dir.path}/compressed-${result.mediaItemId}.mp4').existsSync(), isFalse);
+    });
+
+    test('radio tracks and jingles are never offered', () async {
+      compressor.shrinkTo = 1 * _mb;
+      final ds = client();
+      await ds.uploadMedia(file: file('song.mp3', 3 * _mb), title: 'Song', contentType: 'radio_track');
+      await ds.uploadMedia(file: file('id.mp3', 3 * _mb), title: 'ID', contentType: 'jingle');
+      expect(compressor.offered, isEmpty);
+    });
+
+    test('when compression fails the original is uploaded', () async {
+      compressor.fail = true;
+      final result = await client().uploadMedia(file: file('talk.mp4', 3 * _mb), title: 'Talk', contentType: 'other');
+      expect(uploadedLength(result.mediaItemId), 3 * _mb);
+    });
+
+    test('deleting the item while it is compressing stops it', () async {
+      compressor
+        ..shrinkTo = 1 * _mb
+        ..gate = Completer<void>();
+      final ds = client();
+      final Future<Object?> upload = ds
+          .uploadMedia(file: file('talk.mp4', 6 * _mb), title: 'Talk', contentType: 'other')
+          .then<Object?>((_) => null, onError: (Object e) => e);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await ds.deleteMediaItem(ds.uploads.value.keys.single);
+      expect(await upload, isA<MediaUploadCancelled>());
+      expect(compressor.sawCancel, isTrue);
+      expect(server.uploadsByUrl, isEmpty);
+      expect(ds.uploads.value, isEmpty);
+    });
+
+    test('a paused compressed upload resumes after a restart without compressing again', () async {
+      compressor.shrinkTo = 2 * _mb;
+      server.failPatches = 1000;
+      final XFile original = file('talk.mp4', 6 * _mb);
+      await expectLater(
+        client().uploadMedia(file: original, title: 'Talk', contentType: 'other'),
+        throwsA(isA<MediaUploadPaused>()),
+      );
+      server.failPatches = 0;
+      final ds = client(); // the app restarted
+      await ds.restorePausedUploads();
+      expect(compressor.kept, hasLength(1)); // the compressed copy is kept for it
+      final result = await ds.uploadMedia(file: original, title: 'Talk', contentType: 'other');
+      expect(compressor.offered, ['talk.mp4']);
+      expect(server.log.where((l) => l.startsWith('create')), hasLength(1));
+      expect(uploadedLength(result.mediaItemId), 2 * _mb);
+    });
   });
 }

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
@@ -11,6 +12,7 @@ import '../../../../core/config/env.dart';
 import '../../domain/entities/hosted_playback.dart';
 import '../../domain/entities/radio.dart';
 import '../../domain/entities/tv_channel.dart';
+import '../media_compressor.dart';
 import 'media_upload.dart';
 
 export 'media_upload.dart';
@@ -23,11 +25,16 @@ export 'media_upload.dart';
 /// same "no well-maintained SDK, so write the thin client ourselves"
 /// reasoning already used for `google_play_client.ts`/`paypal_client.ts`.
 class MediaServerRemoteDataSource {
-  MediaServerRemoteDataSource(this._dio, {Duration Function(int failures)? retryDelay})
-    : _retryDelay = retryDelay ?? _backoff;
+  MediaServerRemoteDataSource(this._dio, {Duration Function(int failures)? retryDelay, MediaCompressor? compressor})
+    : _retryDelay = retryDelay ?? _backoff,
+      _compressor = compressor ?? (Platform.isWindows ? GstreamerVideoCompressor() : const NoCompression());
 
   final Dio _dio;
   final Duration Function(int failures) _retryDelay;
+  final MediaCompressor _compressor;
+
+  /// Audio is never compressed: only video gains anything.
+  static const Set<String> _audioTypes = {'radio_track', 'jingle'};
 
   static const int _mb = 1024 * 1024;
   // Chunks start small enough to survive a slow or flaky uplink and grow while
@@ -50,6 +57,7 @@ class MediaServerRemoteDataSource {
   final Map<String, PendingMediaUpload> _pending = {};
   final Map<String, CancelToken> _running = {};
   final Set<String> _deleted = {};
+  final Set<String> _starting = {};
   bool _restored = false;
 
   /// Uploads go one at a time: several at once split the media server's slow
@@ -123,36 +131,115 @@ class MediaServerRemoteDataSource {
     await restorePausedUploads();
     final int length = await file.length();
     final String key = '${file.path}|$length|${replaceItemId ?? ''}';
-    PendingMediaUpload? pending = _pending.values.where((p) => p.key == key).firstOrNull;
-    if (pending == null) {
-      // Replacing uploads straight into the existing item: same row, title
-      // and schedule slots (server/api swaps the file when it finishes).
-      final String? previousFilePath = replaceItemId == null
-          ? null
-          : (await _getItem(replaceItemId))?['file_path'] as String?;
-      final String mediaItemId =
-          replaceItemId ?? await createMediaItem(title: title, category: category, contentType: contentType);
-      final String mimeType = file.mimeType ?? _mimeFromName(file.name);
-      pending = PendingMediaUpload(
+    final PendingMediaUpload? pending = _pending.values.where((p) => p.key == key).firstOrNull;
+    if (pending != null) {
+      _checkNotRunning(pending.mediaItemId);
+      return _run(pending, onProgress, turn);
+    }
+    // Two loops PATCHing one upload would fight over the offset (409s, or
+    // interleaved writes), so a file being sent can't be started again.
+    if (!_starting.add(key)) throw StateError('This file is already uploading.');
+    try {
+      return await _run(
+        await _start(file, length, title, category, contentType, replaceItemId, turn),
+        onProgress,
+        turn,
+      );
+    } finally {
+      _starting.remove(key);
+    }
+  }
+
+  /// Creates the item (or reads the one being replaced), then, once it is
+  /// this upload's turn, compresses a video if that saves anything and opens
+  /// the tus upload for whatever is to be sent.
+  Future<PendingMediaUpload> _start(
+    XFile file,
+    int length,
+    String title,
+    String? category,
+    String? contentType,
+    String? replaceItemId,
+    _Turn turn,
+  ) async {
+    // Replacing uploads straight into the existing item: same row, title
+    // and schedule slots (server/api swaps the file when it finishes).
+    final Map<String, dynamic>? replaced = replaceItemId == null ? null : await _getItem(replaceItemId);
+    if (replaceItemId != null && replaced == null) throw MediaUploadCancelled();
+    final String mediaItemId =
+        replaceItemId ?? await createMediaItem(title: title, category: category, contentType: contentType);
+    final String type = (replaced?['content_type'] as String?) ?? contentType ?? 'sermon';
+    _set(MediaUpload(mediaItemId: mediaItemId, title: title, phase: MediaUploadPhase.waiting));
+    final CancelToken cancel = CancelToken();
+    _running[mediaItemId] = cancel;
+    XFile? smaller;
+    try {
+      await turn.ready;
+      if (_deleted.contains(mediaItemId)) throw MediaUploadCancelled();
+      if (!_audioTypes.contains(type)) {
+        _set(_uploads.value[mediaItemId]!.copyWith(phase: MediaUploadPhase.compressing));
+        try {
+          smaller = await _compressor.compress(
+            file,
+            name: mediaItemId,
+            onProgress: (p) {
+              if (_uploads.value.containsKey(mediaItemId)) _set(_uploads.value[mediaItemId]!.copyWith(progress: p));
+            },
+            cancelled: cancel.whenCancel,
+          );
+        } on Object {
+          smaller = null; // the original goes instead
+        }
+        if (_deleted.contains(mediaItemId)) throw MediaUploadCancelled();
+        _set(_uploads.value[mediaItemId]!.copyWith(phase: MediaUploadPhase.waiting, progress: 0));
+      }
+      final XFile send = smaller ?? file;
+      final int sendLength = smaller == null ? length : await smaller.length();
+      final String mimeType = smaller?.mimeType ?? file.mimeType ?? _mimeFromName(file.name);
+      final String sendName = smaller == null ? file.name : file.name.replaceFirst(RegExp(r'\.[^.]+$'), '.mp4');
+      final PendingMediaUpload pending = PendingMediaUpload(
         mediaItemId: mediaItemId,
         uploadUrl: await _createUpload(
           mediaItemId: mediaItemId,
-          fileName: file.name,
+          fileName: sendName,
           mimeType: mimeType,
-          length: length,
+          length: sendLength,
         ),
-        path: file.path,
-        name: file.name,
+        path: send.path,
+        name: sendName,
         mimeType: mimeType,
-        length: length,
+        length: sendLength,
         title: title,
         replacing: replaceItemId != null,
-        previousFilePath: previousFilePath,
+        previousFilePath: replaced?['file_path'] as String?,
+        sourcePath: smaller == null ? null : file.path,
+        sourceLength: smaller == null ? null : length,
       );
       _pending[mediaItemId] = pending;
       await _save();
+      return pending;
+    } on Object {
+      if (smaller != null) await _deleteCopy(smaller.path);
+      if (_uploads.value.containsKey(mediaItemId)) {
+        _uploads.value = {..._uploads.value}..remove(mediaItemId);
+      }
+      rethrow;
+    } finally {
+      _running.remove(mediaItemId);
     }
-    return _run(pending, onProgress, turn);
+  }
+
+  void _checkNotRunning(String mediaItemId) {
+    final MediaUploadPhase? phase = _uploads.value[mediaItemId]?.phase;
+    if (phase != null && phase != MediaUploadPhase.paused) throw StateError('This file is already uploading.');
+  }
+
+  Future<void> _deleteCopy(String path) async {
+    try {
+      await File(path).delete();
+    } on Object {
+      // Already gone, or the next start's leftover sweep gets it.
+    }
   }
 
   /// Continues a paused upload from where it got to.
@@ -163,6 +250,7 @@ class MediaServerRemoteDataSource {
     await restorePausedUploads();
     final PendingMediaUpload? pending = _pending[mediaItemId];
     if (pending == null) throw StateError('There is no paused upload for this item.');
+    _checkNotRunning(mediaItemId);
     final _Turn turn = _takeTurn();
     try {
       return await _run(pending, onProgress, turn);
@@ -200,6 +288,12 @@ class MediaServerRemoteDataSource {
       }
     }
     await _save();
+    await _compressor
+        .removeLeftovers({
+          for (final p in _pending.values)
+            if (p.sourcePath != null) p.path,
+        })
+        .catchError((Object _) {});
   }
 
   Future<({String mediaItemId, String url})> _run(
@@ -208,12 +302,6 @@ class MediaServerRemoteDataSource {
     _Turn turn,
   ) async {
     final String id = pending.mediaItemId;
-    final MediaUploadPhase? phase = _uploads.value[id]?.phase;
-    // Two loops PATCHing one upload would fight over the offset (409s, or
-    // interleaved writes), so an upload being sent can't be started again.
-    if (phase == MediaUploadPhase.waiting || phase == MediaUploadPhase.sending) {
-      throw StateError('This file is already uploading.');
-    }
     final double progress = _uploads.value[id]?.progress ?? 0;
     _set(MediaUpload(mediaItemId: id, title: pending.title, phase: MediaUploadPhase.waiting, progress: progress));
     final CancelToken cancel = CancelToken();
@@ -320,7 +408,8 @@ class MediaServerRemoteDataSource {
   }
 
   Future<void> _forget(String mediaItemId) async {
-    _pending.remove(mediaItemId);
+    final PendingMediaUpload? pending = _pending.remove(mediaItemId);
+    if (pending?.sourcePath != null) await _deleteCopy(pending!.path);
     if (_uploads.value.containsKey(mediaItemId)) {
       _uploads.value = {..._uploads.value}..remove(mediaItemId);
     }

@@ -38,6 +38,8 @@ String? mediaUploadLine(MediaServerItem item, MediaUpload? upload) {
     final int percent = (upload.progress * 100).floor();
     return switch (upload.phase) {
       MediaUploadPhase.waiting => 'Waiting to upload',
+      // A video bigger than the server can use is made 720p first.
+      MediaUploadPhase.compressing => 'Making it smaller $percent%',
       MediaUploadPhase.sending => 'Uploading $percent%',
       MediaUploadPhase.paused => 'Upload paused at $percent%',
     };

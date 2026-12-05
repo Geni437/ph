@@ -806,6 +806,7 @@ class _LibraryCell extends ConsumerWidget {
       ('ready', null) => ('Ready', dark ? AppColors.statusUpDark : AppColors.statusUpLight),
       (_, MediaUploadPhase.paused) => ('Paused', scheme.error),
       (_, MediaUploadPhase.waiting) => ('Waiting', waiting),
+      (_, MediaUploadPhase.compressing) => ('Compressing', waiting),
       (_, MediaUploadPhase.sending) => ('Uploading', waiting),
       ('failed', _) => ('Failed', scheme.error),
       ('processing', _) => ('Unfinished', scheme.error),

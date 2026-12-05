@@ -353,8 +353,9 @@ class _ReplaceProgressDialogState extends ConsumerState<_ReplaceProgressDialog> 
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
-    final bool waiting =
-        ref.watch(mediaUploadsProvider.select((u) => u[widget.item.id]?.phase)) == MediaUploadPhase.waiting;
+    final MediaUpload? upload = ref.watch(mediaUploadsProvider.select((u) => u[widget.item.id]));
+    final bool waiting = upload?.phase == MediaUploadPhase.waiting;
+    final bool compressing = upload?.phase == MediaUploadPhase.compressing;
     return AlertDialog(
       title: Text('Replacing "${widget.item.title}"'),
       content: SizedBox(
@@ -369,10 +370,17 @@ class _ReplaceProgressDialogState extends ConsumerState<_ReplaceProgressDialog> 
               style: text.bodyMedium,
             ),
             const SizedBox(height: AppSpacing.lg),
-            LinearProgressIndicator(value: _error == null && !waiting ? _progress : null),
+            LinearProgressIndicator(
+              value: _error != null || waiting ? null : (compressing ? upload!.progress : _progress),
+            ),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              _error ?? (waiting ? 'Waiting for the uploads ahead of it…' : '${(_progress * 100).round()}%'),
+              _error ??
+                  (waiting
+                      ? 'Waiting for the uploads ahead of it…'
+                      : compressing
+                      ? 'Making the video smaller first… ${(upload!.progress * 100).round()}%'
+                      : '${(_progress * 100).round()}%'),
               style: text.bodySmall?.copyWith(color: _error == null ? null : Theme.of(context).colorScheme.error),
             ),
           ],
