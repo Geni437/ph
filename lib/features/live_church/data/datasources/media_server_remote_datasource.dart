@@ -1,13 +1,19 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:cross_file/cross_file.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/config/env.dart';
 import '../../domain/entities/hosted_playback.dart';
 import '../../domain/entities/radio.dart';
 import '../../domain/entities/tv_channel.dart';
+import 'media_upload.dart';
+
+export 'media_upload.dart';
 
 /// Talks to the self-hosted media server (`server/api`) — Phase 1 of the
 /// broadcasting plan. A thin, hand-rolled tus-protocol client rather than a
@@ -17,25 +23,48 @@ import '../../domain/entities/tv_channel.dart';
 /// same "no well-maintained SDK, so write the thin client ourselves"
 /// reasoning already used for `google_play_client.ts`/`paypal_client.ts`.
 class MediaServerRemoteDataSource {
-  MediaServerRemoteDataSource(this._dio);
+  MediaServerRemoteDataSource(this._dio, {Duration Function(int failures)? retryDelay})
+    : _retryDelay = retryDelay ?? _backoff;
 
   final Dio _dio;
+  final Duration Function(int failures) _retryDelay;
 
-  // Small enough that one chunk survives a slow or flaky uplink.
-  static const int _chunkSizeBytes = 2 * 1024 * 1024;
+  static const int _mb = 1024 * 1024;
+  // Chunks start small enough to survive a slow or flaky uplink and grow while
+  // each one goes through quickly: fewer round trips on a good connection.
+  static const int _minChunkBytes = 1 * _mb;
+  static const int _startChunkBytes = 2 * _mb;
+  static const int _maxChunkBytes = 16 * _mb;
+  static const Duration _growIfFasterThan = Duration(seconds: 15);
+  // About three minutes of retrying before an upload is paused.
   static const int _maxConsecutiveFailures = 8;
   static const String _tusResumableVersion = '1.0.0';
+  static const String _savedUploadsKey = 'media_server.pending_uploads';
 
-  /// Uploads that failed part-way, keyed by file path and size, so retrying
-  /// the same file resumes it. Lives as long as this (keep-alive) instance.
-  final Map<String, _PendingUpload> _pendingUploads = {};
-  final Set<String> _activeUploads = {};
+  static Duration _backoff(int failures) => Duration(seconds: (1 << failures).clamp(2, 30));
+
+  int _chunkBytes = _startChunkBytes;
+
+  /// Uploads not finished yet, by media item: what's needed to continue each.
+  /// Saved, so a paused upload can be resumed after the app restarts.
+  final Map<String, PendingMediaUpload> _pending = {};
+  final Map<String, CancelToken> _running = {};
+  final Set<String> _deleted = {};
+  bool _restored = false;
+
+  /// Uploads go one at a time: several at once split the media server's slow
+  /// line between them until each chunk times out.
+  Future<void> _queueTail = Future<void>.value();
+
+  final ValueNotifier<Map<String, MediaUpload>> _uploads = ValueNotifier(const {});
+
+  /// Every unfinished upload, by media item id.
+  ValueListenable<Map<String, MediaUpload>> get uploads => _uploads;
 
   String get _baseUrl => Env.mediaServerBaseUrl;
 
-  Map<String, String> get _authHeaders => Env.mediaServerAdminToken.isEmpty
-      ? const {}
-      : {'Authorization': 'Bearer ${Env.mediaServerAdminToken}'};
+  Map<String, String> get _authHeaders =>
+      Env.mediaServerAdminToken.isEmpty ? const {} : {'Authorization': 'Bearer ${Env.mediaServerAdminToken}'};
 
   /// Creates the `media_items` row (`status: processing`) and returns its id.
   Future<String> createMediaItem({
@@ -57,11 +86,13 @@ class MediaServerRemoteDataSource {
     return response.data!['id'] as String;
   }
 
-  /// Creates the media item and uploads [file] to it via tus, resuming instead
-  /// of restarting: a failed chunk is retried from the server's offset (HEAD)
-  /// with backoff, and if it still gives up, picking the same file again
-  /// continues the same upload and item. Restarting from zero as a new item
-  /// on a slow link wasted the uplink and left an orphan row per attempt.
+  /// Creates the media item and uploads [file] to it via tus. Uploads wait
+  /// their turn (one at a time), and resume instead of restarting: a failed
+  /// chunk is retried from the server's offset (HEAD) with backoff, and if the
+  /// connection keeps failing the upload is paused ([MediaUploadPaused]) and
+  /// kept, for [resumeUpload] or for picking the same file again, also after
+  /// the app restarts. Restarting from zero as a new item on a slow link
+  /// wasted the uplink and left an orphan row per attempt.
   /// Returns the item id and its public file URL. [onProgress] is 0.0-1.0.
   Future<({String mediaItemId, String url})> uploadMedia({
     required XFile file,
@@ -71,51 +102,154 @@ class MediaServerRemoteDataSource {
     void Function(double progress)? onProgress,
     String? replaceItemId,
   }) async {
-    final int length = await file.length();
-    final String key = '${file.path}|$length|${replaceItemId ?? ''}';
-    // Two loops PATCHing one upload would fight over the offset (409s, or
-    // interleaved writes), so a file being sent can't be started again.
-    if (!_activeUploads.add(key)) {
-      throw StateError('This file is already uploading.');
-    }
+    // Its place in the queue is the order it was asked for in.
+    final _Turn turn = _takeTurn();
     try {
-      return await _uploadMedia(key, length, file, title, category, contentType, onProgress, replaceItemId);
+      return await _uploadMedia(file, title, category, contentType, onProgress, replaceItemId, turn);
     } finally {
-      _activeUploads.remove(key);
+      turn.release();
     }
   }
 
   Future<({String mediaItemId, String url})> _uploadMedia(
-    String key,
-    int length,
     XFile file,
     String title,
     String? category,
     String? contentType,
     void Function(double progress)? onProgress,
     String? replaceItemId,
+    _Turn turn,
   ) async {
-    _PendingUpload? pending = _pendingUploads[key];
+    await restorePausedUploads();
+    final int length = await file.length();
+    final String key = '${file.path}|$length|${replaceItemId ?? ''}';
+    PendingMediaUpload? pending = _pending.values.where((p) => p.key == key).firstOrNull;
     if (pending == null) {
       // Replacing uploads straight into the existing item: same row, title
       // and schedule slots (server/api swaps the file when it finishes).
+      final String? previousFilePath = replaceItemId == null
+          ? null
+          : (await _getItem(replaceItemId))?['file_path'] as String?;
       final String mediaItemId =
-          replaceItemId ??
-          await createMediaItem(
-            title: title,
-            category: category,
-            contentType: contentType,
-          );
-      final String uploadUrl = await _createUpload(
+          replaceItemId ?? await createMediaItem(title: title, category: category, contentType: contentType);
+      final String mimeType = file.mimeType ?? _mimeFromName(file.name);
+      pending = PendingMediaUpload(
         mediaItemId: mediaItemId,
-        fileName: file.name,
-        mimeType: file.mimeType ?? _mimeFromName(file.name),
+        uploadUrl: await _createUpload(
+          mediaItemId: mediaItemId,
+          fileName: file.name,
+          mimeType: mimeType,
+          length: length,
+        ),
+        path: file.path,
+        name: file.name,
+        mimeType: mimeType,
         length: length,
+        title: title,
+        replacing: replaceItemId != null,
+        previousFilePath: previousFilePath,
       );
-      pending = _PendingUpload(mediaItemId, uploadUrl);
-      _pendingUploads[key] = pending;
+      _pending[mediaItemId] = pending;
+      await _save();
     }
+    return _run(pending, onProgress, turn);
+  }
 
+  /// Continues a paused upload from where it got to.
+  Future<({String mediaItemId, String url})> resumeUpload(
+    String mediaItemId, {
+    void Function(double progress)? onProgress,
+  }) async {
+    await restorePausedUploads();
+    final PendingMediaUpload? pending = _pending[mediaItemId];
+    if (pending == null) throw StateError('There is no paused upload for this item.');
+    final _Turn turn = _takeTurn();
+    try {
+      return await _run(pending, onProgress, turn);
+    } finally {
+      turn.release();
+    }
+  }
+
+  _Turn _takeTurn() {
+    final _Turn turn = _Turn(_queueTail);
+    _queueTail = turn._done.future;
+    return turn;
+  }
+
+  /// Lists the uploads a previous run of the app left unfinished as paused
+  /// (those whose file is still there and unchanged).
+  Future<void> restorePausedUploads() async {
+    if (_restored) return;
+    _restored = true;
+    final List<String> saved;
+    try {
+      saved = (await SharedPreferences.getInstance()).getStringList(_savedUploadsKey) ?? const [];
+    } on Object {
+      return;
+    }
+    for (final String json in saved) {
+      try {
+        final PendingMediaUpload pending = PendingMediaUpload.fromJson(jsonDecode(json) as Map<String, dynamic>);
+        if (_pending.containsKey(pending.mediaItemId) || _deleted.contains(pending.mediaItemId)) continue;
+        if (!await XFile(pending.path).length().then((l) => l == pending.length, onError: (_) => false)) continue;
+        _pending[pending.mediaItemId] = pending;
+        _set(MediaUpload(mediaItemId: pending.mediaItemId, title: pending.title, phase: MediaUploadPhase.paused));
+      } on Object {
+        // A damaged entry: drop it.
+      }
+    }
+    await _save();
+  }
+
+  Future<({String mediaItemId, String url})> _run(
+    PendingMediaUpload pending,
+    void Function(double progress)? onProgress,
+    _Turn turn,
+  ) async {
+    final String id = pending.mediaItemId;
+    final MediaUploadPhase? phase = _uploads.value[id]?.phase;
+    // Two loops PATCHing one upload would fight over the offset (409s, or
+    // interleaved writes), so an upload being sent can't be started again.
+    if (phase == MediaUploadPhase.waiting || phase == MediaUploadPhase.sending) {
+      throw StateError('This file is already uploading.');
+    }
+    final double progress = _uploads.value[id]?.progress ?? 0;
+    _set(MediaUpload(mediaItemId: id, title: pending.title, phase: MediaUploadPhase.waiting, progress: progress));
+    final CancelToken cancel = CancelToken();
+    _running[id] = cancel;
+    try {
+      await turn.ready;
+      if (_deleted.contains(id)) throw MediaUploadCancelled();
+      _set(_uploads.value[id]!.copyWith(phase: MediaUploadPhase.sending));
+      final result = await _send(pending, cancel, (p) {
+        if (_uploads.value.containsKey(id)) _set(_uploads.value[id]!.copyWith(progress: p));
+        onProgress?.call(p);
+      });
+      await _forget(id);
+      return result;
+    } on MediaUploadCancelled {
+      await _forget(id);
+      rethrow;
+    } on Object catch (error) {
+      if (cancel.isCancelled || _deleted.contains(id)) {
+        await _forget(id);
+        throw MediaUploadCancelled();
+      }
+      if (_uploads.value.containsKey(id)) _set(_uploads.value[id]!.copyWith(phase: MediaUploadPhase.paused));
+      throw MediaUploadPaused(id, error);
+    } finally {
+      _running.remove(id);
+    }
+  }
+
+  Future<({String mediaItemId, String url})> _send(
+    PendingMediaUpload pending,
+    CancelToken cancel,
+    void Function(double progress) onProgress,
+  ) async {
+    final int length = pending.length;
+    final XFile file = XFile(pending.path);
     int offset = 0;
     // Ask the server where to continue: at the start (this may be a resume)
     // and after every failure. That query can fail too, so it's inside the
@@ -123,51 +257,104 @@ class MediaServerRemoteDataSource {
     bool resync = true;
     int failures = 0;
     while (resync || offset < length) {
+      if (_deleted.contains(pending.mediaItemId)) throw MediaUploadCancelled();
       try {
         if (resync) {
-          offset = await _serverOffset(pending.uploadUrl);
+          offset = await _serverOffset(pending.uploadUrl, cancel);
           resync = false;
-          onProgress?.call(offset / length);
+          onProgress(offset / length);
           continue;
         }
-        final int end = (offset + _chunkSizeBytes).clamp(0, length);
+        final int end = (offset + _chunkBytes).clamp(0, length);
         final Uint8List chunk = await _readRange(file, offset, end);
-        offset = await _patchChunk(uploadUrl: pending.uploadUrl, offset: offset, chunk: chunk);
-        onProgress?.call(offset / length);
+        final Stopwatch took = Stopwatch()..start();
+        offset = await _patchChunk(uploadUrl: pending.uploadUrl, offset: offset, chunk: chunk, cancel: cancel);
+        if (took.elapsed < _growIfFasterThan && chunk.length == _chunkBytes) {
+          _chunkBytes = (_chunkBytes * 2).clamp(_minChunkBytes, _maxChunkBytes);
+        }
+        onProgress(offset / length);
         failures = 0;
       } on DioException catch (error) {
+        if (CancelToken.isCancel(error)) throw MediaUploadCancelled();
         final int? status = error.response?.statusCode;
         if (status == 401 || status == 403) rethrow;
         if (status == 404 || status == 410) {
-          // The server no longer has this upload; a retry must start fresh.
-          _pendingUploads.remove(key);
-          rethrow;
+          // The server no longer has this upload: it finished (and its reply
+          // was lost), the item was deleted, or it expired.
+          final Map<String, dynamic>? item = await _getItem(pending.mediaItemId);
+          if (item == null) throw MediaUploadCancelled();
+          final String? filePath = item['file_path'] as String?;
+          if (item['status'] == 'ready' && filePath != null && filePath != pending.previousFilePath) {
+            return (mediaItemId: pending.mediaItemId, url: '$_baseUrl/$filePath');
+          }
+          failures += 1;
+          if (failures > _maxConsecutiveFailures) rethrow;
+          // Expired: start the same item's upload afresh.
+          pending.uploadUrl = await _createUpload(
+            mediaItemId: pending.mediaItemId,
+            fileName: pending.name,
+            mimeType: pending.mimeType,
+            length: length,
+          );
+          await _save();
+          resync = true;
+          continue;
         }
         failures += 1;
+        _chunkBytes = (_chunkBytes ~/ 2).clamp(_minChunkBytes, _maxChunkBytes);
         if (failures > _maxConsecutiveFailures) rethrow;
         // 409 = our offset was stale while the server is up (e.g. Cloudflare
         // replayed a buffered chunk after an API restart): re-read it now.
-        if (status != 409) {
-          await Future<void>.delayed(Duration(seconds: (1 << failures).clamp(2, 15)));
-        }
+        if (status != 409) await Future<void>.delayed(_retryDelay(failures));
         resync = true;
       }
     }
-    _pendingUploads.remove(key);
 
-    final response = await _dio.get<Map<String, dynamic>>('$_baseUrl/api/media/${pending.mediaItemId}');
-    final String filePath = response.data!['file_path'] as String;
-    return (mediaItemId: pending.mediaItemId, url: '$_baseUrl/$filePath');
+    final Map<String, dynamic>? item = await _getItem(pending.mediaItemId);
+    if (item == null) throw MediaUploadCancelled();
+    return (mediaItemId: pending.mediaItemId, url: '$_baseUrl/${item['file_path']}');
+  }
+
+  void _set(MediaUpload upload) {
+    _uploads.value = {..._uploads.value, upload.mediaItemId: upload};
+  }
+
+  Future<void> _forget(String mediaItemId) async {
+    _pending.remove(mediaItemId);
+    if (_uploads.value.containsKey(mediaItemId)) {
+      _uploads.value = {..._uploads.value}..remove(mediaItemId);
+    }
+    await _save();
+  }
+
+  Future<void> _save() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_savedUploadsKey, [for (final p in _pending.values) jsonEncode(p.toJson())]);
+    } on Object {
+      // Not saved: a restart forgets the paused uploads, nothing worse.
+    }
+  }
+
+  /// The item's row, or null once it has been deleted.
+  Future<Map<String, dynamic>?> _getItem(String id) async {
+    try {
+      return (await _dio.get<Map<String, dynamic>>('$_baseUrl/api/media/$id')).data;
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 404) return null;
+      rethrow;
+    }
   }
 
   /// How many bytes the server already holds for this upload (tus HEAD).
-  Future<int> _serverOffset(String uploadUrl) async {
+  Future<int> _serverOffset(String uploadUrl, CancelToken cancel) async {
     final response = await _dio.head<void>(
       uploadUrl,
+      cancelToken: cancel,
       options: Options(
         headers: {..._authHeaders, 'Tus-Resumable': _tusResumableVersion},
-        sendTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(seconds: 30),
+        sendTimeout: const Duration(seconds: 60),
+        receiveTimeout: const Duration(seconds: 60),
       ),
     );
     return int.parse(response.headers.value('upload-offset') ?? '0');
@@ -203,8 +390,8 @@ class MediaServerRemoteDataSource {
           'Upload-Metadata': metadata,
         },
         validateStatus: (status) => status == 201,
-        sendTimeout: const Duration(seconds: 30),
-        receiveTimeout: const Duration(seconds: 30),
+        sendTimeout: const Duration(seconds: 60),
+        receiveTimeout: const Duration(seconds: 60),
       ),
     );
 
@@ -219,10 +406,12 @@ class MediaServerRemoteDataSource {
     required String uploadUrl,
     required int offset,
     required Uint8List chunk,
+    required CancelToken cancel,
   }) async {
     final response = await _dio.patch<void>(
       uploadUrl,
       data: Stream.fromIterable([chunk]),
+      cancelToken: cancel,
       options: Options(
         headers: {
           ..._authHeaders,
@@ -232,10 +421,12 @@ class MediaServerRemoteDataSource {
           Headers.contentLengthHeader: chunk.length.toString(),
         },
         validateStatus: (status) => status == 204,
-        // A 2 MB chunk at ~0.5 Mbit/s takes ~35s; the margin covers worse
-        // links without letting a dead connection hang forever.
-        sendTimeout: const Duration(minutes: 5),
-        receiveTimeout: const Duration(seconds: 30),
+        // Sending a 16 MB chunk at ~0.5 Mbit/s takes ~4.5 min. The reply can
+        // take a while too: Cloudflare takes the whole chunk before passing it
+        // on over the media server's own slow line, so 30 s gave up on chunks
+        // that were arriving fine.
+        sendTimeout: const Duration(minutes: 10),
+        receiveTimeout: Duration(seconds: (chunk.length ~/ (64 * 1024)).clamp(120, 600)),
       ),
     );
     final String? newOffset = response.headers.value('upload-offset');
@@ -278,16 +469,12 @@ class MediaServerRemoteDataSource {
 
   Future<List<MediaServerItem>> listMediaItems() async {
     final response = await _dio.get<List<dynamic>>('$_baseUrl/api/media');
-    return response.data!
-        .map((json) => MediaServerItem.fromJson(json as Map<String, dynamic>))
-        .toList();
+    return response.data!.map((json) => MediaServerItem.fromJson(json as Map<String, dynamic>)).toList();
   }
 
   Future<List<TvScheduleEntry>> listTvSchedule() async {
     final response = await _dio.get<List<dynamic>>('$_baseUrl/api/tv/schedule');
-    return response.data!
-        .map((json) => TvScheduleEntry.fromJson(json as Map<String, dynamic>))
-        .toList();
+    return response.data!.map((json) => TvScheduleEntry.fromJson(json as Map<String, dynamic>)).toList();
   }
 
   /// Exactly one of [dayOfWeek] (weekly, 0 = Sunday) or [airDate]
@@ -329,7 +516,12 @@ class MediaServerRemoteDataSource {
   }) async {
     await _dio.patch<void>(
       '$_baseUrl/api/media/$id',
-      data: {'title': ?title, 'description': ?description, 'contentType': ?contentType, 'speechCleanup': ?speechCleanup},
+      data: {
+        'title': ?title,
+        'description': ?description,
+        'contentType': ?contentType,
+        'speechCleanup': ?speechCleanup,
+      },
       options: Options(headers: _authHeaders),
     );
   }
@@ -340,13 +532,21 @@ class MediaServerRemoteDataSource {
   }
 
   /// Deletes the item, its file, and every schedule entry or queued play using it.
+  /// Deleting an item also stops and forgets its upload, if it has one.
   Future<void> deleteMediaItem(String id) async {
+    _deleted.add(id);
+    _running[id]?.cancel();
+    await _forget(id);
     await _dio.delete<void>('$_baseUrl/api/media/$id', options: Options(headers: _authHeaders));
   }
 
   /// Sets the play order of [ids] (radio rotation, TV filler, jingles).
   Future<void> setMediaOrder(List<String> ids) async {
-    await _dio.put<void>('$_baseUrl/api/media/order', data: {'ids': ids}, options: Options(headers: _authHeaders));
+    await _dio.put<void>(
+      '$_baseUrl/api/media/order',
+      data: {'ids': ids},
+      options: Options(headers: _authHeaders),
+    );
   }
 
   Future<List<RadioQueueEntry>> listRadioQueue() async {
@@ -397,9 +597,7 @@ class MediaServerRemoteDataSource {
 
   Future<List<RadioScheduleEntry>> listRadioSchedule() async {
     final response = await _dio.get<List<dynamic>>('$_baseUrl/api/radio/schedule');
-    return response.data!
-        .map((json) => RadioScheduleEntry.fromJson(json as Map<String, dynamic>))
-        .toList();
+    return response.data!.map((json) => RadioScheduleEntry.fromJson(json as Map<String, dynamic>)).toList();
   }
 
   /// A recorded entry plays [mediaItemId]; a live one ([isLive]) marks when a
@@ -491,15 +689,19 @@ class MediaServerRemoteDataSource {
   }
 
   String _encodeTusMetadata(Map<String, String> metadata) {
-    return metadata.entries
-        .map((entry) => '${entry.key} ${base64.encode(utf8.encode(entry.value))}')
-        .join(',');
+    return metadata.entries.map((entry) => '${entry.key} ${base64.encode(utf8.encode(entry.value))}').join(',');
   }
 }
 
-class _PendingUpload {
-  _PendingUpload(this.mediaItemId, this.uploadUrl);
+/// A place in the upload queue: [ready] once every upload asked for before it
+/// is done; [release] lets the next one go.
+class _Turn {
+  _Turn(this.ready);
 
-  final String mediaItemId;
-  final String uploadUrl;
+  final Future<void> ready;
+  final Completer<void> _done = Completer<void>();
+
+  void release() {
+    if (!_done.isCompleted) _done.complete();
+  }
 }

@@ -13,6 +13,7 @@ import '../../../features/live_church/domain/entities/tv_channel.dart';
 import '../../../features/live_church/presentation/providers/media_server_provider.dart';
 import '../../widgets/admin_form_dialog.dart';
 import '../../widgets/media_item_actions.dart';
+import '../../widgets/media_upload_status.dart';
 import '../dashboard/broadcast_status.dart';
 import '../dashboard/dashboard_desktop_screen.dart'
     show airingAt, mediaTitle, nextAiring, occurrencesBetween, relativeDay;
@@ -90,36 +91,12 @@ class TvChannelTab extends ConsumerStatefulWidget {
 }
 
 class _TvChannelTabState extends ConsumerState<TvChannelTab> {
-  String? _uploadingTitle;
-  double _progress = 0;
-
+  /// Several files can be picked; they upload one at a time, each library
+  /// row showing where it stands.
   Future<void> _upload({required bool filler}) async {
-    final XFile? picked = await openFile(acceptedTypeGroups: [_mediaTypes]);
-    if (picked == null) return;
-    final String title = picked.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
-    setState(() {
-      _uploadingTitle = title;
-      _progress = 0;
-    });
-    try {
-      final datasource = ref.read(mediaServerRemoteDataSourceProvider);
-      await datasource.uploadMedia(
-        file: picked,
-        title: title,
-        contentType: filler ? 'tv_filler' : 'other',
-        onProgress: (p) {
-          if (mounted) setState(() => _progress = p);
-        },
-      );
-      ref.invalidate(mediaServerItemsProvider);
-      if (mounted) showPremiumToast(context, 'Uploaded "$title"');
-    } on Object catch (error) {
-      if (mounted) {
-        showPremiumToast(context, '${_errorMessage(error)} Upload the same file again to resume.');
-      }
-    } finally {
-      if (mounted) setState(() => _uploadingTitle = null);
-    }
+    final List<XFile> picked = await openFiles(acceptedTypeGroups: [_mediaTypes]);
+    if (picked.isEmpty || !mounted) return;
+    startMediaUploads(context, ref, picked, contentType: filler ? 'tv_filler' : 'other');
   }
 
   Future<void> _delete(TvScheduleEntry entry) async {
@@ -174,7 +151,7 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
         .where((item) => item.contentType != 'radio_track' && item.contentType != 'jingle')
         .toList();
     final List<MediaServerItem> schedulable = library.where((item) => item.isReady).toList();
-    final bool busy = _uploadingTitle != null;
+    refreshLibraryOnUploads(ref);
     final List<TvScheduleEntry> entries = asyncSchedule.value ?? const [];
 
     return Padding(
@@ -189,12 +166,6 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
               'This build has no upload token (env/admin.json), so uploads and schedule changes will be refused.',
               style: text.bodyMedium?.copyWith(color: scheme.error),
             ),
-          ],
-          if (busy) ...[
-            const SizedBox(height: AppSpacing.md),
-            Text('Uploading "$_uploadingTitle"… ${(_progress * 100).round()}%', style: text.bodyMedium),
-            const SizedBox(height: AppSpacing.xs),
-            LinearProgressIndicator(value: _progress),
           ],
           const SizedBox(height: AppSpacing.lg),
           Expanded(
@@ -246,7 +217,6 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
                       ),
                       PopupMenuButton<bool>(
                         tooltip: 'Upload',
-                        enabled: !busy,
                         icon: const Icon(Icons.upload_outlined),
                         onSelected: (filler) => _upload(filler: filler),
                         itemBuilder: (context) => const [
@@ -819,22 +789,29 @@ class _LibraryRailState extends State<_LibraryRail> {
   }
 }
 
-class _LibraryCell extends StatelessWidget {
+class _LibraryCell extends ConsumerWidget {
   const _LibraryCell({required this.item, required this.onSchedule});
 
   final MediaServerItem item;
   final void Function(MediaServerItem) onSchedule;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final TextTheme text = Theme.of(context).textTheme;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final bool dark = Theme.of(context).brightness == Brightness.dark;
-    final (String status, Color color) = switch (item.status) {
-      'ready' => ('Ready', dark ? AppColors.statusUpDark : AppColors.statusUpLight),
-      'failed' => ('Failed', scheme.error),
-      _ => ('Processing', dark ? AppColors.statusWaitDark : AppColors.statusWaitLight),
+    final MediaUpload? upload = ref.watch(mediaUploadsProvider.select((u) => u[item.id]));
+    final Color waiting = dark ? AppColors.statusWaitDark : AppColors.statusWaitLight;
+    final (String status, Color color) = switch ((item.status, upload?.phase)) {
+      ('ready', null) => ('Ready', dark ? AppColors.statusUpDark : AppColors.statusUpLight),
+      (_, MediaUploadPhase.paused) => ('Paused', scheme.error),
+      (_, MediaUploadPhase.waiting) => ('Waiting', waiting),
+      (_, MediaUploadPhase.sending) => ('Uploading', waiting),
+      ('failed', _) => ('Failed', scheme.error),
+      ('processing', _) => ('Unfinished', scheme.error),
+      _ => ('Processing', waiting),
     };
+    final String? uploadLine = item.isReady && upload == null ? null : mediaUploadLine(item, upload);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
       child: Row(
@@ -875,11 +852,15 @@ class _LibraryCell extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (item.status == 'failed')
-                  Text('Upload the file again to retry.', style: text.bodySmall?.copyWith(color: scheme.error)),
+                if (uploadLine != null)
+                  Text(
+                    upload == null ? '$uploadLine. Upload the same file again, or delete it.' : uploadLine,
+                    style: text.bodySmall?.copyWith(color: upload == null ? scheme.error : scheme.onSurfaceVariant),
+                  ),
               ],
             ),
           ),
+          if (upload?.phase == MediaUploadPhase.paused) ResumeUploadButton(upload: upload!),
           if (item.isReady) TextButton(onPressed: () => onSchedule(item), child: const Text('Schedule')),
           MediaItemActions(item: item),
         ],

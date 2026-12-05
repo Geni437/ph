@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -23,6 +24,23 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
 
   final List<String> calls = [];
   bool live = true;
+  final List<MediaServerItem> extraItems = [];
+  final ValueNotifier<Map<String, MediaUpload>> fakeUploads = ValueNotifier(const {});
+
+  @override
+  ValueListenable<Map<String, MediaUpload>> get uploads => fakeUploads;
+
+  @override
+  Future<void> restorePausedUploads() async {}
+
+  @override
+  Future<({String mediaItemId, String url})> resumeUpload(
+    String mediaItemId, {
+    void Function(double progress)? onProgress,
+  }) async {
+    calls.add('resume:$mediaItemId');
+    return (mediaItemId: mediaItemId, url: 'x');
+  }
 
   @override
   Future<RadioNow> getRadioNow() async => RadioNow(
@@ -43,7 +61,8 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
   Future<List<RadioScheduleEntry>> listRadioSchedule() async => const [];
 
   @override
-  Future<List<MediaServerItem>> listMediaItems() async => const [
+  Future<List<MediaServerItem>> listMediaItems() async => [
+    ...extraItems,
     MediaServerItem(id: 't1', title: 'Way Maker', contentType: 'radio_track', status: 'ready', durationSeconds: 302),
     MediaServerItem(
       id: 't2',
@@ -61,7 +80,7 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
     ),
     MediaServerItem(id: 'j1', title: 'Station ID', contentType: 'jingle', status: 'ready', durationSeconds: 6),
     MediaServerItem(id: 'j2', title: 'Prayer line', contentType: 'jingle', status: 'ready', durationSeconds: 9),
-    MediaServerItem(id: 'j3', title: 'Applause', contentType: 'jingle', status: 'ready', durationSeconds: 4),
+    const MediaServerItem(id: 'j3', title: 'Applause', contentType: 'jingle', status: 'ready', durationSeconds: 4),
   ];
 
   @override
@@ -130,12 +149,16 @@ void main() {
     Size size = const Size(1600, 1000),
     bool live = true,
     RadioDeskController Function()? desk,
+    List<MediaServerItem> extraItems = const [],
+    Map<String, MediaUpload> uploads = const {},
   }) async {
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final server = _FakeMediaServer()..live = live;
+    server.extraItems.addAll(extraItems);
+    server.fakeUploads.value = uploads;
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -197,13 +220,60 @@ void main() {
     await unmount(tester);
   });
 
+  testWidgets('an unfinished upload says where it stands and can be resumed', (tester) async {
+    MediaServerItem processing(String id, String title) =>
+        MediaServerItem(id: id, title: title, contentType: 'radio_track', status: 'processing');
+    final server = await pump(
+      tester,
+      extraItems: [
+        processing('u1', 'Evening service'),
+        processing('u2', 'Choir rehearsal'),
+        processing('u3', 'Youth night'),
+        processing('u4', 'Old upload'),
+      ],
+      uploads: const {
+        'u1': MediaUpload(mediaItemId: 'u1', title: 'Evening service', phase: MediaUploadPhase.paused, progress: 0.4),
+        'u2': MediaUpload(mediaItemId: 'u2', title: 'Choir rehearsal', phase: MediaUploadPhase.waiting),
+        'u3': MediaUpload(mediaItemId: 'u3', title: 'Youth night', phase: MediaUploadPhase.sending, progress: 0.25),
+      },
+    );
+    expect(find.text('Upload paused at 40%'), findsOneWidget);
+    expect(find.text('Waiting to upload'), findsOneWidget);
+    expect(find.text('Uploading 25%'), findsOneWidget);
+    expect(find.textContaining("Upload didn't finish"), findsOneWidget);
+    expect(find.text('Processing…'), findsNothing);
+
+    await tester.tap(find.byTooltip('Resume uploading "Evening service"'));
+    await tester.pump();
+    expect(server.calls, contains('resume:u1'));
+    await unmount(tester);
+  });
+
   // Visual check, run with RADIO_SHOT=<dir>: writes PNGs of the studio.
   testWidgets('screenshots', (tester) async {
     final String? dir = Platform.environment['RADIO_SHOT'];
     if (dir == null) return;
     await tester.runAsync(_loadFonts);
     for (final Size size in const [Size(1360, 900), Size(1040, 760)]) {
-      await pump(tester, size: size);
+      // With uploads in each state, to see how the library rows show them.
+      await pump(
+        tester,
+        size: size,
+        extraItems: const [
+          MediaServerItem(id: 'u1', title: 'Evening service', contentType: 'radio_track', status: 'processing'),
+          MediaServerItem(id: 'u2', title: 'Choir rehearsal', contentType: 'radio_track', status: 'processing'),
+          MediaServerItem(id: 'u3', title: 'Old upload', contentType: 'radio_track', status: 'processing'),
+        ],
+        uploads: const {
+          'u1': MediaUpload(mediaItemId: 'u1', title: 'Evening service', phase: MediaUploadPhase.paused, progress: 0.4),
+          'u2': MediaUpload(
+            mediaItemId: 'u2',
+            title: 'Choir rehearsal',
+            phase: MediaUploadPhase.sending,
+            progress: 0.25,
+          ),
+        },
+      );
       await tester.pump(const Duration(milliseconds: 300));
       final RenderRepaintBoundary boundary = tester.renderObject(find.byType(RepaintBoundary).first);
       await tester.runAsync(() async {

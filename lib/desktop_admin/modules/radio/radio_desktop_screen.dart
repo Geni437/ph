@@ -20,6 +20,7 @@ import '../../../features/radio_desk/presentation/providers/radio_desk_controlle
 import '../../widgets/admin_form_dialog.dart';
 import '../../widgets/control_room_theme.dart';
 import '../../widgets/media_item_actions.dart';
+import '../../widgets/media_upload_status.dart';
 import 'desk/desk_panel.dart';
 
 const List<String> _weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -913,6 +914,7 @@ class _OrderRow extends StatelessWidget {
     required this.lead,
     required this.title,
     this.detail = '',
+    this.subtitle,
     this.number,
     this.trailing,
     this.live = false,
@@ -923,6 +925,9 @@ class _OrderRow extends StatelessWidget {
   final Widget lead;
   final String title;
   final String detail;
+
+  /// A second line under the title (e.g. where an upload stands).
+  final String? subtitle;
   final String? number;
   final Widget? trailing;
   final bool live;
@@ -955,11 +960,28 @@ class _OrderRow extends StatelessWidget {
               ),
             ),
           Expanded(
-            child: Text(
-              title,
-              style: text.bodyMedium?.copyWith(color: _ink),
-              overflow: TextOverflow.ellipsis,
-            ),
+            child: subtitle == null
+                ? Text(
+                    title,
+                    style: text.bodyMedium?.copyWith(color: _ink),
+                    overflow: TextOverflow.ellipsis,
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        style: text.bodyMedium?.copyWith(color: _ink),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        subtitle!,
+                        style: text.bodySmall?.copyWith(color: _muted, fontFeatures: _tabular),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
           ),
           if (detail.isNotEmpty) ...[
             const SizedBox(width: AppSpacing.sm),
@@ -1298,43 +1320,23 @@ class _Library extends ConsumerStatefulWidget {
 
 class _LibraryState extends ConsumerState<_Library> {
   bool _jingles = false;
-  String? _uploadingTitle;
-  double _progress = 0;
 
   String get _type => _jingles ? 'jingle' : 'radio_track';
 
+  /// Several files can be picked; they upload one at a time, each row
+  /// showing where it stands.
   Future<void> _upload() async {
-    final XFile? picked = await openFile(acceptedTypeGroups: [_audioTypes]);
-    if (picked == null) return;
-    final String title = picked.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
+    final List<XFile> picked = await openFiles(acceptedTypeGroups: [_audioTypes]);
+    if (picked.isEmpty || !mounted) return;
     final String type = _type;
-    setState(() {
-      _uploadingTitle = title;
-      _progress = 0;
-    });
-    try {
-      await ref
-          .read(mediaServerRemoteDataSourceProvider)
-          .uploadMedia(
-            file: picked,
-            title: title,
-            contentType: type,
-            onProgress: (p) {
-              if (mounted) setState(() => _progress = p);
-            },
-          );
-      ref.invalidate(mediaServerItemsProvider);
-      if (mounted) {
-        showPremiumToast(
-          context,
+    startMediaUploads(
+      context,
+      ref,
+      picked,
+      contentType: type,
+      doneMessage: (title) =>
           type == 'jingle' ? 'Uploaded "$title". It’s on the cartwall.' : 'Uploaded "$title". It joins the rotation.',
-        );
-      }
-    } on Object catch (error) {
-      if (mounted) showPremiumToast(context, '${_errorMessage(error)} Upload the same file again to resume.');
-    } finally {
-      if (mounted) setState(() => _uploadingTitle = null);
-    }
+    );
   }
 
   Future<void> _playNext(MediaServerItem item) async {
@@ -1351,12 +1353,12 @@ class _LibraryState extends ConsumerState<_Library> {
 
   @override
   Widget build(BuildContext context) {
-    final TextTheme text = Theme.of(context).textTheme;
     final asyncLibrary = ref.watch(mediaServerItemsProvider);
     final List<MediaServerItem> all = asyncLibrary.value ?? const [];
     final List<MediaServerItem> items = all.where((item) => item.contentType == _type).toList();
     final List<MediaServerItem> recordings = all.where((i) => i.contentType == 'radio_track' && i.isReady).toList();
-    final bool busy = _uploadingTitle != null;
+    refreshLibraryOnUploads(ref);
+    final Map<String, MediaUpload> uploads = ref.watch(mediaUploadsProvider);
     final bool deskRunning = ref.watch(radioDeskControllerProvider.select((d) => d.engineRunning));
 
     return _Panel(
@@ -1373,7 +1375,7 @@ class _LibraryState extends ConsumerState<_Library> {
         IconButton(
           tooltip: _jingles ? 'Upload a jingle' : 'Upload audio',
           icon: const Icon(Icons.upload_outlined),
-          onPressed: busy ? null : _upload,
+          onPressed: _upload,
         ),
       ],
       child: Column(
@@ -1394,12 +1396,6 @@ class _LibraryState extends ConsumerState<_Library> {
             selected: {_jingles},
             onSelectionChanged: (s) => setState(() => _jingles = s.first),
           ),
-          if (busy) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Text('Uploading "$_uploadingTitle"… ${(_progress * 100).round()}%', style: text.bodySmall),
-            const SizedBox(height: 4),
-            LinearProgressIndicator(value: _progress),
-          ],
           const SizedBox(height: AppSpacing.sm),
           Expanded(
             child: asyncLibrary.when(
@@ -1417,7 +1413,7 @@ class _LibraryState extends ConsumerState<_Library> {
                           ),
                           const SizedBox(height: AppSpacing.sm),
                           FilledButton.icon(
-                            onPressed: busy ? null : _upload,
+                            onPressed: _upload,
                             icon: const Icon(Icons.upload_outlined),
                             label: Text(_jingles ? 'Upload a jingle' : 'Upload audio'),
                           ),
@@ -1428,6 +1424,7 @@ class _LibraryState extends ConsumerState<_Library> {
                       itemCount: items.length,
                       itemBuilder: (context, index) {
                         final MediaServerItem item = items[index];
+                        final MediaUpload? upload = uploads[item.id];
                         return _OrderRow(
                           key: ValueKey(item.id),
                           leadWidth: 30,
@@ -1437,8 +1434,11 @@ class _LibraryState extends ConsumerState<_Library> {
                             color: item.isReady ? _accent : _muted,
                           ),
                           title: item.title,
+                          subtitle: item.isReady && upload == null
+                              ? null
+                              : mediaUploadLine(item, upload) ?? 'Processing…',
                           detail: !item.isReady
-                              ? 'Processing…'
+                              ? ''
                               : [
                                   _duration(item.durationSeconds),
                                   if (!_jingles && item.speechCleanup) 'Speech cleanup',
@@ -1446,7 +1446,9 @@ class _LibraryState extends ConsumerState<_Library> {
                           trailing: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              if (!_jingles && deskRunning)
+                              if (upload?.phase == MediaUploadPhase.paused)
+                                ResumeUploadButton(upload: upload!, color: _accent),
+                              if (!_jingles && deskRunning && item.isReady)
                                 IconButton(
                                   visualDensity: VisualDensity.compact,
                                   tooltip: 'Play "${item.title}" on the desk',
@@ -1455,7 +1457,7 @@ class _LibraryState extends ConsumerState<_Library> {
                                       ? () => ref.read(radioDeskControllerProvider.notifier).playOnDesk(item)
                                       : null,
                                 ),
-                              if (!_jingles) ...[
+                              if (!_jingles && item.isReady) ...[
                                 IconButton(
                                   visualDensity: VisualDensity.compact,
                                   tooltip: 'Play next',

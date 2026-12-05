@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theming/app_spacing.dart';
 import '../../core/widgets/admin_confirm_dialog.dart';
+import '../../features/live_church/data/datasources/media_upload.dart';
 import '../../features/live_church/domain/entities/tv_channel.dart';
 import '../../features/live_church/presentation/providers/media_server_provider.dart';
 import 'admin_desktop_toast.dart';
 import 'admin_field.dart';
 import 'admin_form_dialog.dart';
+import 'media_upload_status.dart';
 
 /// What a media item is for, in the admin's words.
 const Map<String, String> mediaTypeLabels = {
@@ -34,6 +36,7 @@ String mediaErrorMessage(Object error) {
     if (error.response == null) return "Couldn't reach the media server.";
   }
   if (error is StateError) return error.message;
+  if (error is MediaUploadPaused || error is MediaUploadCancelled) return error.toString();
   return 'Something went wrong. Please try again.';
 }
 
@@ -342,6 +345,8 @@ class _ReplaceProgressDialogState extends ConsumerState<_ReplaceProgressDialog> 
   @override
   Widget build(BuildContext context) {
     final TextTheme text = Theme.of(context).textTheme;
+    final bool waiting =
+        ref.watch(mediaUploadsProvider.select((u) => u[widget.item.id]?.phase)) == MediaUploadPhase.waiting;
     return AlertDialog(
       title: Text('Replacing "${widget.item.title}"'),
       content: SizedBox(
@@ -356,17 +361,17 @@ class _ReplaceProgressDialogState extends ConsumerState<_ReplaceProgressDialog> 
               style: text.bodyMedium,
             ),
             const SizedBox(height: AppSpacing.lg),
-            LinearProgressIndicator(value: _error == null ? _progress : null),
+            LinearProgressIndicator(value: _error == null && !waiting ? _progress : null),
             const SizedBox(height: AppSpacing.sm),
             Text(
-              _error ?? '${(_progress * 100).round()}%',
+              _error ?? (waiting ? 'Waiting for the uploads ahead of it…' : '${(_progress * 100).round()}%'),
               style: text.bodySmall?.copyWith(color: _error == null ? null : Theme.of(context).colorScheme.error),
             ),
           ],
         ),
       ),
       actions: [
-        if (_error != null) TextButton(onPressed: _upload, child: const Text('Try again')),
+        if (_error != null) TextButton(onPressed: _upload, child: const Text('Resume')),
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
           child: Text(_error == null ? 'Keep uploading in the background' : 'Close'),
