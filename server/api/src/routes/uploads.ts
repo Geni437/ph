@@ -8,6 +8,7 @@ import { config, uploadsDir, filesDir } from '../config.js';
 import { getMediaItem, markMediaItemReady } from '../db/media_items.js';
 import { enqueueTranscode, needsTranscode } from '../transcode.js';
 import { pool } from '../db/pool.js';
+import { removeUpload, sweepStorage } from '../storage_sweep.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -43,6 +44,21 @@ const tusServer = new TusServer({
     }
     return {};
   },
+  // Every chunk and status check: an upload whose media item has been deleted
+  // in the admin app is removed and refused, so a client still sending it
+  // can't bring the file back.
+  onIncomingRequest: async (req, uploadId) => {
+    if (req.method === 'POST') return;
+    let mediaItemId: string | null | undefined;
+    try {
+      mediaItemId = (await tusServer.datastore.getUpload(uploadId)).metadata?.mediaItemId;
+    } catch {
+      return; // unknown upload: tus answers 404/410 itself
+    }
+    if (mediaItemId && UUID_RE.test(mediaItemId) && (await getMediaItem(mediaItemId))) return;
+    await removeUpload(uploadId);
+    throw { status_code: 404, body: 'The media item of this upload was deleted\n' };
+  },
 });
 
 tusServer.on(EVENTS.POST_FINISH, async (_req, _res, upload) => {
@@ -50,6 +66,11 @@ tusServer.on(EVENTS.POST_FINISH, async (_req, _res, upload) => {
   if (!mediaItemId) return;
 
   const uploadedPath = join(uploadsDir, upload.id);
+  // Deleted while its last chunk was arriving: nothing of it may stay.
+  if (!(await getMediaItem(mediaItemId))) {
+    await removeUpload(upload.id);
+    return;
+  }
   const originalName = upload.metadata?.filename ?? upload.id;
   const extMatch = /\.[a-zA-Z0-9]+$/.exec(originalName);
   const ext = extMatch ? extMatch[0] : '';
@@ -63,8 +84,8 @@ tusServer.on(EVENTS.POST_FINISH, async (_req, _res, upload) => {
   const finalPath = join(filesDir, fileName);
 
   await rename(uploadedPath, finalPath);
-  // tus also writes a `${id}.json` metadata sidecar next to the upload —
-  // left behind in uploadsDir intentionally, harmless, useful for debugging.
+  // tus's `${id}.json` record of the upload is no longer needed.
+  await removeUpload(upload.id);
   const { size } = await stat(finalPath);
 
   if (previousPath) {
@@ -82,12 +103,22 @@ tusServer.on(EVENTS.POST_FINISH, async (_req, _res, upload) => {
     fileSizeBytes: size,
     mimeType: upload.metadata?.filetype ?? 'application/octet-stream',
   });
-  if (item && needsTranscode(item.content_type)) await enqueueTranscode(mediaItemId, finalPath);
+  if (!item) {
+    // Deleted between the check above and now.
+    await rm(finalPath, { force: true }).catch(() => {});
+    return;
+  }
+  if (needsTranscode(item.content_type)) await enqueueTranscode(mediaItemId, finalPath);
 });
 
-/** Deletes expired partial uploads and fails the media items they belonged to. */
+/** Deletes expired partial uploads and fails the media items they belonged
+ *  to, then everything in storage that no media item points at. */
 export async function sweepAbandonedUploads(): Promise<void> {
   const removed = await tusServer.cleanUpExpiredUploads();
+  const orphans = await sweepStorage();
+  if (orphans.uploads > 0 || orphans.files > 0) {
+    console.log(`[uploads] removed ${orphans.uploads} upload(s) and ${orphans.files} file(s) of deleted items`);
+  }
   const { rowCount } = await pool.query(
     `update media_items set status = 'failed', updated_at = now()
      where status = 'processing' and file_path is null

@@ -12,6 +12,7 @@ import {
   setMediaOrder,
   updateMediaItem,
 } from '../db/media_items.js';
+import { removeUploadsFor } from '../storage_sweep.js';
 
 // Mirrors media_items' content_type check constraint (db/init/001, 002, 003, 006) —
 // validated here too so a bad value fails with a 400, not a raw Postgres
@@ -98,12 +99,14 @@ export async function mediaRoutes(app: FastifyInstance) {
     if (!UUID_RE.test(request.params.id)) return reply.code(404).send({ error: 'not found' });
     const item = await deleteMediaItem(request.params.id);
     if (!item) return reply.code(404).send({ error: 'not found' });
+    // An upload still running for it is stopped too (its next chunk is refused).
+    await removeUploadsFor(item.id);
     try {
       await removeStoredFiles(item.id, item.file_path);
     } catch (error) {
       // The row is gone either way; a file still open (e.g. airing right now)
-      // is left for the next restart's sweep rather than failing the delete.
-      request.log.warn({ err: error, id: item.id }, 'media file not removed');
+      // is removed by the storage sweep once it is free.
+      request.log.warn({ err: error, id: item.id }, 'media file not removed yet');
     }
     return reply.code(204).send();
   });

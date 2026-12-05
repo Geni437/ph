@@ -54,5 +54,6 @@ app.listen({ port: config.port, host: '0.0.0.0' }, (err) => {
   resumeTranscodes().catch((error) => app.log.error(error, 'resuming transcodes failed'));
   const sweep = () => sweepAbandonedUploads().catch((error) => app.log.error(error, 'upload sweep failed'));
   void sweep();
-  setInterval(sweep, 60 * 60 * 1000).unref();
+  // Often enough that a file the radio held when it was deleted goes soon after.
+  setInterval(sweep, Number(process.env.UPLOAD_SWEEP_INTERVAL_MS ?? 5 * 60 * 1000)).unref();
 });
