@@ -52,6 +52,8 @@ interface Pick {
 }
 
 const channel = new Channel();
+// Elapsed times here are on performance.now(), which Windows time sync can't
+// move (see channel.ts monoNow).
 const failedUntil = new Map<string, number>();
 let rotationIndex = 0;
 let current: (Pick & { airedAt: Date; plannedEnd: Date; startedMs: number }) | null = null;
@@ -59,11 +61,11 @@ let upNext: { title: string; startsAt: string; isLive: boolean } | null = null;
 
 function markFailed(mediaItemId: string, reason: unknown): void {
   console.error(`[radio] skipping media item ${mediaItemId} for 10 minutes:`, reason);
-  failedUntil.set(mediaItemId, Date.now() + FAILED_RETRY_MS);
+  failedUntil.set(mediaItemId, performance.now() + FAILED_RETRY_MS);
 }
 
 async function lengthOf(track: Track): Promise<number | null> {
-  if ((failedUntil.get(track.mediaItemId) ?? 0) > Date.now()) return null;
+  if ((failedUntil.get(track.mediaItemId) ?? 0) > performance.now()) return null;
   try {
     const info = await probe(track.absolutePath);
     if (!(info.durationSeconds > 0) || !info.hasAudio) throw new Error('no audio or unknown duration');
@@ -231,7 +233,7 @@ async function runStation(): Promise<never> {
     current = {
       ...pick,
       airedAt: airAt,
-      startedMs: Date.now(),
+      startedMs: performance.now(),
       plannedEnd: new Date(airAt.getTime() + (Number.isFinite(pick.segment.maxSeconds) ? pick.segment.maxSeconds * 1000 : 864e5)),
     };
     upcomingTitle()
@@ -246,11 +248,11 @@ async function runStation(): Promise<never> {
       .catch((error) => console.error('[radio] saveNow failed', error));
     const span = Number.isFinite(pick.segment.maxSeconds) ? `${pick.segment.maxSeconds.toFixed(1)}s` : 'until it ends';
     console.log(`[radio] ${pick.kind}: ${pick.title || '(silence)'} (${span}, from ${pick.segment.seekSeconds.toFixed(1)}s)`);
-    const startedMs = Date.now();
+    const startedMs = performance.now();
     const result = await channel.play(pick.segment);
     if (!result.ok && pick.mediaItemId) markFailed(pick.mediaItemId, 'ffmpeg failed while playing');
     // A live source that drops straight away mustn't spin the loop.
-    if (pick.segment.live && Date.now() - startedMs < 1000) await new Promise((r) => setTimeout(r, 1000));
+    if (pick.segment.live && performance.now() - startedMs < 1000) await new Promise((r) => setTimeout(r, 1000));
     // A live source that ended by itself: ask the relay afresh rather than
     // trust the last check (the presenter may have just stopped). When the
     // watcher cut it, it has just checked.
@@ -268,7 +270,7 @@ async function watchLive(): Promise<void> {
   if (
     (current.kind === 'live' || current.kind === 'studio') &&
     live === current.source &&
-    Date.now() - current.startedMs > LIVE_SETTLE_MS &&
+    performance.now() - current.startedMs > LIVE_SETTLE_MS &&
     channel.lagSeconds > LIVE_MAX_LAG_S
   ) {
     // The source delivers slower than real time: rejoin at its live edge

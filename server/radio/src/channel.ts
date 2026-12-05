@@ -128,6 +128,12 @@ function feederArgs(segment: Segment, offsetSeconds: number): string[] {
   return args;
 }
 
+/** Milliseconds on a clock that only moves forward at real speed. The station
+ * is timed on it, never on the PC's wall clock: Windows time sync can move
+ * that by hours (after a long power cut with a flat CMOS battery), and a
+ * timeline that followed it forward would hold the stream back as long. */
+const monoNow = (): number => performance.now();
+
 export class Channel {
   private sink: ChildProcess | null = null;
   private feeder: ChildProcess | null = null;
@@ -136,7 +142,7 @@ export class Channel {
   private readonly cutFeeders = new WeakSet<ChildProcess>();
   /** Seconds of audio the sink has sent to the relay (its -progress out_time). */
   private sentSeconds = 0;
-  /** The wall-clock time (ms) at which the sink's timeline began: the smallest
+  /** When (monotonic ms, [monoNow]) the sink's timeline began: the smallest
    * "now - sent" it has reported. Its -re pacing never runs ahead of real
    * time, so the smallest value is when it was on time. */
   private origin = Infinity;
@@ -170,7 +176,7 @@ export class Channel {
       const last = times.at(-1);
       if (last) {
         this.sentSeconds = Number(last[1]) / 1e6;
-        this.origin = Math.min(this.origin, Date.now() - this.sentSeconds * 1000);
+        this.origin = Math.min(this.origin, monoNow() - this.sentSeconds * 1000);
       }
     });
     sink.stdin!.on('error', () => {});
@@ -198,7 +204,7 @@ export class Channel {
   /** How far the station's output is behind real time, in seconds (0 when on time). */
   get lagSeconds(): number {
     if (!Number.isFinite(this.origin)) return 0;
-    return Math.max(0, (Date.now() - this.origin) / 1000 - this.sentSeconds);
+    return Math.max(0, (monoNow() - this.origin) / 1000 - this.sentSeconds);
   }
 
   get connected(): boolean {
@@ -211,7 +217,8 @@ export class Channel {
 
   /** When the next feeder's first sound goes out, on the station's own clock. */
   airTime(): Date {
-    return new Date(this.t0 === 0 ? Date.now() : this.t0 + this.offset * 1000);
+    // Measured on the monotonic clock, dated by the wall clock as it is now.
+    return new Date(Date.now() + (this.t0 === 0 ? 0 : this.t0 + this.offset * 1000 - monoNow()));
   }
 
   /** Ends the current feeder early: 'q' flushes cleanly, a kill after [graceMs] is the fallback. */
@@ -240,7 +247,7 @@ export class Channel {
     // feeder starts at the present. Listeners hear a short gap instead of a
     // delay that keeps growing.
     if (Number.isFinite(this.origin)) {
-      const nowS = (Date.now() - this.origin) / 1000;
+      const nowS = (monoNow() - this.origin) / 1000;
       if (nowS - this.offset > REANCHOR_AFTER_S) {
         console.log(`[radio] ${(nowS - this.offset).toFixed(2)} s behind real time, catching up`);
         this.offset = Math.ceil(nowS / FRAME_S) * FRAME_S;
@@ -267,7 +274,7 @@ export class Channel {
           else if (line && !/^[a-z0-9_]+=/.test(line)) console.log(`[radio:feeder] ${segment.label}: ${redact(line)}`);
         }
       });
-      if (this.t0 === 0) feeder.stdout!.once('data', () => { this.t0 = Date.now(); });
+      if (this.t0 === 0) feeder.stdout!.once('data', () => { this.t0 = monoNow(); });
       feeder.stdout!.pipe(sink.stdin!, { end: false });
 
       feeder.on('close', (code, signal) => {

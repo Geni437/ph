@@ -105,6 +105,11 @@ function feederArgs(segment: Segment, offsetSeconds: number): string[] {
   return args;
 }
 
+/** Milliseconds on a clock that only moves forward at real speed. The channel
+ * is timed on it, never on the PC's wall clock, which Windows time sync can
+ * move by hours (after a long power cut with a flat CMOS battery). */
+const monoNow = (): number => performance.now();
+
 export class Channel {
   private sink: ChildProcess | null = null;
   private feeder: ChildProcess | null = null;
@@ -157,7 +162,8 @@ export class Channel {
    * are made against this, not Date.now(), because feeders run ahead. */
   airTime(): Date {
     // Before the first feeder has delivered anything, its first frame is "now".
-    return new Date(this.t0 === 0 ? Date.now() : this.t0 + this.offset * 1000);
+    // Measured on the monotonic clock, dated by the wall clock as it is now.
+    return new Date(Date.now() + (this.t0 === 0 ? 0 : this.t0 + this.offset * 1000 - monoNow()));
   }
 
   /** Ends the current programme early. 'q' makes FFmpeg flush its encoder and
@@ -198,7 +204,7 @@ export class Channel {
       });
       // The sink's -re clock starts at its first input, not at spawn; airTime()
       // must count from the same moment or every decision is off by the startup delay.
-      if (this.t0 === 0) feeder.stdout!.once('data', () => { this.t0 = Date.now(); });
+      if (this.t0 === 0) feeder.stdout!.once('data', () => { this.t0 = monoNow(); });
       feeder.stdout!.pipe(sink.stdin!, { end: false });
 
       // 'close', not 'exit': it fires only after stdout has drained into the

@@ -45,11 +45,11 @@ let upNext: { title: string; startsAt: string } | null = null;
 
 function markFailed(mediaItemId: string, reason: unknown): void {
   console.error(`[tv] skipping media item ${mediaItemId} for 10 minutes:`, reason);
-  failedUntil.set(mediaItemId, Date.now() + FAILED_RETRY_MS);
+  failedUntil.set(mediaItemId, performance.now() + FAILED_RETRY_MS);
 }
 
 async function inspect(programme: Programme): Promise<ProbeResult | null> {
-  if ((failedUntil.get(programme.mediaItemId) ?? 0) > Date.now()) return null;
+  if ((failedUntil.get(programme.mediaItemId) ?? 0) > performance.now()) return null;
   try {
     const info = await probe(programme.absolutePath);
     if (!(info.durationSeconds > 0) || (!info.hasVideo && !info.hasAudio)) {
