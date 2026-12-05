@@ -36,7 +36,15 @@ String mediaErrorMessage(Object error) {
     if (error.response == null) return "Couldn't reach the media server.";
   }
   if (error is StateError) return error.message;
-  if (error is MediaUploadPaused || error is MediaUploadCancelled) return error.toString();
+  if (error is MediaUploadPaused) {
+    final Object cause = error.cause;
+    // A refused token isn't fixed by waiting for a better connection.
+    if (cause is DioException && (cause.response?.statusCode == 401 || cause.response?.statusCode == 403)) {
+      return 'Upload paused. ${mediaErrorMessage(cause)}';
+    }
+    return error.toString();
+  }
+  if (error is MediaUploadCancelled) return error.toString();
   return 'Something went wrong. Please try again.';
 }
 
