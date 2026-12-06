@@ -36,6 +36,38 @@ ThemeData controlRoomTheme(ThemeData base) {
     ),
     iconTheme: const IconThemeData(color: AppColors.studioMuted),
     dividerColor: AppColors.studioLine,
+    // The light theme's segmented buttons drew unselected labels dark-on-dark
+    // here ("This week", "Jingles", "This date only" vanished).
+    segmentedButtonTheme: SegmentedButtonThemeData(
+      style: ButtonStyle(
+        visualDensity: VisualDensity.compact,
+        textStyle: WidgetStatePropertyAll(
+          (base.textTheme.labelLarge ?? const TextStyle()).copyWith(fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? AppColors.railAccent : AppColors.studioInk,
+        ),
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected) ? const Color(0xFF34401F) : AppColors.studioPanel,
+        ),
+        side: const WidgetStatePropertyAll(BorderSide(color: AppColors.studioLine)),
+      ),
+    ),
+    chipTheme: base.chipTheme.copyWith(
+      backgroundColor: AppColors.studioPanel,
+      selectedColor: const Color(0xFF34401F),
+      side: const BorderSide(color: AppColors.studioLine),
+      labelStyle: (base.textTheme.labelLarge ?? const TextStyle()).copyWith(
+        color: AppColors.studioInk,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+      ),
+      secondaryLabelStyle: (base.textTheme.labelLarge ?? const TextStyle()).copyWith(
+        color: AppColors.railAccent,
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
     inputDecorationTheme: const InputDecorationTheme(
       isDense: true,
       filled: true,

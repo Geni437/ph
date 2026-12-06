@@ -720,6 +720,9 @@ class MediaServerRemoteDataSource {
   /// A still of what the TV channel is airing, refreshed by the server every few seconds.
   String get tvSnapshotUrl => '$_baseUrl/api/tv/snapshot.jpg';
 
+  /// A picture from inside an uploaded video (none for audio).
+  String thumbnailUrl(String mediaItemId) => '$_baseUrl/api/media/$mediaItemId/thumbnail.jpg';
+
   Future<RadioScheduleEntry> createRadioScheduleEntry({
     required String title,
     required bool isLive,

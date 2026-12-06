@@ -13,24 +13,26 @@ enum GuideChannel {
   final String number;
 }
 
-const int minutesPerDay = 24 * 60;
+const int secondsPerDay = 24 * 60 * 60;
 
-/// A length the guide draws when a file hasn't been measured yet.
-const int unknownLengthMinutes = 30;
+/// A length the guide uses when a file hasn't been measured yet.
+const int unknownLengthSeconds = 30 * 60;
 
-/// One programme as drawn on a day's timeline.
+/// One programme as drawn on a day's timeline. Times are in seconds, so a
+/// 3:43 song is placed and followed exactly, with no rounding gaps.
 class GuideBlock {
   const GuideBlock({
     required this.id,
     required this.channel,
     required this.title,
-    required this.startMinute,
-    required this.lengthMinutes,
+    required this.startSecond,
+    required this.lengthSeconds,
     required this.lengthKnown,
     required this.weekly,
+    this.mediaItemId,
     this.detail,
     this.isLive = false,
-    this.cutAtMinute,
+    this.cutAtSecond,
     this.dayOfWeek,
     this.airDate,
   });
@@ -38,16 +40,17 @@ class GuideBlock {
   final String id;
   final GuideChannel channel;
   final String title;
+  final String? mediaItemId;
 
-  /// The recording's own name when it differs from [title], or "Live".
+  /// The recording's own name when it differs from [title].
   final String? detail;
 
-  /// Minutes after midnight of the day shown; negative when it began the
+  /// Seconds after midnight of the day shown; negative when it began the
   /// evening before and runs past midnight.
-  final int startMinute;
-  final int lengthMinutes;
+  final int startSecond;
+  final int lengthSeconds;
 
-  /// False until the server has measured the file; drawn at [unknownLengthMinutes].
+  /// False until the server has measured the file.
   final bool lengthKnown;
 
   /// A radio live slot (a presenter or the service), resizable.
@@ -55,28 +58,29 @@ class GuideBlock {
   final bool weekly;
 
   /// Where the next programme's start cuts this one off, if before its end.
-  final int? cutAtMinute;
+  final int? cutAtSecond;
   final int? dayOfWeek;
   final String? airDate;
 
-  int get endMinute => startMinute + lengthMinutes;
+  int get endSecond => startSecond + lengthSeconds;
 
   /// Where it actually stops airing.
-  int get airedEndMinute => cutAtMinute ?? endMinute;
+  int get airedEndSecond => cutAtSecond ?? endSecond;
 
-  bool isOnAirAt(int minute) => minute >= startMinute && minute < airedEndMinute;
+  bool isOnAirAt(int second) => second >= startSecond && second < airedEndSecond;
 
-  GuideBlock copyWith({int? startMinute, int? lengthMinutes, int? cutAtMinute, bool clearCut = false}) => GuideBlock(
+  GuideBlock copyWith({int? startSecond, int? lengthSeconds, int? cutAtSecond}) => GuideBlock(
     id: id,
     channel: channel,
     title: title,
+    mediaItemId: mediaItemId,
     detail: detail,
-    startMinute: startMinute ?? this.startMinute,
-    lengthMinutes: lengthMinutes ?? this.lengthMinutes,
+    startSecond: startSecond ?? this.startSecond,
+    lengthSeconds: lengthSeconds ?? this.lengthSeconds,
     lengthKnown: lengthKnown,
     isLive: isLive,
     weekly: weekly,
-    cutAtMinute: clearCut ? null : (cutAtMinute ?? this.cutAtMinute),
+    cutAtSecond: cutAtSecond ?? this.cutAtSecond,
     dayOfWeek: dayOfWeek,
     airDate: airDate,
   );
@@ -84,38 +88,37 @@ class GuideBlock {
 
 String ymd(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-int _minutesOf(String hhmmss) {
-  final List<String> parts = hhmmss.split(':');
-  return int.parse(parts[0]) * 60 + int.parse(parts[1]);
+int _secondsOf(String hhmmss) {
+  final List<String> p = hhmmss.split(':');
+  return int.parse(p[0]) * 3600 + int.parse(p[1]) * 60 + (p.length > 2 ? int.parse(p[2].split('.').first) : 0);
 }
 
 bool _airsOn(DateTime day, int? dayOfWeek, String? airDate) =>
     airDate != null ? airDate == ymd(day) : dayOfWeek == day.weekday % 7;
 
-GuideBlock _tvBlock(TvScheduleEntry e, int dayShift) {
-  final int? seconds = e.durationSeconds;
-  return GuideBlock(
-    id: e.id,
-    channel: GuideChannel.tv,
-    title: e.title,
-    startMinute: _minutesOf(e.startTime) + dayShift,
-    lengthMinutes: seconds == null ? unknownLengthMinutes : (seconds / 60).ceil().clamp(1, minutesPerDay),
-    lengthKnown: seconds != null,
-    weekly: e.airDate == null,
-    dayOfWeek: e.dayOfWeek,
-    airDate: e.airDate,
-  );
-}
+GuideBlock _tvBlock(TvScheduleEntry e, int shift) => GuideBlock(
+  id: e.id,
+  channel: GuideChannel.tv,
+  title: e.title,
+  mediaItemId: e.mediaItemId,
+  startSecond: _secondsOf(e.startTime) + shift,
+  lengthSeconds: (e.durationSeconds ?? unknownLengthSeconds).clamp(1, secondsPerDay),
+  lengthKnown: e.durationSeconds != null,
+  weekly: e.airDate == null,
+  dayOfWeek: e.dayOfWeek,
+  airDate: e.airDate,
+);
 
-GuideBlock _radioBlock(RadioScheduleEntry e, int dayShift) {
+GuideBlock _radioBlock(RadioScheduleEntry e, int shift) {
   final Duration? length = e.length;
   return GuideBlock(
     id: e.id,
     channel: GuideChannel.radio,
     title: e.title,
-    detail: e.isLive ? 'Live' : (e.mediaTitle != null && e.mediaTitle != e.title ? e.mediaTitle : null),
-    startMinute: e.startMinutes + dayShift,
-    lengthMinutes: length == null ? unknownLengthMinutes : length.inMinutes.clamp(1, minutesPerDay),
+    mediaItemId: e.mediaItemId,
+    detail: !e.isLive && e.mediaTitle != null && e.mediaTitle != e.title ? e.mediaTitle : null,
+    startSecond: _secondsOf(e.startTime) + shift,
+    lengthSeconds: (length?.inSeconds ?? unknownLengthSeconds).clamp(1, secondsPerDay),
     lengthKnown: length != null,
     isLive: e.isLive,
     weekly: e.airDate == null,
@@ -140,8 +143,8 @@ List<GuideBlock> blocksForDay(
     for (final TvScheduleEntry e in tv) {
       if (_airsOn(day, e.dayOfWeek, e.airDate)) blocks.add(_tvBlock(e, 0));
       if (_airsOn(previous, e.dayOfWeek, e.airDate)) {
-        final GuideBlock b = _tvBlock(e, -minutesPerDay);
-        if (b.endMinute > 0) blocks.add(b);
+        final GuideBlock b = _tvBlock(e, -secondsPerDay);
+        if (b.endSecond > 0) blocks.add(b);
       }
     }
   } else {
@@ -149,60 +152,82 @@ List<GuideBlock> blocksForDay(
       final String? date = e.airDate == null ? null : ymd(e.airDate!);
       if (_airsOn(day, e.dayOfWeek, date)) blocks.add(_radioBlock(e, 0));
       if (_airsOn(previous, e.dayOfWeek, date)) {
-        final GuideBlock b = _radioBlock(e, -minutesPerDay);
-        if (b.endMinute > 0) blocks.add(b);
+        final GuideBlock b = _radioBlock(e, -secondsPerDay);
+        if (b.endSecond > 0) blocks.add(b);
       }
     }
   }
-  blocks.sort((a, b) => a.startMinute.compareTo(b.startMinute));
+  blocks.sort((a, b) => a.startSecond.compareTo(b.startSecond));
   // On the radio a live slot only labels the time; it doesn't stop a
   // recording. Everything else is cut by the next programme's start.
   for (int i = 0; i < blocks.length - 1; i++) {
     final GuideBlock next = blocks[i + 1];
-    if (next.startMinute < blocks[i].endMinute && !(channel == GuideChannel.radio && next.isLive)) {
-      blocks[i] = blocks[i].copyWith(cutAtMinute: next.startMinute);
+    if (next.startSecond < blocks[i].endSecond && !(channel == GuideChannel.radio && next.isLive)) {
+      blocks[i] = blocks[i].copyWith(cutAtSecond: next.startSecond);
     }
   }
   return blocks;
 }
 
-/// Where a drop at [rawMinute] lands: on a 5-minute grid, or straight after
-/// (or before) a neighbour when within [magnet] minutes of its edge, so
-/// programmes follow each other without gaps or overlaps. [ignoreId] is the
-/// block being moved.
-int snapStart(
-  int rawMinute,
-  int lengthMinutes,
+/// Where a drop at [rawSecond] lands, never overlapping anything:
+///  1. within [magnetSeconds] of a neighbour's edge it joins that edge
+///     (straight after it, or ending where it starts);
+///  2. otherwise on a whole minute;
+///  3. if that spot is taken, it goes straight after whatever is there, and
+///     after the next one too if it still doesn't fit, so dropping files one
+///     after another lines them up end to end.
+/// [ignoreId] is the block being moved. Null when nothing fits before midnight.
+int? placeStart(
+  int rawSecond,
+  int lengthSeconds,
   List<GuideBlock> blocks, {
   String? ignoreId,
-  int grid = 5,
-  int magnet = 10,
+  int magnetSeconds = 300,
 }) {
-  int best = (rawMinute / grid).round() * grid;
-  int bestDistance = magnet + 1;
-  for (final GuideBlock b in blocks) {
-    if (b.id == ignoreId) continue;
-    for (final int candidate in [b.airedEndMinute, b.startMinute - lengthMinutes]) {
-      final int distance = (candidate - rawMinute).abs();
-      if (distance <= magnet && distance < bestDistance) {
-        best = candidate;
-        bestDistance = distance;
+  final List<GuideBlock> others = blocks.where((b) => b.id != ignoreId).toList()
+    ..sort((a, b) => a.startSecond.compareTo(b.startSecond));
+  int start = (rawSecond / 60).round() * 60;
+  int best = magnetSeconds + 1;
+  for (final GuideBlock b in others) {
+    for (final int candidate in [b.endSecond, b.startSecond - lengthSeconds]) {
+      final int distance = (candidate - rawSecond).abs();
+      if (distance <= magnetSeconds && distance < best) {
+        start = candidate;
+        best = distance;
       }
     }
   }
-  return best.clamp(0, minutesPerDay - grid);
+  start = start.clamp(0, secondsPerDay - 1);
+  // Push past anything it would overlap.
+  for (int guard = 0; guard < others.length + 1; guard++) {
+    final GuideBlock? clash = others
+        .where((b) => start < b.endSecond && start + lengthSeconds > b.startSecond)
+        .fold<GuideBlock?>(null, (a, b) => a == null || b.endSecond > a.endSecond ? b : a);
+    if (clash == null) break;
+    start = clash.endSecond;
+  }
+  return start >= secondsPerDay ? null : start;
 }
 
-/// `HH:MM` for a minute of the day.
-String hhmm(int minute) {
-  final int m = ((minute % minutesPerDay) + minutesPerDay) % minutesPerDay;
-  return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+/// `HH:MM` for a second of the day.
+String hhmm(int second) {
+  final int s = ((second % secondsPerDay) + secondsPerDay) % secondsPerDay;
+  return '${(s ~/ 3600).toString().padLeft(2, '0')}:${((s % 3600) ~/ 60).toString().padLeft(2, '0')}';
 }
 
-/// A length in words: "45 min", "1 h 30 min".
-String lengthWords(int minutes) {
-  if (minutes < 60) return '$minutes min';
-  final int h = minutes ~/ 60;
-  final int m = minutes % 60;
-  return m == 0 ? '$h h' : '$h h $m min';
+/// `HH:MM:SS`, what the schedule stores.
+String hhmmss(int second) {
+  final int s = ((second % secondsPerDay) + secondsPerDay) % secondsPerDay;
+  return '${hhmm(s)}:${(s % 60).toString().padLeft(2, '0')}';
+}
+
+/// A clock time with seconds only when they aren't zero: "19:55", "19:58:43".
+String clockTime(int second) => second % 60 == 0 ? hhmm(second) : hhmmss(second);
+
+/// A file's length the way players show it: "3:43", "42:00", "1:05:00".
+String duration(int seconds) {
+  final int h = seconds ~/ 3600;
+  final int m = (seconds % 3600) ~/ 60;
+  final String ss = (seconds % 60).toString().padLeft(2, '0');
+  return h > 0 ? '$h:${m.toString().padLeft(2, '0')}:$ss' : '$m:$ss';
 }

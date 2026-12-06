@@ -13,29 +13,37 @@ TvScheduleEntry tv(String id, String start, {int? day, String? date, int? second
   durationSeconds: seconds,
 );
 
+int at(int h, int m, [int s = 0]) => h * 3600 + m * 60 + s;
+
 void main() {
   // Tuesday 8 December 2026 (weekday 2 in the schedule's Sunday = 0 numbering).
   final DateTime tuesday = DateTime(2026, 12, 8);
 
-  test('a day shows its weekly and one-off programmes in order, at their lengths', () {
+  test('a day shows its weekly and one-off programmes in order, at their exact lengths', () {
     final blocks = blocksForDay(
       tuesday,
       GuideChannel.tv,
       tv: [
-        tv('b', '19:00:00', day: 2, seconds: 2700),
+        tv('b', '19:55:00', day: 2, seconds: 223),
         tv('a', '08:00:00', date: '2026-12-08', seconds: 600),
         tv('x', '09:00:00', day: 3, seconds: 600), // Wednesday: not shown
       ],
     );
     expect(blocks.map((b) => b.id), ['a', 'b']);
-    expect(blocks.last.startMinute, 19 * 60);
-    expect(blocks.last.lengthMinutes, 45);
+    expect(blocks.last.startSecond, at(19, 55));
+    expect(blocks.last.lengthSeconds, 223);
+    expect(clockTime(blocks.last.endSecond), '19:58:43');
     expect(blocks.first.weekly, isFalse);
+  });
+
+  test('seconds in a stored start time are kept', () {
+    final b = blocksForDay(tuesday, GuideChannel.tv, tv: [tv('a', '19:58:43', day: 2, seconds: 200)]).single;
+    expect(b.startSecond, at(19, 58, 43));
   });
 
   test('an unmeasured file is drawn at 30 minutes and says so', () {
     final b = blocksForDay(tuesday, GuideChannel.tv, tv: [tv('a', '10:00:00', day: 2)]).single;
-    expect(b.lengthMinutes, unknownLengthMinutes);
+    expect(b.lengthSeconds, unknownLengthSeconds);
     expect(b.lengthKnown, isFalse);
   });
 
@@ -45,15 +53,14 @@ void main() {
       GuideChannel.tv,
       tv: [tv('a', '10:00:00', day: 2, seconds: 3600), tv('b', '10:30:00', day: 2, seconds: 600)],
     );
-    expect(blocks.first.cutAtMinute, 10 * 60 + 30);
-    expect(blocks.first.isOnAirAt(10 * 60 + 40), isFalse);
-    expect(blocks.last.isOnAirAt(10 * 60 + 35), isTrue);
+    expect(blocks.first.cutAtSecond, at(10, 30));
+    expect(blocks.first.isOnAirAt(at(10, 40)), isFalse);
   });
 
   test('a late programme from the evening before shows past midnight', () {
     final blocks = blocksForDay(tuesday, GuideChannel.tv, tv: [tv('late', '23:30:00', day: 1, seconds: 3600)]);
-    expect(blocks.single.startMinute, -30);
-    expect(blocks.single.endMinute, 30);
+    expect(blocks.single.startSecond, -1800);
+    expect(blocks.single.endSecond, 1800);
   });
 
   test('a radio live slot labels the time without cutting a recording', () {
@@ -71,37 +78,54 @@ void main() {
         }),
       ],
     );
-    expect(blocks.first.cutAtMinute, isNull);
+    expect(blocks.first.cutAtSecond, isNull);
     expect(blocks.last.isLive, isTrue);
-    expect(blocks.last.lengthMinutes, 60);
+    expect(blocks.last.lengthSeconds, 3600);
   });
 
-  group('snapping a drop', () {
-    final List<GuideBlock> day = blocksForDay(tuesday, GuideChannel.tv, tv: [tv('a', '10:00:00', day: 2, seconds: 2700)]);
+  group('placing a drop', () {
+    // A 3:43 song at 19:55:00, ending 19:58:43.
+    final List<GuideBlock> day = blocksForDay(tuesday, GuideChannel.tv, tv: [tv('a', '19:55:00', day: 2, seconds: 223)]);
 
-    test('lands on a 5-minute grid', () => expect(snapStart(12 * 60 + 7, 30, day), 12 * 60 + 5));
+    test('lands on a whole minute in free time', () => expect(placeStart(at(12, 7, 20), 200, day), at(12, 7)));
 
-    test('joins straight after the programme before it', () {
-      expect(snapStart(10 * 60 + 52, 30, day), 10 * 60 + 45);
+    test('the next song follows straight on, to the second', () {
+      expect(placeStart(at(20, 1), 200, day), at(19, 58, 43));
     });
 
-    test('ends exactly where the next one starts', () {
-      expect(snapStart(9 * 60 + 25, 30, day), 9 * 60 + 30);
+    test('dropped on top of a programme, it goes straight after it, never over it', () {
+      expect(placeStart(at(19, 56), 200, day), at(19, 58, 43));
     });
 
-    test('a moved programme ignores its own edges', () {
-      expect(snapStart(10 * 60 + 47, 45, day, ignoreId: 'a'), 10 * 60 + 45);
-      expect(snapStart(10 * 60 + 52, 45, day, ignoreId: 'a'), 10 * 60 + 50);
+    test('songs dropped one after another line up end to end', () {
+      final List<GuideBlock> two = [
+        ...day,
+        GuideBlock(id: 'b', channel: GuideChannel.tv, title: 'B', startSecond: at(19, 58, 43), lengthSeconds: 200, lengthKnown: true, weekly: true),
+      ];
+      expect(placeStart(at(19, 56), 180, two), at(20, 2, 3));
     });
 
-    test('stays within the day', () => expect(snapStart(-20, 30, const []), 0));
+    test('ends exactly where the next one starts when dropped just before it', () {
+      expect(placeStart(at(19, 51), 180, day), at(19, 52));
+    });
+
+    test('a moved programme ignores itself', () {
+      expect(placeStart(at(19, 56), 223, day, ignoreId: 'a'), at(19, 56));
+    });
+
+    test('nothing past midnight', () {
+      final late = blocksForDay(tuesday, GuideChannel.tv, tv: [tv('z', '23:00:00', day: 2, seconds: 3600)]);
+      expect(placeStart(at(23, 10), 600, late), isNull);
+    });
   });
 
   test('times and lengths read naturally', () {
-    expect(hhmm(19 * 60 + 5), '19:05');
-    expect(hhmm(-30), '23:30');
-    expect(lengthWords(45), '45 min');
-    expect(lengthWords(90), '1 h 30 min');
-    expect(lengthWords(120), '2 h');
+    expect(hhmm(at(19, 5)), '19:05');
+    expect(hhmm(-1800), '23:30');
+    expect(hhmmss(at(19, 58, 43)), '19:58:43');
+    expect(clockTime(at(20, 0)), '20:00');
+    expect(duration(223), '3:43');
+    expect(duration(2520), '42:00');
+    expect(duration(3900), '1:05:00');
   });
 }

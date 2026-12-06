@@ -35,9 +35,11 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
   @override
   Future<List<TvScheduleEntry>> listTvSchedule() async => [
     TvScheduleEntry.fromJson({'id': 'tv1', 'media_item_id': 'm1', 'title': 'Morning worship', 'start_time': '08:00:00', 'day_of_week': 2, 'duration_seconds': 3600}),
-    TvScheduleEntry.fromJson({'id': 'tv2', 'media_item_id': 'm2', 'title': 'Sunday sermon: Faith that moves', 'start_time': '18:30:00', 'day_of_week': 2, 'duration_seconds': 3300}),
-    TvScheduleEntry.fromJson({'id': 'tv3', 'media_item_id': 'm3', 'title': 'Youth night replay', 'start_time': '19:15:00', 'day_of_week': 2, 'duration_seconds': 2700}),
-    TvScheduleEntry.fromJson({'id': 'tv4', 'media_item_id': 'm4', 'title': 'Christmas carols', 'start_time': '20:30:00', 'air_date': '2026-12-08'}),
+    TvScheduleEntry.fromJson({'id': 'tv2', 'media_item_id': 'm2', 'title': 'Sunday sermon: Faith that moves', 'start_time': '18:30:00', 'day_of_week': 2, 'duration_seconds': 2820}),
+    TvScheduleEntry.fromJson({'id': 'tv3', 'media_item_id': 'm3', 'title': '11 Years of Stomach Pain: Testimony', 'start_time': '19:17:00', 'day_of_week': 2, 'duration_seconds': 223}),
+    TvScheduleEntry.fromJson({'id': 'tv4', 'media_item_id': 'm4', 'title': 'All Night Highlight Session', 'start_time': '19:20:43', 'day_of_week': 2, 'duration_seconds': 200}),
+    TvScheduleEntry.fromJson({'id': 'tv5', 'media_item_id': 'm5', 'title': 'Youth night replay', 'start_time': '19:24:03', 'day_of_week': 2, 'duration_seconds': 2700}),
+    TvScheduleEntry.fromJson({'id': 'tv6', 'media_item_id': 'm6', 'title': 'Christmas carols', 'start_time': '20:30:00', 'air_date': '2026-12-08'}),
   ];
 
   @override
@@ -50,6 +52,7 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
   Future<List<MediaServerItem>> listMediaItems() async => [
     MediaServerItem.fromJson({'id': 'm1', 'title': 'Morning worship', 'content_type': 'other', 'status': 'ready', 'duration_seconds': 3600}),
     MediaServerItem.fromJson({'id': 'm5', 'title': 'Bible study: Romans 8', 'content_type': 'other', 'status': 'ready', 'duration_seconds': 2520}),
+    MediaServerItem.fromJson({'id': 'm8', 'title': 'THE WEEK OF GOOD NEWS – a very long video title copied straight from the original upload', 'content_type': 'other', 'status': 'ready', 'duration_seconds': 223}),
     MediaServerItem.fromJson({'id': 'm6', 'title': 'Church announcements loop', 'content_type': 'tv_filler', 'status': 'ready', 'duration_seconds': 300}),
     MediaServerItem.fromJson({'id': 'm7', 'title': 'Choir rehearsal', 'content_type': 'other', 'status': 'processing'}),
     MediaServerItem.fromJson({'id': 'a1', 'title': 'Faith series part 3', 'content_type': 'radio_track', 'status': 'ready', 'duration_seconds': 3600}),
@@ -110,32 +113,38 @@ void main() {
     return server;
   }
 
-  testWidgets('shows both channels with each programme at its time and length', (tester) async {
+  testWidgets('shows both channels with each programme at its exact time and length', (tester) async {
     await pump(tester);
-    expect(find.text('Awaken TV'), findsOneWidget);
-    expect(find.text('Awaken Radio'), findsOneWidget);
-    expect(find.text('Youth night replay'), findsWidgets);
-    expect(find.textContaining('19:15–20:00'), findsOneWidget);
-    expect(find.text('LIVE'), findsOneWidget);
-    // The sermon runs to 19:25 but the next programme starts at 19:15.
-    expect(find.textContaining('18:30–19:15'), findsOneWidget);
+    expect(find.text('Awaken TV'), findsWidgets);
+    expect(find.text('Awaken Radio'), findsWidgets);
+    // The running order lists the evening to the second.
+    expect(find.text('19:17 – 19:20:43'), findsOneWidget);
+    expect(find.text('3:43'), findsWidgets);
+    // The sermon runs to 19:17 but is followed straight on; no overlap left.
+    expect(find.text('18:30 – 19:17'), findsOneWidget);
   });
 
-  testWidgets('dragging a file onto the TV row schedules it every Tuesday at the drop time', (tester) async {
-    final server = await pump(tester);
-    final Finder file = find.text('Bible study: Romans 8');
-    final Finder tvRow = find.text('Youth night replay').first;
-    final TestGesture gesture = await tester.startGesture(tester.getCenter(file));
+  Future<void> dragFile(WidgetTester tester, String file, Offset target) async {
+    final TestGesture gesture = await tester.startGesture(tester.getCenter(find.text(file).last));
     await tester.pump(const Duration(milliseconds: 50));
-    // Over the TV row, just after 20:00 (snaps to the end of "Youth night replay").
-    final Offset target = tester.getTopLeft(tvRow) + const Offset(260, 10);
     await gesture.moveTo(target);
     await tester.pump(const Duration(milliseconds: 50));
-    await gesture.moveTo(target + const Offset(2, 0));
+    await gesture.moveTo(target + const Offset(1, 0));
     await tester.pump(const Duration(milliseconds: 50));
     await gesture.up();
     await tester.pump(const Duration(milliseconds: 200));
-    expect(server.calls.where((c) => c.startsWith('createTv:m5:')), hasLength(1));
+  }
+
+  testWidgets('a file dropped on top of programmes lands straight after them, every Tuesday', (tester) async {
+    final server = await pump(tester);
+    // Drop onto the middle of the short songs: it must not overlap. The
+    // 42-minute file doesn't fit before the 20:30 carols (half an hour, length
+    // not measured yet), so it goes straight after them.
+    final Offset row = tester.getCenter(find.byTooltip(RegExp('All Night Highlight Session')).first);
+    await dragFile(tester, 'Bible study: Romans 8', row);
+    expect(server.calls.single, startsWith('createTv:m5:'));
+    final String start = server.calls.single.split(':').sublist(2, 5).join(':');
+    expect(start, '21:00:00');
     expect(server.calls.single, endsWith(':2:null'));
   });
 
@@ -143,44 +152,40 @@ void main() {
     final server = await pump(tester);
     await tester.tap(find.text('Radio'));
     await tester.pump(const Duration(milliseconds: 100));
-    final TestGesture gesture = await tester.startGesture(tester.getCenter(find.text('Faith series part 3').last));
-    await tester.pump(const Duration(milliseconds: 50));
-    await gesture.moveTo(tester.getTopLeft(find.text('Youth night replay').first) + const Offset(260, 10));
-    await tester.pump(const Duration(milliseconds: 50));
-    await gesture.up();
-    await tester.pump(const Duration(milliseconds: 200));
+    await dragFile(tester, 'Faith series part 3', tester.getCenter(find.byTooltip(RegExp('Youth night replay')).first));
     expect(server.calls, isEmpty);
   });
 
   testWidgets('selecting a programme shows its times and can take it off', (tester) async {
     final server = await pump(tester);
-    await tester.tap(find.text('Morning worship').first, warnIfMissed: false);
+    await tester.tap(find.text('19:24:03 – 20:09:03'));
     await tester.pump();
-    // Scrolled to the evening; select the evening programme instead.
-    await tester.tap(find.text('Youth night replay').first);
-    await tester.pump();
-    expect(find.text('19:15 – 20:00'), findsOneWidget);
+    expect(find.text('Youth night replay'), findsWidgets);
+    expect(find.text('PREVIEW'), findsOneWidget);
     await tester.tap(find.text('Take off'));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Take off'));
+    await tester.tap(find.widgetWithText(TextButton, 'Take off').last);
     await tester.pumpAndSettle();
-    expect(server.calls, contains('deleteTv:tv3'));
+    expect(server.calls, contains('deleteTv:tv5'));
   });
 
   testWidgets('screenshot', (tester) async {
     await tester.runAsync(_loadFonts);
-    await pump(tester);
-    await tester.tap(find.text('Youth night replay').first);
-    await tester.pump(const Duration(milliseconds: 300));
     final String dir = '${Directory.systemTemp.path}/guide_shots';
     Directory(dir).createSync(recursive: true);
-    final RenderRepaintBoundary boundary = tester.renderObject(find.byType(RepaintBoundary).first);
-    await tester.runAsync(() async {
-      final ui.Image image = await boundary.toImage();
-      final ByteData? png = await image.toByteData(format: ui.ImageByteFormat.png);
-      File('$dir/guide.png').writeAsBytesSync(png!.buffer.asUint8List());
-    });
+    for (final Size size in const [Size(1600, 900), Size(1280, 720)]) {
+      await pump(tester, size: size);
+      await tester.tap(find.text('19:24:03 – 20:09:03'));
+      await tester.pump(const Duration(milliseconds: 300));
+      final RenderRepaintBoundary boundary = tester.renderObject(find.byType(RepaintBoundary).first);
+      await tester.runAsync(() async {
+        final ui.Image image = await boundary.toImage();
+        final ByteData? png = await image.toByteData(format: ui.ImageByteFormat.png);
+        File('$dir/guide_${size.width.toInt()}.png').writeAsBytesSync(png!.buffer.asUint8List());
+      });
+      await tester.pumpWidget(const SizedBox());
+    }
     // ignore: avoid_print
-    print('screenshot: $dir/guide.png');
+    print('screenshots: $dir');
   });
 }
