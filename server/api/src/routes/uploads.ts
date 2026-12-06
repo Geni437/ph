@@ -8,6 +8,7 @@ import { config, uploadsDir, filesDir } from '../config.js';
 import { getMediaItem, markMediaItemReady } from '../db/media_items.js';
 import { enqueueTranscode, needsTranscode } from '../transcode.js';
 import { pool } from '../db/pool.js';
+import { recordDuration } from '../durations.js';
 import { removeUpload, sweepStorage } from '../storage_sweep.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -108,6 +109,7 @@ tusServer.on(EVENTS.POST_FINISH, async (_req, _res, upload) => {
     await rm(finalPath, { force: true }).catch(() => {});
     return;
   }
+  await recordDuration(mediaItemId, finalPath);
   if (needsTranscode(item.content_type)) await enqueueTranscode(mediaItemId, finalPath);
 });
 

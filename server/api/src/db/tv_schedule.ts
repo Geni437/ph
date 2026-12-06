@@ -42,3 +42,22 @@ export async function deleteTvScheduleEntry(id: string): Promise<boolean> {
   const { rowCount } = await pool.query(`delete from tv_schedule where id = $1`, [id]);
   return (rowCount ?? 0) > 0;
 }
+
+/** Moves an entry: a new start time, and/or a new day (weekly) or date (once). */
+export async function updateTvScheduleEntry(
+  id: string,
+  input: { dayOfWeek?: number | null; airDate?: string | null; startTime?: string },
+): Promise<TvScheduleEntry | null> {
+  const moveDay = input.dayOfWeek !== undefined || input.airDate !== undefined;
+  const { rowCount } = await pool.query(
+    `update tv_schedule set
+       day_of_week = case when $2::boolean then $3::smallint else day_of_week end,
+       air_date = case when $2::boolean then $4::date else air_date end,
+       start_time = coalesce($5::time, start_time)
+     where id = $1`,
+    [id, moveDay, input.dayOfWeek ?? null, input.airDate ?? null, input.startTime ?? null],
+  );
+  if (!rowCount) return null;
+  const { rows } = await pool.query<TvScheduleEntry>(`${SELECT} where s.id = $1`, [id]);
+  return rows[0] ?? null;
+}

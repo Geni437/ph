@@ -12,7 +12,9 @@ import {
   removeFromRadioQueue,
   setFollowStudio,
   setRadioQueueOrder,
+  updateRadioScheduleEntry,
 } from '../db/radio.js';
+import { validateMove, type MoveBody } from './schedule_move.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
@@ -85,6 +87,27 @@ export async function radioRoutes(app: FastifyInstance) {
     });
     return reply.code(201).send(entry);
   });
+
+  // Moving (or, for a live slot, resizing) a programme in the guide.
+  app.patch<{ Params: { id: string }; Body: MoveBody & { durationMinutes?: number } }>(
+    '/api/radio/schedule/:id',
+    async (request, reply) => {
+      if (rejectUnlessAuthorized(request, reply)) return;
+      if (!UUID_RE.test(request.params.id)) return reply.code(404).send({ error: 'not found' });
+      const body = request.body ?? {};
+      const minutes = body.durationMinutes;
+      if (minutes !== undefined && !(Number.isInteger(minutes) && minutes >= 1 && minutes <= 1440)) {
+        return reply.code(400).send({ error: 'durationMinutes must be 1-1440' });
+      }
+      const error = minutes !== undefined && body.startTime === undefined && body.dayOfWeek == null && body.airDate == null
+        ? null
+        : validateMove(body);
+      if (error) return reply.code(400).send({ error });
+      const entry = await updateRadioScheduleEntry(request.params.id, body);
+      if (!entry) return reply.code(404).send({ error: 'not found' });
+      return entry;
+    },
+  );
 
   app.delete<{ Params: { id: string } }>('/api/radio/schedule/:id', async (request, reply) => {
     if (rejectUnlessAuthorized(request, reply)) return;

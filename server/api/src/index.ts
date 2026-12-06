@@ -6,10 +6,12 @@ import { mediaRoutes } from './routes/media.js';
 import { sweepAbandonedUploads, uploadRoutes } from './routes/uploads.js';
 import { tvRoutes } from './routes/tv.js';
 import { radioRoutes } from './routes/radio.js';
+import { snapshotRoutes } from './routes/snapshot.js';
 import { liveRoutes } from './routes/live.js';
 import { attachLiveIngest } from './live_ingest.js';
 import { pool } from './db/pool.js';
 import { resumeTranscodes } from './transcode.js';
+import { backfillDurations } from './durations.js';
 
 const app = Fastify({ logger: true });
 
@@ -37,6 +39,7 @@ await app.register(uploadRoutes);
 await app.register(mediaRoutes);
 await app.register(tvRoutes);
 await app.register(radioRoutes);
+await app.register(snapshotRoutes);
 await app.register(liveRoutes);
 
 app.get('/health', async () => {
@@ -52,6 +55,7 @@ app.listen({ port: config.port, host: '0.0.0.0' }, (err) => {
     process.exit(1);
   }
   resumeTranscodes().catch((error) => app.log.error(error, 'resuming transcodes failed'));
+  backfillDurations().catch((error) => app.log.error(error, 'measuring durations failed'));
   const sweep = () => sweepAbandonedUploads().catch((error) => app.log.error(error, 'upload sweep failed'));
   void sweep();
   // Often enough that a file the radio held when it was deleted goes soon after.

@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { rejectUnlessAuthorized } from '../auth.js';
 import { getMediaItem } from '../db/media_items.js';
-import { createTvScheduleEntry, deleteTvScheduleEntry, listTvSchedule } from '../db/tv_schedule.js';
+import { createTvScheduleEntry, deleteTvScheduleEntry, listTvSchedule, updateTvScheduleEntry } from '../db/tv_schedule.js';
+import { validateMove, type MoveBody } from './schedule_move.js';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d(:[0-5]\d)?$/;
@@ -55,6 +56,18 @@ export async function tvRoutes(app: FastifyInstance) {
       startTime: body.startTime!,
     });
     return reply.code(201).send(entry);
+  });
+
+  // Moving a programme in the guide: a new start, and/or another day or date.
+  app.patch<{ Params: { id: string }; Body: MoveBody }>('/api/tv/schedule/:id', async (request, reply) => {
+    if (rejectUnlessAuthorized(request, reply)) return;
+    if (!UUID_RE.test(request.params.id)) return reply.code(404).send({ error: 'not found' });
+    const body = request.body ?? {};
+    const error = validateMove(body);
+    if (error) return reply.code(400).send({ error });
+    const entry = await updateTvScheduleEntry(request.params.id, body);
+    if (!entry) return reply.code(404).send({ error: 'not found' });
+    return entry;
   });
 
   app.delete<{ Params: { id: string } }>('/api/tv/schedule/:id', async (request, reply) => {

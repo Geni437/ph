@@ -118,3 +118,23 @@ export async function setRadioQueueOrder(ids: string[]): Promise<void> {
     [ids],
   );
 }
+
+/** Moves or resizes a programme entry. */
+export async function updateRadioScheduleEntry(
+  id: string,
+  input: { dayOfWeek?: number | null; airDate?: string | null; startTime?: string; durationMinutes?: number },
+): Promise<RadioScheduleEntry | null> {
+  const moveDay = input.dayOfWeek !== undefined || input.airDate !== undefined;
+  const { rowCount } = await pool.query(
+    `update radio_schedule set
+       day_of_week = case when $2::boolean then $3::smallint else day_of_week end,
+       air_date = case when $2::boolean then $4::date else air_date end,
+       start_time = coalesce($5::time, start_time),
+       duration_minutes = coalesce($6::integer, duration_minutes)
+     where id = $1`,
+    [id, moveDay, input.dayOfWeek ?? null, input.airDate ?? null, input.startTime ?? null, input.durationMinutes ?? null],
+  );
+  if (!rowCount) return null;
+  const { rows } = await pool.query<RadioScheduleEntry>(`${SELECT} where s.id = $1`, [id]);
+  return rows[0] ?? null;
+}
