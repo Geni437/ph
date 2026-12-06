@@ -69,14 +69,14 @@ export async function mediaRoutes(app: FastifyInstance) {
       if (speechCleanup !== undefined && typeof speechCleanup !== 'boolean') {
         return reply.code(400).send({ error: 'speechCleanup must be true or false' });
       }
-      if (title !== undefined && (typeof title !== 'string' || !title.trim() || title.length > 200)) {
-        return reply.code(400).send({ error: 'title must be 1-200 characters' });
+      if (title !== undefined && (typeof title !== 'string' || !title.trim())) {
+        return reply.code(400).send({ error: 'title is required' });
       }
       if (contentType !== undefined && !VALID_CONTENT_TYPES.includes(contentType)) {
         return reply.code(400).send({ error: `contentType must be one of: ${VALID_CONTENT_TYPES.join(', ')}` });
       }
       const item = await updateMediaItem(request.params.id, {
-        title: title?.trim(),
+        title: title?.trim().slice(0, 500),
         description: description === undefined ? undefined : description?.trim() || null,
         contentType,
         speechCleanup,

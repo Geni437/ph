@@ -94,6 +94,8 @@ tusServer.on(EVENTS.POST_FINISH, async (_req, _res, upload) => {
       `update media_items set duration_seconds = null, transcode_status = null where id = $1`,
       [mediaItemId],
     );
+    // A replaced file gets a fresh picture in the guide.
+    await rm(join(filesDir, mediaItemId, 'thumb.jpg'), { force: true }).catch(() => {});
     if (previousPath !== `files/${fileName}`) {
       await rm(join(config.mediaStorageDir, previousPath), { force: true }).catch(() => {});
     }

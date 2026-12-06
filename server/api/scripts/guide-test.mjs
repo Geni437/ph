@@ -57,6 +57,17 @@ const t0 = Date.now();
 await call('GET', '/api/tv/snapshot.jpg');
 check(Date.now() - t0 < 500, 'repeat requests share the cached still');
 
+const thumb = await call('GET', `/api/media/${item.id}/thumbnail.jpg`);
+check(thumb.status === 200 && thumb.body[0] === 0xff && thumb.body[1] === 0xd8, 'serves a picture from inside a video file', `(${thumb.body.length} bytes)`);
+const t1 = Date.now();
+const again = await call('GET', `/api/media/${item.id}/thumbnail.jpg`);
+check(again.status === 200 && Date.now() - t1 < 300, 'keeps the picture after the first time');
+const long = 'A very long sermon title copied from the video name, '.repeat(6).trim();
+const radioLong = await call('POST', '/api/radio/schedule', { title: long, isLive: true, durationMinutes: 30, dayOfWeek: 3, startTime: '07:00' });
+check(radioLong.status === 201 && radioLong.body.title === long, 'accepts a long programme title', `(${long.length} characters)`);
+const renamed = await call('PATCH', `/api/media/${item.id}`, { title: long });
+check(renamed.status === 200, 'accepts a long file title');
+
 await pool.end();
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exit(failures ? 1 : 0);

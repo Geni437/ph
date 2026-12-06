@@ -42,7 +42,6 @@ function isRealDate(value: string): boolean {
 
 function validate(body: CreateBody): string | null {
   if (typeof body.title !== 'string' || !body.title.trim()) return 'title is required';
-  if (body.title.length > 120) return 'title is too long';
   const isLive = body.isLive === true;
   if (isLive && body.mediaItemId) return 'a live entry has no mediaItemId';
   if (!isLive && (!body.mediaItemId || !UUID_RE.test(body.mediaItemId))) {
@@ -76,7 +75,8 @@ export async function radioRoutes(app: FastifyInstance) {
       return reply.code(400).send({ error: 'mediaItemId does not exist' });
     }
     const entry = await createRadioScheduleEntry({
-      title: body.title!.trim(),
+      // Long file names (sermon and video titles) are kept, never refused.
+      title: body.title!.trim().slice(0, 500),
       description: body.description?.trim() || null,
       mediaItemId: body.isLive ? null : body.mediaItemId!,
       isLive: body.isLive === true,
