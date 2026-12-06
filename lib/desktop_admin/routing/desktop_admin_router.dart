@@ -15,6 +15,7 @@ import '../modules/bible_study/bible_study_desktop_screen.dart';
 import '../modules/church_settings/church_settings_desktop_screen.dart';
 import '../modules/dashboard/dashboard_desktop_screen.dart';
 import '../modules/giving/giving_desktop_screen.dart';
+import '../modules/guide/programme_guide.dart';
 import '../modules/live_tv/live_tv_desktop_screen.dart';
 import '../modules/producer/studio_desktop_screen.dart';
 import '../modules/prophetic_seed/prophetic_seed_desktop_screen.dart';
@@ -121,6 +122,12 @@ GoRouter desktopAdminRouter(Ref ref) {
         path: AdminRoutes.liveStream,
         builder: (context, state) => const DesktopShellScaffold(
           body: LiveTvDesktopScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AdminRoutes.guide,
+        builder: (context, state) => const DesktopShellScaffold(
+          body: ProgrammeGuide(),
         ),
       ),
       GoRoute(

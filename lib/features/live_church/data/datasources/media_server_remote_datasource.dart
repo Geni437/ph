@@ -692,6 +692,34 @@ class MediaServerRemoteDataSource {
   /// A recorded entry plays [mediaItemId]; a live one ([isLive]) marks when a
   /// presenter or the service is expected, for [durationMinutes]. Exactly one
   /// of [dayOfWeek] (weekly, 0 = Sunday) or [airDate] (`YYYY-MM-DD`).
+  /// Moves a TV programme: a new [startTime] (`HH:MM`), and/or a weekday
+  /// ([dayOfWeek], 0 = Sunday) or a single date ([airDate], `YYYY-MM-DD`).
+  Future<void> moveTvScheduleEntry(String id, {String? startTime, int? dayOfWeek, String? airDate}) async {
+    await _dio.patch<void>(
+      '$_baseUrl/api/tv/schedule/$id',
+      data: {'startTime': ?startTime, 'dayOfWeek': ?dayOfWeek, 'airDate': ?airDate},
+      options: Options(headers: _authHeaders),
+    );
+  }
+
+  /// Moves a radio programme, or resizes a live slot ([durationMinutes]).
+  Future<void> moveRadioScheduleEntry(
+    String id, {
+    String? startTime,
+    int? dayOfWeek,
+    String? airDate,
+    int? durationMinutes,
+  }) async {
+    await _dio.patch<void>(
+      '$_baseUrl/api/radio/schedule/$id',
+      data: {'startTime': ?startTime, 'dayOfWeek': ?dayOfWeek, 'airDate': ?airDate, 'durationMinutes': ?durationMinutes},
+      options: Options(headers: _authHeaders),
+    );
+  }
+
+  /// A still of what the TV channel is airing, refreshed by the server every few seconds.
+  String get tvSnapshotUrl => '$_baseUrl/api/tv/snapshot.jpg';
+
   Future<RadioScheduleEntry> createRadioScheduleEntry({
     required String title,
     required bool isLive,

@@ -4,9 +4,11 @@ import 'package:dio/dio.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/config/env.dart';
+import '../../../core/routing/admin_routes.dart';
 import '../../../core/theming/app_colors.dart';
 import '../../../core/theming/app_spacing.dart';
 import '../../../core/widgets/admin_confirm_dialog.dart';
@@ -639,6 +641,11 @@ class _RunningOrderPanelState extends ConsumerState<_RunningOrderPanel> {
           tooltip: 'Add to the programme',
           icon: const Icon(Icons.add),
           onPressed: _addEntry,
+        ),
+        IconButton(
+          tooltip: 'Open the programme guide (drag and drop on a timeline)',
+          icon: const Icon(Icons.view_timeline_outlined),
+          onPressed: () => context.go(AdminRoutes.guide),
         ),
       ],
       child: _week ? const _WeekProgramme() : const _RunningOrder(),

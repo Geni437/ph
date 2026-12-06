@@ -47,6 +47,11 @@ final List<DesktopNavItem> desktopNavItems = [
     route: AdminRoutes.liveStream,
   ),
   const DesktopNavItem(
+    label: 'Programme guide',
+    icon: Icons.view_timeline_outlined,
+    route: AdminRoutes.guide,
+  ),
+  const DesktopNavItem(
     label: 'Radio',
     icon: Icons.radio_outlined,
     route: AdminRoutes.radio,

@@ -25,6 +25,9 @@ abstract final class AdminRoutes {
 
   /// Desktop admin only: the 24/7 radio (on air, going live, programme).
   static const String radio = '/radio';
+
+  /// Desktop admin only: the programme guide (TV and radio on one timeline).
+  static const String guide = '/guide';
   static const String serviceTimeNew = '/live-stream/service-times/new';
   static String serviceTimeEdit(String id) =>
       '/live-stream/service-times/$id';

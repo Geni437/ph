@@ -19,7 +19,7 @@ import '../../widgets/admin_form_dialog.dart';
 import '../../widgets/admin_status_chip.dart';
 import '../dashboard/broadcast_status.dart';
 import '../dashboard/dashboard_desktop_screen.dart' show hhmm, nextServiceAfter, relativeDay, shortDate;
-import 'tv_channel_tab.dart';
+import '../guide/programme_guide.dart';
 
 const List<String> _weekdayLabels = [
   'Sunday',
@@ -58,7 +58,7 @@ class LiveTvDesktopScreen extends StatelessWidget {
             child: TabBarView(
               children: [
                 _LiveStreamTab(),
-                TvChannelTab(),
+                ProgrammeGuide(),
                 _ServiceTimesTab(),
               ],
             ),
