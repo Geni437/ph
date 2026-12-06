@@ -1366,7 +1366,11 @@ class _RunningOrder extends StatelessWidget {
 }
 
 /// The monitor in the corner: the selected programme or file (a picture from
-/// it, or a sound card for audio), else a still of the TV channel on air.
+/// it, or a sound card for audio), else the picture of the programme the
+/// schedule has on air. It never grabs frames from the live channel: each
+/// file's picture is made once on the server and then served from disk, so
+/// the preview costs the server next to nothing and the members' streams
+/// keep it to themselves.
 class _Preview extends ConsumerStatefulWidget {
   const _Preview({required this.picked, required this.tvNow, this.onBackToLive});
 
@@ -1379,23 +1383,6 @@ class _Preview extends ConsumerStatefulWidget {
 }
 
 class _PreviewState extends ConsumerState<_Preview> {
-  Timer? _timer;
-  int _frame = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 6), (_) {
-      if (mounted && widget.picked == null) setState(() => _frame++);
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
   Widget _message(IconData icon, String text) => Center(
     child: Padding(
       padding: const EdgeInsets.all(AppSpacing.md),
@@ -1417,13 +1404,16 @@ class _PreviewState extends ConsumerState<_Preview> {
     final RadioNow? radio = ref.watch(radioNowProvider).value;
     final Widget picture;
     if (picked == null) {
-      picture = Image.network(
-        '${datasource.tvSnapshotUrl}?f=$_frame',
-        fit: BoxFit.cover,
-        gaplessPlayback: true,
-        errorBuilder: (context, error, stack) =>
-            _message(Icons.videocam_off_outlined, 'No picture from the TV channel right now'),
-      );
+      final String? onAirId = widget.tvNow?.mediaItemId;
+      picture = onAirId == null
+          ? _message(Icons.loop, 'Filler between programmes')
+          : Image.network(
+              datasource.thumbnailUrl(onAirId),
+              key: ValueKey(onAirId),
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (context, error, stack) => _message(Icons.movie_outlined, 'No picture in this file'),
+            );
     } else if (picked.audio || picked.mediaItemId == null) {
       picture = _message(Icons.graphic_eq, picked.mediaItemId == null ? 'Live slot' : 'Audio');
     } else {
