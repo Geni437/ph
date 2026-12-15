@@ -12,6 +12,7 @@ import {
   setMediaOrder,
   updateMediaItem,
 } from '../db/media_items.js';
+import { getTvSection, nextOrderInSection } from '../db/tv_sections.js';
 import { removeUploadsFor } from '../storage_sweep.js';
 
 // Mirrors media_items' content_type check constraint (db/init/001, 002, 003, 006) —
@@ -27,11 +28,11 @@ export async function removeStoredFiles(id: string, filePath: string | null): Pr
 }
 
 export async function mediaRoutes(app: FastifyInstance) {
-  app.post<{ Body: { title: string; description?: string; category?: string; contentType?: string; speechCleanup?: boolean } }>(
+  app.post<{ Body: { title: string; description?: string; category?: string; contentType?: string; speechCleanup?: boolean; sectionId?: string } }>(
     '/api/media',
     async (request, reply) => {
       if (rejectUnlessAuthorized(request, reply)) return;
-      const { title, description, category, contentType, speechCleanup } = request.body ?? {};
+      const { title, description, category, contentType, speechCleanup, sectionId } = request.body ?? {};
       if (!title) {
         return reply.code(400).send({ error: 'title is required' });
       }
@@ -42,6 +43,17 @@ export async function mediaRoutes(app: FastifyInstance) {
         return reply.code(400).send({
           error: `contentType must be one of: ${VALID_CONTENT_TYPES.join(', ')}`,
         });
+      }
+      if (sectionId !== undefined) {
+        // An upload into a TV section joins the end of the playlist there.
+        if (typeof sectionId !== 'string' || !UUID_RE.test(sectionId) || !(await getTvSection(sectionId))) {
+          return reply.code(400).send({ error: 'sectionId must be an existing TV section' });
+        }
+        const item = await createMediaItem({
+          title, description, category, contentType: 'tv_filler', speechCleanup,
+          sectionId, sortOrder: await nextOrderInSection(sectionId),
+        });
+        return reply.code(201).send(item);
       }
       const item = await createMediaItem({ title, description, category, contentType, speechCleanup });
       return reply.code(201).send(item);
@@ -60,12 +72,12 @@ export async function mediaRoutes(app: FastifyInstance) {
   });
 
   // Rename, describe, or move to another type (e.g. a radio track becomes TV filler).
-  app.patch<{ Params: { id: string }; Body: { title?: string; description?: string | null; contentType?: string; speechCleanup?: boolean } }>(
+  app.patch<{ Params: { id: string }; Body: { title?: string; description?: string | null; contentType?: string; speechCleanup?: boolean; sectionId?: string } }>(
     '/api/media/:id',
     async (request, reply) => {
       if (rejectUnlessAuthorized(request, reply)) return;
       if (!UUID_RE.test(request.params.id)) return reply.code(404).send({ error: 'not found' });
-      const { title, description, contentType, speechCleanup } = request.body ?? {};
+      const { title, description, contentType, speechCleanup, sectionId } = request.body ?? {};
       if (speechCleanup !== undefined && typeof speechCleanup !== 'boolean') {
         return reply.code(400).send({ error: 'speechCleanup must be true or false' });
       }
@@ -75,11 +87,15 @@ export async function mediaRoutes(app: FastifyInstance) {
       if (contentType !== undefined && !VALID_CONTENT_TYPES.includes(contentType)) {
         return reply.code(400).send({ error: `contentType must be one of: ${VALID_CONTENT_TYPES.join(', ')}` });
       }
+      if (sectionId !== undefined && (typeof sectionId !== 'string' || !UUID_RE.test(sectionId) || !(await getTvSection(sectionId)))) {
+        return reply.code(400).send({ error: 'sectionId must be an existing TV section' });
+      }
       const item = await updateMediaItem(request.params.id, {
         title: title?.trim().slice(0, 500),
         description: description === undefined ? undefined : description?.trim() || null,
-        contentType,
+        contentType: sectionId ? 'tv_filler' : contentType,
         speechCleanup,
+        section: sectionId ? { id: sectionId, sortOrder: await nextOrderInSection(sectionId) } : undefined,
       });
       if (!item) return reply.code(404).send({ error: 'not found' });
       return item;

@@ -23,6 +23,8 @@ export const config = {
   // directly and embedding a secret in a distributed app doesn't protect
   // anything anyway.
   apiAuthToken: process.env.API_AUTH_TOKEN,
+  // The TV service's status port, which works out the playlist plan.
+  tvStatusUrl: process.env.TV_STATUS_URL ?? 'http://127.0.0.1:8004',
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 5 * 1024 * 1024 * 1024), // 5GB
   // Uploaded videos are re-encoded to a low-bitrate HLS ladder (transcode.ts).
   ffmpegPath: process.env.FFMPEG_PATH ?? 'ffmpeg',

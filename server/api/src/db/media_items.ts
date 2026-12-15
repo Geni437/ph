@@ -17,6 +17,8 @@ export interface MediaItem {
   transcode_status: 'pending' | 'processing' | 'ready' | 'failed' | 'skipped' | null;
   /** The radio cleans up the voice when it plays this item (never for music). */
   speech_cleanup: boolean;
+  /** The TV playlist section, for 'tv_filler' videos. */
+  section_id: string | null;
   created_at: string;
   updated_at: string;
   published_at: string | null;
@@ -31,14 +33,17 @@ export async function createMediaItem(input: {
   category?: string;
   contentType?: string;
   speechCleanup?: boolean;
+  /** Joins the end of this TV playlist section (as 'tv_filler'). */
+  sectionId?: string;
+  sortOrder?: number;
 }): Promise<MediaItem> {
   const contentType = input.contentType ?? 'sermon';
   const speechCleanup = input.speechCleanup ?? SPEECH_BY_DEFAULT.includes(contentType);
   const { rows } = await pool.query<MediaItem>(
-    `insert into media_items (title, description, category, content_type, status, speech_cleanup)
-     values ($1, $2, $3, $4, 'processing', $5)
+    `insert into media_items (title, description, category, content_type, status, speech_cleanup, section_id, sort_order)
+     values ($1, $2, $3, $4, 'processing', $5, $6, $7)
      returning *`,
-    [input.title, input.description ?? null, input.category ?? null, contentType, speechCleanup],
+    [input.title, input.description ?? null, input.category ?? null, contentType, speechCleanup, input.sectionId ?? null, input.sortOrder ?? null],
   );
   return rows[0];
 }
@@ -72,7 +77,14 @@ export async function getMediaItem(id: string): Promise<MediaItem | null> {
 
 export async function updateMediaItem(
   id: string,
-  input: { title?: string; description?: string | null; contentType?: string; speechCleanup?: boolean },
+  input: {
+    title?: string;
+    description?: string | null;
+    contentType?: string;
+    speechCleanup?: boolean;
+    /** Moves it to the end of this section (and makes it 'tv_filler'). */
+    section?: { id: string; sortOrder: number };
+  },
 ): Promise<MediaItem | null> {
   const { rows } = await pool.query<MediaItem>(
     `update media_items
@@ -80,10 +92,14 @@ export async function updateMediaItem(
          description = case when $3::boolean then $4 else description end,
          content_type = coalesce($5, content_type),
          speech_cleanup = coalesce($6, speech_cleanup),
+         section_id = case when $7::uuid is not null then $7::uuid
+                           when coalesce($5, content_type) <> 'tv_filler' then null
+                           else section_id end,
+         sort_order = case when $7::uuid is not null then $8 else sort_order end,
          updated_at = now()
      where id = $1
      returning *`,
-    [id, input.title ?? null, input.description !== undefined, input.description ?? null, input.contentType ?? null, input.speechCleanup ?? null],
+    [id, input.title ?? null, input.description !== undefined, input.description ?? null, input.contentType ?? null, input.speechCleanup ?? null, input.section?.id ?? null, input.section?.sortOrder ?? null],
   );
   return rows[0] ?? null;
 }
