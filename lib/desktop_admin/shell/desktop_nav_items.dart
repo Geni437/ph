@@ -84,6 +84,12 @@ final List<DesktopNavItem> desktopNavItems = [
     route: AdminRoutes.prayer,
   ),
   const DesktopNavItem(
+    section: 'Community',
+    label: 'Events',
+    icon: Icons.event_outlined,
+    route: AdminRoutes.events,
+  ),
+  const DesktopNavItem(
     section: 'People & giving',
     label: 'Users',
     icon: Icons.people_outline,

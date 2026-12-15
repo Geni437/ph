@@ -397,6 +397,8 @@ class _DetailState extends ConsumerState<_Detail> {
               ),
               if (answered)
                 OutlinedButton(
+                  // The shared theme makes outlined buttons full width (phone forms).
+                  style: OutlinedButton.styleFrom(minimumSize: const Size(0, 40)),
                   onPressed: () =>
                       widget.run(() => repo.setStatus(r.id, PrayerStatus.pending), done: 'Moved back to pending'),
                   child: const Text('Move back to pending'),

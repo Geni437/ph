@@ -52,6 +52,9 @@ abstract final class AdminRoutes {
   /// Community → Prayer requests.
   static const String prayer = '/prayer';
 
+  /// Community → Events.
+  static const String events = '/events';
+
   static const String users = '/users';
 
   static const String reports = '/reports';
