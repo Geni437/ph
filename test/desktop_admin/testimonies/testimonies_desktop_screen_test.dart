@@ -141,7 +141,7 @@ void main() {
     final int events = desktopNavItems.indexWhere((n) => n.label == 'Events');
     final int testimonies = desktopNavItems.indexWhere((n) => n.label == 'Testimonies');
     expect(testimonies, events + 1);
-    expect(desktopNavItems[testimonies].section, 'Community');
+    expect(desktopNavItems[testimonies].section, isNull);
     expect(desktopNavItems[testimonies].route, AdminRoutes.testimonies);
   });
 

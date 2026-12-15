@@ -223,7 +223,9 @@ void main() {
     final int prayer = desktopNavItems.indexWhere((n) => n.label == 'Prayer');
     final int events = desktopNavItems.indexWhere((n) => n.label == 'Events');
     expect(events, prayer + 1);
-    expect(desktopNavItems[events].section, 'Community');
+    // Prayer starts the Community group; Events sits inside it.
+    expect(desktopNavItems[prayer].section, 'Community');
+    expect(desktopNavItems[events].section, isNull);
     expect(desktopNavItems[events].route, AdminRoutes.events);
   });
 
