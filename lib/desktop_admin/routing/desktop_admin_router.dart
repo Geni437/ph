@@ -19,6 +19,7 @@ import '../modules/guide/programme_guide.dart';
 import '../modules/live_tv/live_tv_desktop_screen.dart';
 import '../modules/producer/studio_desktop_screen.dart';
 import '../modules/events/events_desktop_screen.dart';
+import '../modules/testimonies/testimonies_desktop_screen.dart';
 import '../modules/prayer/prayer_desktop_screen.dart';
 import '../modules/prophetic_seed/prophetic_seed_desktop_screen.dart';
 import '../modules/radio/radio_desktop_screen.dart';
@@ -124,6 +125,12 @@ GoRouter desktopAdminRouter(Ref ref) {
         path: AdminRoutes.events,
         builder: (context, state) => const DesktopShellScaffold(
           body: EventsDesktopScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AdminRoutes.testimonies,
+        builder: (context, state) => const DesktopShellScaffold(
+          body: TestimoniesDesktopScreen(),
         ),
       ),
       GoRoute(
