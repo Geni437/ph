@@ -655,8 +655,8 @@ class MediaServerRemoteDataSource {
   Future<List<PlaylistBlock>> fetchTvPlan(DateTime day) async {
     final String ymd =
         '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
-    final response = await _dio.get<List<dynamic>>('$_baseUrl/api/tv/plan', queryParameters: {'day': ymd});
-    return [for (final Object? b in response.data ?? const []) PlaylistBlock.fromJson(b! as Map<String, dynamic>)];
+    final response = await _dio.get<Map<String, dynamic>>('$_baseUrl/api/tv/plan', queryParameters: {'day': ymd});
+    return PlaylistBlock.listFromCompact(response.data ?? const {});
   }
 
   Future<MediaUsage> mediaUsage(String id) async {

@@ -89,8 +89,8 @@ const UNKNOWN_LENGTH_S = 30 * 60;
  * before that Sunday to 8 days after it, each running its length or until the
  * next one starts.
  */
-export async function loadWeekWindow(at: Date): Promise<{ weekStartMs: number; busy: Busy[] }> {
-  const { rows } = await pool.query<{ week_start: Date; starts_at: Date; duration_seconds: number | null }>(
+export async function loadWeekWindow(at: Date): Promise<{ weekStartMs: number; weekEndMs: number; busy: Busy[] }> {
+  const { rows } = await pool.query<{ week_start: Date; week_end: Date; starts_at: Date; duration_seconds: number | null }>(
     `with tz as (select coalesce($2::text, current_setting('TimeZone')) as name),
      week as (
        select (($1::timestamptz at time zone tz.name)::date
@@ -101,6 +101,7 @@ export async function loadWeekWindow(at: Date): Promise<{ weekStartMs: number; b
        select d::date as day from week, generate_series(week.sunday - 1, week.sunday + 8, interval '1 day') d
      )
      select (week.sunday::timestamp at time zone tz.name) as week_start,
+            ((week.sunday + 7)::timestamp at time zone tz.name) as week_end,
             (days.day + s.start_time) at time zone tz.name as starts_at,
             m.duration_seconds
      from week cross join tz
@@ -113,6 +114,7 @@ export async function loadWeekWindow(at: Date): Promise<{ weekStartMs: number; b
     [at.toISOString(), config.timezone],
   );
   const weekStartMs = new Date(rows[0].week_start).getTime();
+  const weekEndMs = new Date(rows[0].week_end).getTime();
   const starts = rows.filter((r) => r.starts_at !== null);
   const busy = starts.map((r, i) => {
     const startMs = new Date(r.starts_at).getTime();
@@ -120,7 +122,7 @@ export async function loadWeekWindow(at: Date): Promise<{ weekStartMs: number; b
     const next = starts[i + 1];
     return { startMs, endMs: next ? Math.min(ownEnd, new Date(next.starts_at).getTime()) : ownEnd };
   });
-  return { weekStartMs, busy };
+  return { weekStartMs, weekEndMs, busy };
 }
 
 /** The local day [00:00, next 00:00) of a YYYY-MM-DD date, as instants. */

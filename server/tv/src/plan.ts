@@ -41,7 +41,7 @@ function merge(busy: Busy[]): Busy[] {
  * playlist starts at its first item) through the free time between [busy]
  * spans. An item that doesn't fit before a programme is cut there, and the
  * next item plays after it. Blocks are returned whole, not clipped to the
- * window.
+ * window. Nothing runs past [weekEndMs]: the next week starts at the top.
  */
 export function planPlaylist(
   weekStartMs: number,
@@ -49,15 +49,16 @@ export function planPlaylist(
   items: PlaylistItem[],
   fromMs: number,
   toMs: number,
+  weekEndMs = Infinity,
 ): PlanBlock[] {
   const playable = items.filter((i) => i.durationSeconds > 0);
   if (playable.length === 0 || toMs <= fromMs) return [];
-  const spans = merge(busy);
+  const spans = merge(Number.isFinite(weekEndMs) ? [...busy, { startMs: weekEndMs, endMs: Infinity }] : busy);
   const blocks: PlanBlock[] = [];
   let cursor = weekStartMs;
   let index = 0;
   let span = 0;
-  while (cursor < toMs) {
+  while (cursor < toMs && cursor < weekEndMs) {
     // Skip programmes already behind the cursor, then out of one in progress.
     while (span < spans.length && spans[span].endMs <= cursor) span++;
     if (span < spans.length && spans[span].startMs <= cursor) {

@@ -100,6 +100,26 @@ class PlaylistBlock {
     endsAt: DateTime.parse(json['endsAt'] as String).toLocal(),
   );
 
+  /// The server's compact plan: each video once (`items`), then
+  /// `[item index, start ms, end ms]` per airing (`blocks`).
+  static List<PlaylistBlock> listFromCompact(Map<String, dynamic> json) {
+    final List<Map<String, dynamic>> items = [
+      for (final Object? i in json['items'] as List<dynamic>? ?? const []) i! as Map<String, dynamic>,
+    ];
+    return [
+      for (final Object? b in json['blocks'] as List<dynamic>? ?? const [])
+        if (b case [final num i, final num start, final num end] when i.toInt() < items.length)
+          PlaylistBlock(
+            mediaItemId: items[i.toInt()]['mediaItemId'] as String,
+            title: items[i.toInt()]['title'] as String,
+            sectionId: items[i.toInt()]['sectionId'] as String?,
+            sectionName: items[i.toInt()]['sectionName'] as String?,
+            startsAt: DateTime.fromMillisecondsSinceEpoch(start.toInt()),
+            endsAt: DateTime.fromMillisecondsSinceEpoch(end.toInt()),
+          ),
+    ];
+  }
+
   final String mediaItemId;
   final String title;
   final String? sectionId;

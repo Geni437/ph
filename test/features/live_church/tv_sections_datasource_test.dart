@@ -58,8 +58,26 @@ void main() {
     expect(MediaServerItem.fromJson(json).sectionId, isNull);
   });
 
+  test('the compact plan becomes one block per airing', () async {
+    final _Recorder server = _Recorder({
+      'items': [
+        {'mediaItemId': 'm1', 'title': 'Healed', 'sectionId': 's1', 'sectionName': 'Testimonies'},
+      ],
+      'blocks': [
+        [0, DateTime.utc(2026, 12, 15, 12).millisecondsSinceEpoch, DateTime.utc(2026, 12, 15, 12, 2).millisecondsSinceEpoch],
+        [0, DateTime.utc(2026, 12, 15, 12, 2).millisecondsSinceEpoch, DateTime.utc(2026, 12, 15, 12, 4).millisecondsSinceEpoch],
+      ],
+    });
+    final List<PlaylistBlock> plan = await _datasource(server).fetchTvPlan(DateTime(2026, 12, 15));
+    expect(plan, hasLength(2));
+    expect(plan.last.title, 'Healed');
+    expect(plan.last.sectionName, 'Testimonies');
+    expect(plan.last.startsAt, DateTime.utc(2026, 12, 15, 12, 2).toLocal());
+    expect(plan.last.startsAt.isUtc, isFalse);
+  });
+
   test('the plan is asked for one local day', () async {
-    final _Recorder server = _Recorder(<Object>[]);
+    final _Recorder server = _Recorder({'items': <Object>[], 'blocks': <Object>[]});
     await _datasource(server).fetchTvPlan(DateTime(2026, 12, 15, 18, 30));
     expect(server.requests.single.uri.path, endsWith('/api/tv/plan'));
     expect(server.requests.single.uri.queryParameters['day'], '2026-12-15');

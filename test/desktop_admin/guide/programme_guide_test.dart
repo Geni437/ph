@@ -84,8 +84,11 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
   ];
 
   /// The playlist fills 09:00–18:30 and 21:00–23:00 with three videos, back to back.
+  int planFetches = 0;
+
   @override
   Future<List<PlaylistBlock>> fetchTvPlan(DateTime day) async {
+    planFetches++;
     const List<(String, String, String, int)> cycle = [
       ('p1', 'Faith that heals', 'Sermons', 1800),
       ('p2', 'Walking in love', 'Sermons', 1200),
@@ -253,6 +256,19 @@ void main() {
     await dragFile(tester, 'Bible study: Romans 8', at0930);
     expect(server.calls.single, startsWith('createTv:m5:'));
     expect(server.calls.single.split(':').sublist(2, 4).join(':'), '09:30');
+  });
+
+  testWidgets('scheduling a programme refreshes the playlist around it', (tester) async {
+    final server = await pump(tester);
+    final int before = server.planFetches;
+    await tester.tap(find.text('19:24:03 – 20:09:03'));
+    await tester.pump();
+    await tester.tap(find.text('Take off'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Take off').last);
+    await tester.pumpAndSettle();
+    expect(server.calls, contains('deleteTv:tv5'));
+    expect(server.planFetches, greaterThan(before));
   });
 
   testWidgets('a section with videos can’t be deleted, and says why', (tester) async {

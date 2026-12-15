@@ -2,7 +2,8 @@ import Fastify from 'fastify';
 import { Channel, type Segment } from './channel.js';
 import { config } from './config.js';
 import { probe, type ProbeResult } from './probe.js';
-import { planPlaylist } from './plan.js';
+import { pickPlaylistSegment, type PlaylistPick } from './pick.js';
+import { planPlaylist, type PlanBlock, type PlaylistItem } from './plan.js';
 import { dayBounds, loadOccurrences, loadPlaylist, loadWeekWindow, saveDuration, type Programme } from './schedule.js';
 
 // 24/7 TV channel (Phase 5). What airs, in priority order:
@@ -43,6 +44,52 @@ interface NowPlaying {
 const channel = new Channel();
 const failedUntil = new Map<string, number>();
 let nowPlaying: NowPlaying | null = null;
+// Where videos covering a broken file or a failed programme are taken from next.
+let substituteIndex = 0;
+const PLAN_LOOKAROUND_MS = 60_000;
+
+// Each playlist file is probed once and remembered (ffprobe on every switch
+// would be wasted work on a busy server); a file that fails is retried after
+// FAILED_RETRY_MS via failedUntil.
+const PROBE_TTL_MS = 30 * 60 * 1000;
+const probed = new Map<string, { info: ProbeResult; at: number; path: string }>();
+
+async function probeCached(item: Programme): Promise<ProbeResult | null> {
+  const hit = probed.get(item.mediaItemId);
+  if (hit && hit.path === item.absolutePath && performance.now() - hit.at < PROBE_TTL_MS) return hit.info;
+  const info = await inspect(item);
+  if (info) probed.set(item.mediaItemId, { info, at: performance.now(), path: item.absolutePath });
+  else probed.delete(item.mediaItemId);
+  return info;
+}
+
+/** Runs the pure pick, probing (once each) whatever files it asks about. */
+async function pickWithProbes(input: {
+  nowMs: number;
+  blocks: PlanBlock[];
+  items: (PlaylistItem & Programme)[];
+  untilNextMs: number;
+  substituteIndex: number;
+}): Promise<PlaylistPick> {
+  const known = new Map<string, ProbeResult | null>();
+  for (let round = 0; round <= input.items.length; round++) {
+    const missing = new Set<string>();
+    const pick = pickPlaylistSegment({
+      ...input,
+      probe: (id) => {
+        if (known.has(id)) return known.get(id)!;
+        missing.add(id);
+        return null;
+      },
+    });
+    if (missing.size === 0) return pick;
+    for (const id of missing) {
+      const item = input.items.find((i) => i.mediaItemId === id);
+      known.set(id, item ? await probeCached(item) : null);
+    }
+  }
+  return { kind: 'slate', seconds: 10, substituteIndex: input.substituteIndex };
+}
 let upNext: { title: string; startsAt: string } | null = null;
 
 function markFailed(mediaItemId: string, reason: unknown): void {
@@ -116,35 +163,38 @@ async function choose(now: Date): Promise<Pick> {
   const playlist = await loadPlaylist();
   if (playlist.length > 0) {
     const week = await loadWeekWindow(now);
-    const block = planPlaylist(week.weekStartMs, week.busy, playlist, nowMs, nowMs + 1).find(
-      (b) => b.startMs <= nowMs + 500 && b.endMs > nowMs,
+    // A minute either side: the block on air, and the next ones to hand over to.
+    const blocks = planPlaylist(
+      week.weekStartMs,
+      week.busy,
+      playlist,
+      nowMs - PLAN_LOOKAROUND_MS,
+      nowMs + PLAN_LOOKAROUND_MS,
+      week.weekEndMs,
     );
-    const item = block && playlist.find((p) => p.mediaItemId === block.mediaItemId);
-    if (block && item) {
-      const info = await inspect(item);
-      const untilBlockEnd = (block.endMs - nowMs) / 1000;
-      if (!info) return slate(Math.max(0.5, Math.min(untilBlockEnd, untilNext, SLATE_MAX_S)));
-      const elapsed = Math.max(0, (nowMs - block.startMs) / 1000);
-      const seekSeconds = elapsed > JOIN_LATE_TOLERANCE_S ? elapsed : 0;
-      const maxSeconds = Math.min(info.durationSeconds - seekSeconds, untilBlockEnd, untilNext);
-      if (maxSeconds >= MIN_SEGMENT_S) {
-        return {
-          kind: 'filler',
-          title: item.title,
-          mediaItemId: item.mediaItemId,
-          segment: {
-            label: item.title,
-            file: item.absolutePath,
-            hasVideo: info.hasVideo,
-            hasAudio: info.hasAudio,
-            seekSeconds,
-            maxSeconds,
-          },
-        };
-      }
-      // Less than a second of this block left: show the slate up to its end.
-      return slate(Math.max(0.5, Math.min(untilBlockEnd, untilNext)));
-    }
+    const pick = await pickWithProbes({
+      nowMs,
+      blocks,
+      items: playlist,
+      untilNextMs: Math.min(nextStartMs, week.weekEndMs),
+      substituteIndex,
+    });
+    substituteIndex = pick.substituteIndex;
+    if (pick.kind === 'slate') return slate(pick.seconds);
+    const item = playlist.find((p) => p.mediaItemId === pick.item.mediaItemId)!;
+    return {
+      kind: 'filler',
+      title: item.title,
+      mediaItemId: item.mediaItemId,
+      segment: {
+        label: item.title,
+        file: item.absolutePath,
+        hasVideo: pick.probe.hasVideo,
+        hasAudio: pick.probe.hasAudio,
+        seekSeconds: pick.seekSeconds,
+        maxSeconds: pick.maxSeconds,
+      },
+    };
   }
 
   return slate(Math.max(0.5, Math.min(untilNext, SLATE_MAX_S)));
@@ -207,7 +257,9 @@ async function main(): Promise<void> {
     upNext,
     hlsPath: `/hls${config.streamPath}/index.m3u8`,
   }));
-  // The playlist for one local day, for the admin's programme guide.
+  // The playlist for one local day, for the admin's programme guide. Compact,
+  // since a day of short clips is thousands of blocks and this crosses the
+  // server's small uplink: each video once, then [video index, start, end] (ms).
   app.get<{ Querystring: { day?: string } }>('/plan', async (request, reply) => {
     const day = request.query.day ?? '';
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) {
@@ -215,16 +267,22 @@ async function main(): Promise<void> {
     }
     const { fromMs, toMs } = await dayBounds(day);
     const playlist = await loadPlaylist();
-    if (playlist.length === 0) return [];
+    if (playlist.length === 0) return { items: [], blocks: [] };
     const week = await loadWeekWindow(new Date(fromMs));
-    return planPlaylist(week.weekStartMs, week.busy, playlist, fromMs, toMs).map((b) => ({
-      mediaItemId: b.mediaItemId,
-      title: b.title,
-      sectionId: b.sectionId,
-      sectionName: b.sectionName,
-      startsAt: new Date(b.startMs).toISOString(),
-      endsAt: new Date(b.endMs).toISOString(),
-    }));
+    const index = new Map(playlist.map((p, i) => [p.mediaItemId, i]));
+    return {
+      items: playlist.map((p) => ({
+        mediaItemId: p.mediaItemId,
+        title: p.title,
+        sectionId: p.sectionId,
+        sectionName: p.sectionName,
+      })),
+      blocks: planPlaylist(week.weekStartMs, week.busy, playlist, fromMs, toMs, week.weekEndMs).map((b) => [
+        index.get(b.mediaItemId)!,
+        b.startMs,
+        b.endMs,
+      ]),
+    };
   });
   await app.listen({ port: config.statusPort, host: '0.0.0.0' });
   console.log(`[tv] status endpoint on :${config.statusPort}/status`);

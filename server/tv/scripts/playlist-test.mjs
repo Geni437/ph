@@ -12,6 +12,9 @@ const check = (ok, label, detail = '') => {
   if (!ok) failures++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${detail ? ` ${detail}` : ''}`);
 };
+/** The compact plan ({ items, blocks: [index, startMs, endMs] }) as plain blocks. */
+const expand = (p) =>
+  p.blocks.map(([i, s, e]) => ({ ...p.items[i], startsAt: new Date(s).toISOString(), endsAt: new Date(e).toISOString() }));
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(new Date());
 
 await pool.query(`delete from media_items where content_type = 'tv_filler'`);
@@ -40,7 +43,9 @@ await add('Sermon one', sections[0].id, 30, 1);
 await add('Sermon two', sections[0].id, 30, 2);
 
 const res = await fetch(`${tv}/plan?day=${today}`);
-const plan = res.status === 200 ? await res.json() : [];
+const raw = res.status === 200 ? await res.json() : { items: [], blocks: [] };
+check(Array.isArray(raw.items) && Array.isArray(raw.blocks), 'sends each video once, then compact blocks');
+const plan = expand(raw);
 check(res.status === 200 && plan.length > 1000, 'plans the whole day', `(${plan.length} blocks)`);
 check(
   JSON.stringify(plan.slice(0, 6).map((b) => b.title)) ===
@@ -59,7 +64,7 @@ const { rows: [prog] } = await pool.query(
 );
 await pool.query(`insert into tv_schedule (media_item_id, air_date, start_time) values ($1, $2, '12:00')`, [prog.id, today]);
 const noon = Date.parse(`${today}T12:00:00+02:00`);
-const withSlot = await (await fetch(`${tv}/plan?day=${today}`)).json();
+const withSlot = expand(await (await fetch(`${tv}/plan?day=${today}`)).json());
 check(
   !withSlot.some((b) => Date.parse(b.startsAt) < noon + 600_000 && Date.parse(b.endsAt) > noon),
   'nothing from the playlist overlaps a scheduled programme',
@@ -69,7 +74,7 @@ check(withSlot.some((b) => Date.parse(b.endsAt) === noon), 'the item before it i
 await pool.query(`delete from media_items where id = $1`, [prog.id]);
 
 await pool.query(`delete from media_items where content_type = 'tv_filler'`);
-check((await (await fetch(`${tv}/plan?day=${today}`)).json()).length === 0, 'an empty playlist plans nothing');
+check((await (await fetch(`${tv}/plan?day=${today}`)).json()).blocks.length === 0, 'an empty playlist plans nothing');
 
 /** The order must be the fixed cycle Sermon one → Sermon two → Testimony one, from wherever the day starts. */
 function rotate(p) {

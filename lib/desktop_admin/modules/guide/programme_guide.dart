@@ -215,7 +215,9 @@ class _ProgrammeGuideState extends ConsumerState<ProgrammeGuide> {
   void _refresh() => ref
     ..invalidate(tvScheduleProvider)
     ..invalidate(radioScheduleProvider)
-    ..invalidate(radioNowProvider);
+    ..invalidate(radioNowProvider)
+    // Programmes push the playlist around, so its plan changes with them.
+    ..invalidate(tvPlanProvider);
 
   Future<void> _run(Future<void> Function() action, {String? done}) async {
     try {

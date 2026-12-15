@@ -57,3 +57,8 @@ test('items with no length are skipped', () => {
   const blocks = planPlaylist(0, [], [item('A', 0), item('B', 60)], 0, 120 * S);
   assert.deepEqual(blocks.map((b) => b.mediaItemId), ['B', 'B']);
 });
+
+test('the week ends at its end: the last item is cut there', () => {
+  const blocks = planPlaylist(0, [], [item('A', 600)], 0, 2000 * S, 900 * S);
+  assert.deepEqual(blocks.map((b) => [b.startMs / S, b.endMs / S]), [[0, 600], [600, 900]]);
+});

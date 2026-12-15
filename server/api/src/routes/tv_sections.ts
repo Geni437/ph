@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib';
 import type { FastifyInstance } from 'fastify';
 import { rejectUnlessAuthorized } from '../auth.js';
 import { config } from '../config.js';
@@ -69,6 +70,12 @@ export async function tvSectionRoutes(app: FastifyInstance) {
     } catch {
       return reply.code(503).send({ error: "The TV channel isn't running" });
     }
-    return reply.code(res.status).type('application/json').send(await res.text());
+    const body = Buffer.from(await res.arrayBuffer());
+    reply.code(res.status).type('application/json');
+    // Compressed here: this crosses the server's small uplink to the admin.
+    if (/\bgzip\b/.test(String(request.headers['accept-encoding'] ?? '')) && body.length > 1024) {
+      return reply.header('content-encoding', 'gzip').header('vary', 'accept-encoding').send(gzipSync(body));
+    }
+    return reply.send(body);
   });
 }
