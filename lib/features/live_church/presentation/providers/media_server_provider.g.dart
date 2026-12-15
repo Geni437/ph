@@ -340,3 +340,133 @@ final class RadioQueueProvider
 }
 
 String _$radioQueueHash() => r'2bcb04c11d154b7e11bdd3f05b8c7ecfebb37933';
+
+/// The TV playlist's sections, in playing order.
+
+@ProviderFor(tvSections)
+final tvSectionsProvider = TvSectionsProvider._();
+
+/// The TV playlist's sections, in playing order.
+
+final class TvSectionsProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<TvSection>>,
+          List<TvSection>,
+          FutureOr<List<TvSection>>
+        >
+    with $FutureModifier<List<TvSection>>, $FutureProvider<List<TvSection>> {
+  /// The TV playlist's sections, in playing order.
+  TvSectionsProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'tvSectionsProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$tvSectionsHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<TvSection>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<TvSection>> create(Ref ref) {
+    return tvSections(ref);
+  }
+}
+
+String _$tvSectionsHash() => r'8199b90f07a48a1a4d77d8d5c7788c85b5aa740b';
+
+/// What the TV playlist airs on [day] (pass a local midnight).
+
+@ProviderFor(tvPlan)
+final tvPlanProvider = TvPlanFamily._();
+
+/// What the TV playlist airs on [day] (pass a local midnight).
+
+final class TvPlanProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<PlaylistBlock>>,
+          List<PlaylistBlock>,
+          FutureOr<List<PlaylistBlock>>
+        >
+    with
+        $FutureModifier<List<PlaylistBlock>>,
+        $FutureProvider<List<PlaylistBlock>> {
+  /// What the TV playlist airs on [day] (pass a local midnight).
+  TvPlanProvider._({
+    required TvPlanFamily super.from,
+    required DateTime super.argument,
+  }) : super(
+         retry: null,
+         name: r'tvPlanProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$tvPlanHash();
+
+  @override
+  String toString() {
+    return r'tvPlanProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<List<PlaylistBlock>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<PlaylistBlock>> create(Ref ref) {
+    final argument = this.argument as DateTime;
+    return tvPlan(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is TvPlanProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$tvPlanHash() => r'9a61b5b419296b17aef830593cb9ec69a77cb4b2';
+
+/// What the TV playlist airs on [day] (pass a local midnight).
+
+final class TvPlanFamily extends $Family
+    with $FunctionalFamilyOverride<FutureOr<List<PlaylistBlock>>, DateTime> {
+  TvPlanFamily._()
+    : super(
+        retry: null,
+        name: r'tvPlanProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// What the TV playlist airs on [day] (pass a local midnight).
+
+  TvPlanProvider call(DateTime day) =>
+      TvPlanProvider._(argument: day, from: this);
+
+  @override
+  String toString() => r'tvPlanProvider';
+}

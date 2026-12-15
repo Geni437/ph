@@ -12,6 +12,7 @@ class MediaServerItem {
     this.fileSizeBytes,
     this.createdAt,
     this.speechCleanup = false,
+    this.sectionId,
   });
 
   factory MediaServerItem.fromJson(Map<String, dynamic> json) => MediaServerItem(
@@ -26,6 +27,7 @@ class MediaServerItem {
     fileSizeBytes: int.tryParse('${json['file_size_bytes'] ?? ''}'),
     createdAt: json['created_at'] == null ? null : DateTime.tryParse(json['created_at'] as String),
     speechCleanup: json['speech_cleanup'] as bool? ?? false,
+    sectionId: json['section_id'] as String?,
   );
 
   final String id;
@@ -46,6 +48,9 @@ class MediaServerItem {
   /// this item. On by default for sermons and messages; never meant for music.
   final bool speechCleanup;
 
+  /// The TV playlist section a playlist video (`tv_filler`) belongs to.
+  final String? sectionId;
+
   bool get isReady => status == 'ready';
   bool get isFiller => contentType == 'tv_filler';
 
@@ -55,6 +60,52 @@ class MediaServerItem {
     if (byOrder != 0) return byOrder;
     return (a.createdAt ?? DateTime(0)).compareTo(b.createdAt ?? DateTime(0));
   }
+}
+
+/// A section of the TV playlist (Sermons, Testimonies, ...). Its videos play
+/// in its order, after the sections before it, looping.
+class TvSection {
+  const TvSection({required this.id, required this.name, required this.sortOrder, this.itemCount = 0});
+
+  factory TvSection.fromJson(Map<String, dynamic> json) => TvSection(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    sortOrder: (json['sort_order'] as num).toInt(),
+    itemCount: (json['item_count'] as num?)?.toInt() ?? 0,
+  );
+
+  final String id;
+  final String name;
+  final int sortOrder;
+  final int itemCount;
+}
+
+/// One playlist video's airing, as the TV channel plans it.
+class PlaylistBlock {
+  const PlaylistBlock({
+    required this.mediaItemId,
+    required this.title,
+    required this.startsAt,
+    required this.endsAt,
+    this.sectionId,
+    this.sectionName,
+  });
+
+  factory PlaylistBlock.fromJson(Map<String, dynamic> json) => PlaylistBlock(
+    mediaItemId: json['mediaItemId'] as String,
+    title: json['title'] as String,
+    sectionId: json['sectionId'] as String?,
+    sectionName: json['sectionName'] as String?,
+    startsAt: DateTime.parse(json['startsAt'] as String).toLocal(),
+    endsAt: DateTime.parse(json['endsAt'] as String).toLocal(),
+  );
+
+  final String mediaItemId;
+  final String title;
+  final String? sectionId;
+  final String? sectionName;
+  final DateTime startsAt;
+  final DateTime endsAt;
 }
 
 /// Where a media item is used, shown before deleting it.

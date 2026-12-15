@@ -80,6 +80,7 @@ class MediaServerRemoteDataSource {
     String? description,
     String? category,
     String? contentType,
+    String? sectionId,
   }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       '$_baseUrl/api/media',
@@ -88,6 +89,7 @@ class MediaServerRemoteDataSource {
         if (description != null && description.isNotEmpty) 'description': description,
         if (category != null && category.isNotEmpty) 'category': category,
         if (contentType != null && contentType.isNotEmpty) 'contentType': contentType,
+        'sectionId': ?sectionId,
       },
       options: Options(headers: _authHeaders),
     );
@@ -109,11 +111,12 @@ class MediaServerRemoteDataSource {
     String? contentType,
     void Function(double progress)? onProgress,
     String? replaceItemId,
+    String? sectionId,
   }) async {
     // Its place in the queue is the order it was asked for in.
     final _Turn turn = _takeTurn();
     try {
-      return await _uploadMedia(file, title, category, contentType, onProgress, replaceItemId, turn);
+      return await _uploadMedia(file, title, category, contentType, onProgress, replaceItemId, sectionId, turn);
     } finally {
       turn.release();
     }
@@ -126,6 +129,7 @@ class MediaServerRemoteDataSource {
     String? contentType,
     void Function(double progress)? onProgress,
     String? replaceItemId,
+    String? sectionId,
     _Turn turn,
   ) async {
     await restorePausedUploads();
@@ -141,7 +145,7 @@ class MediaServerRemoteDataSource {
     if (!_starting.add(key)) throw StateError('This file is already uploading.');
     try {
       return await _run(
-        await _start(file, length, title, category, contentType, replaceItemId, turn),
+        await _start(file, length, title, category, contentType, replaceItemId, sectionId, turn),
         onProgress,
         turn,
       );
@@ -160,6 +164,7 @@ class MediaServerRemoteDataSource {
     String? category,
     String? contentType,
     String? replaceItemId,
+    String? sectionId,
     _Turn turn,
   ) async {
     // Replacing uploads straight into the existing item: same row, title
@@ -167,7 +172,8 @@ class MediaServerRemoteDataSource {
     final Map<String, dynamic>? replaced = replaceItemId == null ? null : await _getItem(replaceItemId);
     if (replaceItemId != null && replaced == null) throw MediaUploadCancelled();
     final String mediaItemId =
-        replaceItemId ?? await createMediaItem(title: title, category: category, contentType: contentType);
+        replaceItemId ??
+        await createMediaItem(title: title, category: category, contentType: contentType, sectionId: sectionId);
     final String type = (replaced?['content_type'] as String?) ?? contentType ?? 'sermon';
     _set(MediaUpload(mediaItemId: mediaItemId, title: title, phase: MediaUploadPhase.waiting));
     final CancelToken cancel = CancelToken();
@@ -602,6 +608,7 @@ class MediaServerRemoteDataSource {
     String? description,
     String? contentType,
     bool? speechCleanup,
+    String? sectionId,
   }) async {
     await _dio.patch<void>(
       '$_baseUrl/api/media/$id',
@@ -610,9 +617,46 @@ class MediaServerRemoteDataSource {
         'description': ?description,
         'contentType': ?contentType,
         'speechCleanup': ?speechCleanup,
+        'sectionId': ?sectionId,
       },
       options: Options(headers: _authHeaders),
     );
+  }
+
+  /// The TV playlist's sections, in playing order.
+  Future<List<TvSection>> fetchTvSections() async {
+    final response = await _dio.get<List<dynamic>>('$_baseUrl/api/tv/sections');
+    return [for (final Object? s in response.data ?? const []) TvSection.fromJson(s! as Map<String, dynamic>)];
+  }
+
+  Future<TvSection> createTvSection(String name) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      '$_baseUrl/api/tv/sections',
+      data: {'name': name},
+      options: Options(headers: _authHeaders),
+    );
+    return TvSection.fromJson(response.data!);
+  }
+
+  Future<void> renameTvSection(String id, String name) async {
+    await _dio.patch<void>('$_baseUrl/api/tv/sections/$id', data: {'name': name}, options: Options(headers: _authHeaders));
+  }
+
+  Future<void> setTvSectionOrder(List<String> ids) async {
+    await _dio.put<void>('$_baseUrl/api/tv/sections/order', data: {'ids': ids}, options: Options(headers: _authHeaders));
+  }
+
+  /// Refused (409) while videos still belong to it.
+  Future<void> deleteTvSection(String id) async {
+    await _dio.delete<void>('$_baseUrl/api/tv/sections/$id', options: Options(headers: _authHeaders));
+  }
+
+  /// What the playlist airs on [day] (its local date).
+  Future<List<PlaylistBlock>> fetchTvPlan(DateTime day) async {
+    final String ymd =
+        '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    final response = await _dio.get<List<dynamic>>('$_baseUrl/api/tv/plan', queryParameters: {'day': ymd});
+    return [for (final Object? b in response.data ?? const []) PlaylistBlock.fromJson(b! as Map<String, dynamic>)];
   }
 
   Future<MediaUsage> mediaUsage(String id) async {

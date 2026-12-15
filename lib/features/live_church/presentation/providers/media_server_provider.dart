@@ -50,3 +50,15 @@ Future<List<RadioQueueEntry>> radioQueue(Ref ref) async {
   ref.onDispose(timer.cancel);
   return ref.watch(mediaServerRemoteDataSourceProvider).listRadioQueue();
 }
+
+/// The TV playlist's sections, in playing order.
+@riverpod
+Future<List<TvSection>> tvSections(Ref ref) {
+  return ref.watch(mediaServerRemoteDataSourceProvider).fetchTvSections();
+}
+
+/// What the TV playlist airs on [day] (pass a local midnight).
+@riverpod
+Future<List<PlaylistBlock>> tvPlan(Ref ref, DateTime day) {
+  return ref.watch(mediaServerRemoteDataSourceProvider).fetchTvPlan(day);
+}

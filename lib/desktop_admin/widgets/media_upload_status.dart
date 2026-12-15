@@ -75,13 +75,15 @@ class ResumeUploadButton extends ConsumerWidget {
 }
 
 /// Queues [files] for upload (they go one at a time) and reports each one's
-/// outcome. [doneMessage] says what an uploaded file is now part of.
+/// outcome. [doneMessage] says what an uploaded file is now part of. With
+/// [sectionId], each file joins the end of that TV playlist section.
 void startMediaUploads(
   BuildContext context,
   WidgetRef ref,
   List<XFile> files, {
   required String contentType,
   String Function(String title)? doneMessage,
+  String? sectionId,
 }) {
   final MediaServerRemoteDataSource datasource = ref.read(mediaServerRemoteDataSourceProvider);
   for (final XFile file in files) {
@@ -90,7 +92,7 @@ void startMediaUploads(
       context,
       ref,
       title,
-      datasource.uploadMedia(file: file, title: title, contentType: contentType),
+      datasource.uploadMedia(file: file, title: title, contentType: contentType, sectionId: sectionId),
       doneMessage: doneMessage,
     );
   }
@@ -106,7 +108,10 @@ void _report(
   unawaited(
     upload.then(
       (_) {
-        ref.invalidate(mediaServerItemsProvider);
+        ref
+          ..invalidate(mediaServerItemsProvider)
+          ..invalidate(tvSectionsProvider)
+          ..invalidate(tvPlanProvider);
         if (context.mounted) showPremiumToast(context, doneMessage?.call(title) ?? 'Uploaded "$title"');
       },
       onError: (Object error) {
