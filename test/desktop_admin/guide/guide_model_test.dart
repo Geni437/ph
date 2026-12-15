@@ -119,6 +119,37 @@ void main() {
     });
   });
 
+  group('the playlist', () {
+    final PlaylistBlock testimony = PlaylistBlock(
+      mediaItemId: 'm9',
+      title: 'Healed',
+      sectionName: 'Testimonies',
+      startsAt: DateTime(2026, 12, 8, 14, 3, 10),
+      endsAt: DateTime(2026, 12, 8, 14, 5),
+    );
+
+    test('a planned video sits at its exact time with its section', () {
+      final GuideBlock b = playlistBlocksForDay(tuesday, [testimony]).single;
+      expect(b.startSecond, at(14, 3, 10));
+      expect(b.lengthSeconds, 110);
+      expect(b.sectionName, 'Testimonies');
+      expect(b.playlist, isTrue);
+      expect(b.mediaItemId, 'm9');
+    });
+
+    test('one that started the evening before shows past midnight', () {
+      final GuideBlock b = playlistBlocksForDay(tuesday, [
+        PlaylistBlock(mediaItemId: 'm', title: 't', startsAt: DateTime(2026, 12, 7, 23, 59), endsAt: DateTime(2026, 12, 8, 0, 1)),
+      ]).single;
+      expect(b.startSecond, -60);
+    });
+
+    test('playlist blocks never push a dropped programme', () {
+      final List<GuideBlock> blocks = playlistBlocksForDay(tuesday, [testimony]);
+      expect(placeStart(at(14, 4), 60, blocks), at(14, 4));
+    });
+  });
+
   test('times and lengths read naturally', () {
     expect(hhmm(at(19, 5)), '19:05');
     expect(hhmm(-1800), '23:30');

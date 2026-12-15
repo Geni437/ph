@@ -35,6 +35,8 @@ class GuideBlock {
     this.cutAtSecond,
     this.dayOfWeek,
     this.airDate,
+    this.playlist = false,
+    this.sectionName,
   });
 
   final String id;
@@ -62,6 +64,13 @@ class GuideBlock {
   final int? dayOfWeek;
   final String? airDate;
 
+  /// Placed by the TV playlist in free time, not by a clock-time slot: it
+  /// can't be moved or taken off on the timeline, and never blocks a drop.
+  final bool playlist;
+
+  /// The playlist section it belongs to.
+  final String? sectionName;
+
   int get endSecond => startSecond + lengthSeconds;
 
   /// Where it actually stops airing.
@@ -83,6 +92,8 @@ class GuideBlock {
     cutAtSecond: cutAtSecond ?? this.cutAtSecond,
     dayOfWeek: dayOfWeek,
     airDate: airDate,
+    playlist: playlist,
+    sectionName: sectionName,
   );
 }
 
@@ -169,6 +180,27 @@ List<GuideBlock> blocksForDay(
   return blocks;
 }
 
+/// The TV playlist's airings on [day], as blocks at their exact times
+/// (seconds from the day's midnight; negative when one began the evening before).
+List<GuideBlock> playlistBlocksForDay(DateTime day, List<PlaylistBlock> plan) {
+  final DateTime midnight = DateTime(day.year, day.month, day.day);
+  return [
+    for (final PlaylistBlock p in plan)
+      GuideBlock(
+        id: 'pl:${p.mediaItemId}:${p.startsAt.difference(midnight).inSeconds}',
+        channel: GuideChannel.tv,
+        title: p.title,
+        mediaItemId: p.mediaItemId,
+        startSecond: p.startsAt.difference(midnight).inSeconds,
+        lengthSeconds: p.endsAt.difference(p.startsAt).inSeconds.clamp(1, secondsPerDay),
+        lengthKnown: true,
+        weekly: false,
+        playlist: true,
+        sectionName: p.sectionName,
+      ),
+  ];
+}
+
 /// Where a drop at [rawSecond] lands, never overlapping anything:
 ///  1. within [magnetSeconds] of a neighbour's edge it joins that edge
 ///     (straight after it, or ending where it starts);
@@ -176,7 +208,8 @@ List<GuideBlock> blocksForDay(
 ///  3. if that spot is taken, it goes straight after whatever is there, and
 ///     after the next one too if it still doesn't fit, so dropping files one
 ///     after another lines them up end to end.
-/// [ignoreId] is the block being moved. Null when nothing fits before midnight.
+/// [ignoreId] is the block being moved; playlist blocks give way, so they're
+/// ignored too. Null when nothing fits before midnight.
 int? placeStart(
   int rawSecond,
   int lengthSeconds,
@@ -184,7 +217,7 @@ int? placeStart(
   String? ignoreId,
   int magnetSeconds = 300,
 }) {
-  final List<GuideBlock> others = blocks.where((b) => b.id != ignoreId).toList()
+  final List<GuideBlock> others = blocks.where((b) => b.id != ignoreId && !b.playlist).toList()
     ..sort((a, b) => a.startSecond.compareTo(b.startSecond));
   int start = (rawSecond / 60).round() * 60;
   int best = magnetSeconds + 1;
