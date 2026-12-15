@@ -17,6 +17,8 @@ import 'package:kingdom_platform/features/events/presentation/event_dates.dart';
 import 'package:kingdom_platform/features/events/presentation/providers/open_link_provider.dart';
 import 'package:kingdom_platform/features/events/presentation/screens/event_detail_screen.dart';
 import 'package:kingdom_platform/features/events/presentation/screens/events_screen.dart';
+import 'package:kingdom_platform/features/events/presentation/widgets/event_card.dart';
+import 'package:kingdom_platform/features/events/presentation/widgets/rsvp_bar.dart';
 import 'package:kingdom_platform/features/live_church/presentation/providers/live_service_providers.dart';
 
 import '../fakes/fake_events_repository.dart';
@@ -195,8 +197,8 @@ void main() {
     await tester.tap(find.text(longTitle));
     await tester.pumpAndSettle();
     expect(find.text('Get directions'), findsNothing);
-    await tester.scrollUntilVisible(find.text("Be the first to say you're going"), 200);
-    expect(find.text("Be the first to say you're going"), findsOneWidget);
+    await tester.scrollUntilVisible(find.text("No one yet. Be the first!"), 200);
+    expect(find.text("No one yet. Be the first!"), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -216,6 +218,41 @@ void main() {
     await tester.tap(find.text('See all events'));
     await tester.pumpAndSettle();
     expect(find.text('Youth night'), findsOneWidget);
+  });
+
+  testWidgets('the answer bar is slim and the key details stay in view', (tester) async {
+    await _pump(tester, initial: '/events/e1', size: const Size(360, 780));
+    final Rect bar = tester.getRect(find.byType(RsvpBar));
+    expect(bar.height, lessThanOrEqualTo(76));
+    for (final String label in ['Going', "Can't go"]) {
+      expect(tester.getRect(find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first).height, lessThanOrEqualTo(44));
+    }
+    for (final Finder f in [find.text('Youth night'), find.text('Get directions'), find.text('7 going')]) {
+      expect(tester.getRect(f).bottom, lessThanOrEqualTo(bar.top), reason: '$f is hidden');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('going with guests stays compact', (tester) async {
+    final FakeEventsRepository repo = FakeEventsRepository()
+      ..events = _events()
+      ..answers = {'e1': const MyRsvp(eventId: 'e1', status: RsvpStatus.going, guestCount: 2)};
+    await _pump(tester, initial: '/events/e1', size: const Size(360, 780), repo: repo);
+    expect(tester.getRect(find.byType(RsvpBar)).height, lessThanOrEqualTo(120));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a tablet the details keep a readable width', (tester) async {
+    await _pump(tester, initial: '/events/e1', size: const Size(1000, 1200));
+    expect(tester.getRect(find.byType(EventCover)).width, lessThanOrEqualTo(640));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('directions and the going count sit side by side', (tester) async {
+    await _pump(tester, initial: '/events/e1');
+    final Rect directions = tester.getRect(find.text('Get directions'));
+    final Rect going = tester.getRect(find.text('7 going'));
+    expect((directions.center.dy - going.center.dy).abs(), lessThan(8));
   });
 
   testWidgets('screenshot', (tester) async {

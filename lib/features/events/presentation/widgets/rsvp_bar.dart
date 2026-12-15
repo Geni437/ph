@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
-import '../../../../core/widgets/option_card.dart';
 import '../../domain/entities/church_event.dart';
 
 /// The bottom bar on an event: Going / Can't go, and when Going, how many
@@ -29,29 +29,6 @@ class RsvpBar extends StatelessWidget {
     final MyRsvp? answer = this.answer;
     final bool going = answer?.status == RsvpStatus.going;
 
-    Widget choice(RsvpStatus status, IconData icon) {
-      final bool selected = answer?.status == status;
-      return Expanded(
-        child: OptionCard(
-          selected: selected,
-          onTap: () => onChoose(status),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 32),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(icon, size: 18, color: selected ? scheme.primary : scheme.onSurfaceVariant),
-                const SizedBox(width: AppSpacing.sm),
-                Flexible(
-                  child: Text(status.label, style: text.labelLarge?.copyWith(fontWeight: FontWeight.w700)),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
     return DecoratedBox(
       decoration: BoxDecoration(
         color: scheme.surface,
@@ -60,28 +37,88 @@ class RsvpBar extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.md),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.sm),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                signedIn ? 'Will you be there?' : "Sign in to let us know you're coming",
-                style: text.titleSmall,
-              ),
-              const SizedBox(height: AppSpacing.sm),
+              // One slim row: the question, then the two choices as pills.
               Row(
                 children: [
-                  choice(RsvpStatus.going, LucideIcons.check),
+                  Expanded(
+                    child: Text(
+                      signedIn ? 'Will you be there?' : "Sign in to let us know you're coming",
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall,
+                    ),
+                  ),
                   const SizedBox(width: AppSpacing.sm),
-                  choice(RsvpStatus.notGoing, LucideIcons.x),
+                  _ChoicePill(
+                    label: RsvpStatus.going.label,
+                    icon: LucideIcons.check,
+                    selected: going,
+                    onTap: () => onChoose(RsvpStatus.going),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  _ChoicePill(
+                    label: RsvpStatus.notGoing.label,
+                    icon: LucideIcons.x,
+                    selected: answer?.status == RsvpStatus.notGoing,
+                    onTap: () => onChoose(RsvpStatus.notGoing),
+                  ),
                 ],
               ),
-              if (going) ...[
-                const SizedBox(height: AppSpacing.sm),
-                _GuestStepper(count: answer!.guestCount, onChanged: onGuests),
-              ],
+              if (going) _GuestStepper(count: answer!.guestCount, onChanged: onGuests),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A compact choice: 40 high, as wide as its label, filled when chosen.
+class _ChoicePill extends StatelessWidget {
+  const _ChoicePill({required this.label, required this.icon, required this.selected, required this.onTap});
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color ink = selected ? scheme.onPrimaryContainer : scheme.onSurface;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: Material(
+        color: selected ? scheme.primaryContainer : scheme.surfaceContainer,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadii.pillRadius,
+          side: BorderSide(color: selected ? scheme.primary : scheme.outlineVariant),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 40),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 16, color: selected ? scheme.primary : scheme.onSurfaceVariant),
+                  const SizedBox(width: 6),
+                  Text(
+                    label,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink, fontSize: 14),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -100,14 +137,15 @@ class _GuestStepper extends StatelessWidget {
     final TextTheme text = Theme.of(context).textTheme;
     return Row(
       children: [
-        Expanded(child: Text('Bringing guests', style: text.bodyLarge)),
+        Expanded(child: Text('Bringing guests', style: text.bodyMedium)),
         IconButton.outlined(
+          visualDensity: VisualDensity.compact,
           tooltip: 'Remove a guest',
           onPressed: count > 0 ? () => onChanged(count - 1) : null,
           icon: const Icon(LucideIcons.minus, size: 18),
         ),
         SizedBox(
-          width: 40,
+          width: 32,
           child: Text(
             '$count',
             textAlign: TextAlign.center,
@@ -115,6 +153,7 @@ class _GuestStepper extends StatelessWidget {
           ),
         ),
         IconButton.outlined(
+          visualDensity: VisualDensity.compact,
           tooltip: 'Add a guest',
           onPressed: count < maxEventGuests ? () => onChanged(count + 1) : null,
           icon: const Icon(LucideIcons.plus, size: 18),

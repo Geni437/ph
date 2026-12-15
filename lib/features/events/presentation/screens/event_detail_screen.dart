@@ -11,7 +11,6 @@ import '../../../../core/error/result.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_radii.dart';
 import '../../../../core/theming/app_spacing.dart';
-import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../../core/widgets/premium_toast.dart';
 import '../../../live_church/presentation/providers/live_service_providers.dart';
@@ -149,63 +148,117 @@ class _Body extends ConsumerWidget {
     final String? street = event.address?.trim();
     final String? description = event.description?.trim();
 
-    return ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.xxl),
-      children: [
-        ClipRRect(
-          borderRadius: AppRadii.cardRadius,
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(
-              fit: StackFit.expand,
+    final String goingLine = event.peopleGoing > 0
+        ? '${event.peopleGoing} going'
+        : ended
+        ? 'No one answered'
+        : 'No one yet. Be the first!';
+
+    // Phones use the full width; wider screens keep a readable column.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double side = constraints.maxWidth > 672 ? (constraints.maxWidth - 640) / 2 : AppSpacing.lg;
+        return ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(side, AppSpacing.sm, side, AppSpacing.xxl),
+          children: [
+            ClipRRect(
+              borderRadius: AppRadii.cardRadius,
+              child: AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    EventCover(event: event),
+                    Positioned(left: AppSpacing.sm, top: AppSpacing.sm, child: EventDayBadge(startsAt: event.startsAt)),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            Text(event.title, style: text.headlineSmall),
+            const SizedBox(height: AppSpacing.sm),
+            _InfoRow(icon: LucideIcons.calendar, title: whenLine(event)),
+            if (place != null) ...[
+              const SizedBox(height: AppSpacing.xs),
+              _InfoRow(
+                icon: LucideIcons.mapPin,
+                title: place,
+                subtitle: street != null && street.isNotEmpty && street != place ? street : null,
+              ),
+            ],
+            const SizedBox(height: AppSpacing.md),
+            // Directions and who's coming, side by side.
+            Row(
               children: [
-                EventCover(event: event),
-                Positioned(left: AppSpacing.sm, top: AppSpacing.sm, child: EventDayBadge(startsAt: event.startsAt)),
+                if (directions != null) ...[
+                  Flexible(
+                    child: _Pill(
+                      icon: LucideIcons.navigation,
+                      label: 'Get directions',
+                      onTap: () => ref.read(openLinkProvider)(directions),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                ],
+                Flexible(child: _Pill(icon: LucideIcons.users, label: goingLine, tint: scheme.primary)),
               ],
             ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
-        Text(event.title, style: text.headlineSmall),
-        const SizedBox(height: AppSpacing.md),
-        _InfoRow(icon: LucideIcons.calendar, title: whenLine(event)),
-        if (place != null) ...[
-          const SizedBox(height: AppSpacing.sm),
-          _InfoRow(
-            icon: LucideIcons.mapPin,
-            title: place,
-            subtitle: street != null && street.isNotEmpty && street != place ? street : null,
-          ),
-        ],
-        if (directions != null) ...[
-          const SizedBox(height: AppSpacing.md),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: PremiumButton(
-              label: 'Get directions',
-              variant: PremiumButtonVariant.tertiary,
-              onPressed: () => ref.read(openLinkProvider)(directions),
+            if (description != null && description.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xl),
+              Text('About', style: text.titleMedium),
+              const SizedBox(height: AppSpacing.sm),
+              Text(description, style: text.bodyLarge?.copyWith(height: 1.5)),
+            ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// A small rounded label; tappable (outlined) when it has [onTap].
+class _Pill extends StatelessWidget {
+  const _Pill({required this.icon, required this.label, this.onTap, this.tint});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final Color? tint;
+
+  @override
+  Widget build(BuildContext context) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final Color ink = tint ?? scheme.primary;
+    final Widget body = ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 40),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: ink),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(color: ink, fontSize: 14),
+              ),
             ),
-          ),
-        ],
-        const SizedBox(height: AppSpacing.md),
-        _InfoRow(
-          icon: LucideIcons.users,
-          title: event.peopleGoing > 0
-              ? '${event.peopleGoing} going'
-              : ended
-              ? 'No one answered'
-              : "Be the first to say you're going",
-          color: scheme.primary,
+          ],
         ),
-        if (description != null && description.isNotEmpty) ...[
-          const SizedBox(height: AppSpacing.xl),
-          Text('About', style: text.titleMedium),
-          const SizedBox(height: AppSpacing.sm),
-          Text(description, style: text.bodyLarge?.copyWith(height: 1.5)),
-        ],
-      ],
+      ),
+    );
+    return Material(
+      color: onTap == null ? scheme.primaryContainer.withValues(alpha: 0.45) : Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadii.pillRadius,
+        side: onTap == null ? BorderSide.none : BorderSide(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: onTap == null ? body : InkWell(onTap: onTap, child: body),
     );
   }
 }
