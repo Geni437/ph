@@ -4,12 +4,15 @@
 //   node tool/supabase_sql.mjs --migrate <version> <name> <file>
 //                                                  applies a migration and
 //                                                  records it in the history
-// Needs SUPABASE_ACCESS_TOKEN (a token for the Lincoln project's account);
-// SUPABASE_PROJECT_REF defaults to the Lincoln project.
-import { readFileSync } from 'node:fs';
+// Reads the Lincoln token from env/supabase_lincoln.json (gitignored) so it is
+// never mixed up with other Supabase accounts' tokens; falls back to
+// SUPABASE_ACCESS_TOKEN / SUPABASE_PROJECT_REF only when that file is missing.
+import { existsSync, readFileSync } from 'node:fs';
 
-const token = process.env.SUPABASE_ACCESS_TOKEN;
-const ref = process.env.SUPABASE_PROJECT_REF ?? 'thauugdxgbolwjzhlkkt';
+const keyFile = new URL('../env/supabase_lincoln.json', import.meta.url);
+const saved = existsSync(keyFile) ? JSON.parse(readFileSync(keyFile, 'utf8')) : {};
+const token = saved.access_token ?? process.env.SUPABASE_ACCESS_TOKEN;
+const ref = saved.project_ref ?? process.env.SUPABASE_PROJECT_REF ?? 'thauugdxgbolwjzhlkkt';
 const [mode, ...rest] = process.argv.slice(2);
 if (!token || !['--rollback', '--migrate'].includes(mode)) {
   console.error('usage: SUPABASE_ACCESS_TOKEN=… node tool/supabase_sql.mjs --rollback <file> | --migrate <version> <name> <file>');
