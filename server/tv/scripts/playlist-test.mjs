@@ -80,4 +80,4 @@ function rotate(p) {
 
 await pool.end();
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
-process.exit(failures ? 1 : 0);
+process.exitCode = failures ? 1 : 0;
