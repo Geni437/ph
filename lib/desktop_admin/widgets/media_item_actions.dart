@@ -87,7 +87,9 @@ class MediaItemActions extends ConsumerWidget {
       ..invalidate(mediaServerItemsProvider)
       ..invalidate(tvScheduleProvider)
       ..invalidate(radioScheduleProvider)
-      ..invalidate(radioQueueProvider);
+      ..invalidate(radioQueueProvider)
+      ..invalidate(tvSectionsProvider)
+      ..invalidate(tvPlanProvider);
     onChanged?.call();
   }
 

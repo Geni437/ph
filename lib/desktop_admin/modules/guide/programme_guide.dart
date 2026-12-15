@@ -21,8 +21,9 @@ import '../../widgets/media_upload_status.dart';
 import 'guide_model.dart';
 
 // The programme guide: both channels on one day's timeline, the way a TV
-// guide reads, with the day's running order beneath. Files are dragged from
-// the library onto a channel; every block is exactly as long as its file, and
+// guide reads, with the day's running order beneath. On TV, videos uploaded
+// into a section join the playlist, which fills every free minute by itself;
+// fixed-time programmes are dragged from the library onto a channel; every block is exactly as long as its file, and
 // nothing ever overlaps. A dark control-room panel, compact so a whole
 // evening fits on screen.
 
@@ -382,8 +383,9 @@ class _ProgrammeGuideState extends ConsumerState<ProgrammeGuide> {
       for (final GuideChannel c in GuideChannel.values) c: blocksForDay(_day, c, tv: tvEntries, radio: radioEntries),
     };
     final List<GuideBlock> all = blocks.values.expand((b) => b).toList();
+    final List<GuideBlock> playlist = playlistBlocksForDay(_day, ref.watch(tvPlanProvider(_day)).value ?? const []);
     if (_zoom == null && asyncTv.hasValue) _zoom = _fittingZoom(all);
-    final GuideBlock? selected = all.where((b) => b.id == _selectedId).firstOrNull;
+    final GuideBlock? selected = [...all, ...playlist].where((b) => b.id == _selectedId).firstOrNull;
     final int? nowSecond = _dayOffset == 0 ? _nowSecond : null;
     if (!_scrolledToNow && asyncTv.hasValue) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -402,6 +404,7 @@ class _ProgrammeGuideState extends ConsumerState<ProgrammeGuide> {
           onKeyEvent: (node, event) {
             if (event is KeyDownEvent &&
                 selected != null &&
+                !selected.playlist &&
                 (event.logicalKey == LogicalKeyboardKey.delete || event.logicalKey == LogicalKeyboardKey.backspace)) {
               unawaited(_remove(selected));
               return KeyEventResult.handled;
@@ -441,6 +444,7 @@ class _ProgrammeGuideState extends ConsumerState<ProgrammeGuide> {
                       pps: _pps,
                       ppm: _ppm,
                       blocks: blocks,
+                      playlist: playlist,
                       nowSecond: nowSecond,
                       selectedId: _selectedId,
                       ghost: _ghost,
@@ -461,13 +465,14 @@ class _ProgrammeGuideState extends ConsumerState<ProgrammeGuide> {
                     const SizedBox(height: AppSpacing.sm),
                     _DetailBar(
                       block: selected,
-                      onRemove: selected == null ? null : () => _remove(selected),
+                      onRemove: selected == null || selected.playlist ? null : () => _remove(selected),
                       onMoveToDay: selected == null || !selected.weekly ? null : (d) => _moveToDay(selected, d),
                     ),
                     const SizedBox(height: AppSpacing.sm),
                     Expanded(
                       child: _RunningOrder(
-                        blocks: all,
+                        key: ValueKey(_dayOffset),
+                        blocks: [...all, ...playlist],
                         nowSecond: nowSecond,
                         selectedId: _selectedId,
                         onSelect: (b) {
@@ -495,7 +500,10 @@ class _ProgrammeGuideState extends ConsumerState<ProgrammeGuide> {
                                     picked: _picked,
                                     tvNow: nowSecond == null
                                         ? null
-                                        : blocks[GuideChannel.tv]!.where((b) => b.isOnAirAt(nowSecond)).firstOrNull,
+                                        : [
+                                            ...blocks[GuideChannel.tv]!,
+                                            ...playlist,
+                                          ].where((b) => b.isOnAirAt(nowSecond)).firstOrNull,
                                     onBackToLive: _picked == null
                                         ? null
                                         : () => setState(() {
@@ -687,6 +695,7 @@ class _Timeline extends StatelessWidget {
     required this.pps,
     required this.ppm,
     required this.blocks,
+    required this.playlist,
     required this.nowSecond,
     required this.selectedId,
     required this.ghost,
@@ -702,6 +711,9 @@ class _Timeline extends StatelessWidget {
   final double pps;
   final double ppm;
   final Map<GuideChannel, List<GuideBlock>> blocks;
+
+  /// The TV playlist's airings, drawn in the TV row's free time.
+  final List<GuideBlock> playlist;
   final int? nowSecond;
   final String? selectedId;
   final _Ghost? ghost;
@@ -777,6 +789,7 @@ class _Timeline extends StatelessWidget {
                                 height: rowHeight,
                                 pps: pps,
                                 blocks: blocks[c]!,
+                                fill: c == GuideChannel.tv ? playlist : const [],
                                 nowSecond: nowSecond,
                                 selectedId: selectedId,
                                 ghost: ghost?.channel == c ? ghost : null,
@@ -864,6 +877,7 @@ class _ChannelRow extends StatefulWidget {
     required this.height,
     required this.pps,
     required this.blocks,
+    required this.fill,
     required this.nowSecond,
     required this.selectedId,
     required this.ghost,
@@ -879,6 +893,10 @@ class _ChannelRow extends StatefulWidget {
   final double height;
   final double pps;
   final List<GuideBlock> blocks;
+
+  /// Playlist airings beneath the clock-time blocks: drawn, selectable, but
+  /// never moved, and never in a drop's way.
+  final List<GuideBlock> fill;
   final int? nowSecond;
   final String? selectedId;
   final _Ghost? ghost;
@@ -912,7 +930,7 @@ class _ChannelRowState extends State<_ChannelRow> {
 
   @override
   Widget build(BuildContext context) {
-    final String gapLabel = widget.channel == GuideChannel.tv ? 'filler' : 'the rotation';
+    final String gapLabel = widget.channel == GuideChannel.tv ? 'the playlist' : 'the rotation';
     return DragTarget<_Drag>(
       onWillAcceptWithDetails: (details) => details.data.channel == widget.channel,
       onMove: (details) {
@@ -932,7 +950,13 @@ class _ChannelRowState extends State<_ChannelRow> {
         final bool wanted = candidates.isNotEmpty;
         return GestureDetector(
           behavior: HitTestBehavior.translucent,
-          onTap: () => widget.onSelect(null),
+          // A click in free time selects the playlist video airing there, if any.
+          onTapUp: (details) {
+            final double second = details.localPosition.dx / widget.pps;
+            widget.onSelect(
+              widget.fill.where((b) => b.startSecond <= second && second < b.endSecond).firstOrNull,
+            );
+          },
           child: Container(
             key: _key,
             height: widget.height + 1,
@@ -943,12 +967,26 @@ class _ChannelRowState extends State<_ChannelRow> {
             child: Stack(
               clipBehavior: Clip.hardEdge,
               children: [
-                if (widget.blocks.isEmpty && !wanted)
+                if (widget.blocks.isEmpty && widget.fill.isEmpty && !wanted)
                   Positioned(
                     left: 12,
                     top: 0,
                     bottom: 0,
                     child: Center(child: Text('Nothing scheduled: $gapLabel plays all day', style: _tiny)),
+                  ),
+                if (widget.fill.isNotEmpty)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _PlaylistPainter(
+                          blocks: widget.fill,
+                          pps: widget.pps,
+                          nowSecond: widget.nowSecond,
+                          selectedId: widget.selectedId,
+                          fontFamily: DefaultTextStyle.of(context).style.fontFamily,
+                        ),
+                      ),
+                    ),
                   ),
                 for (final GuideBlock b in widget.blocks) _block(b),
                 if (widget.ghost case final g?)
@@ -1032,6 +1070,95 @@ class _ChannelRowState extends State<_ChannelRow> {
       ),
     );
   }
+}
+
+/// The playlist on the TV row, painted rather than built: a day can hold
+/// thousands of short videos. Quieter than clock-time programmes (inset, a
+/// muted fill, a thin leading edge), with the title, and the section once
+/// there's room.
+class _PlaylistPainter extends CustomPainter {
+  _PlaylistPainter({
+    required this.blocks,
+    required this.pps,
+    required this.nowSecond,
+    required this.selectedId,
+    required this.fontFamily,
+  });
+
+  final List<GuideBlock> blocks;
+  final double pps;
+  final int? nowSecond;
+  final String? selectedId;
+
+  /// Painted text doesn't inherit the app's font, so it's passed in.
+  final String? fontFamily;
+
+  static const double _inset = 10;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final Paint fill = Paint()..color = _muted.withValues(alpha: 0.10);
+    final Paint onAirFill = Paint()..color = _onAir.withValues(alpha: 0.14);
+    final Paint edge = Paint()..color = _muted.withValues(alpha: 0.45);
+    final Paint onAirEdge = Paint()..color = _onAir;
+    final Paint outline = Paint()
+      ..color = _ink
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    const double top = _inset;
+    final double height = size.height - 2 * _inset;
+    for (final GuideBlock b in blocks) {
+      final double left = b.startSecond * pps;
+      final double width = (b.endSecond - b.startSecond) * pps;
+      if (width < 0.5 || left + width < 0 || left > size.width) continue;
+      final bool onAir = nowSecond != null && b.isOnAirAt(nowSecond!);
+      // A hairline gap between back-to-back videos so each reads as its own.
+      final Rect rect = Rect.fromLTWH(left, top, math.max(width - (width > 4 ? 1 : 0), 0.5), height);
+      canvas.drawRect(rect, onAir ? onAirFill : fill);
+      if (width >= 3) canvas.drawRect(Rect.fromLTWH(left, top, 2, height), onAir ? onAirEdge : edge);
+      if (b.id == selectedId) canvas.drawRect(rect.deflate(0.75), outline);
+      if (width < 44) continue;
+      canvas
+        ..save()
+        ..clipRect(rect.deflate(1));
+      final TextPainter title = TextPainter(
+        text: TextSpan(
+          text: b.title,
+          style: _tiny.copyWith(
+            fontFamily: fontFamily,
+            color: onAir ? _onAir : _ink.withValues(alpha: 0.8),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        maxLines: 1,
+        ellipsis: '…',
+        textDirection: TextDirection.ltr,
+      )..layout(maxWidth: width - 10);
+      final bool twoLines = width >= 110 && b.sectionName != null;
+      final double y = twoLines ? top + (height - 2 * title.height) / 2 : top + (height - title.height) / 2;
+      title.paint(canvas, Offset(left + 6, y));
+      if (twoLines) {
+        (TextPainter(
+          text: TextSpan(
+            text: b.sectionName,
+            style: _tiny.copyWith(fontFamily: fontFamily),
+          ),
+          maxLines: 1,
+          ellipsis: '…',
+          textDirection: TextDirection.ltr,
+        )..layout(maxWidth: width - 10)).paint(canvas, Offset(left + 6, y + title.height));
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PlaylistPainter old) =>
+      old.blocks != blocks ||
+      old.pps != pps ||
+      old.nowSecond != nowSecond ||
+      old.selectedId != selectedId ||
+      old.fontFamily != fontFamily;
 }
 
 /// A programme on the timeline: name, then times and length when there's room.
@@ -1159,8 +1286,8 @@ class _DetailBar extends StatelessWidget {
                   SizedBox(width: AppSpacing.sm),
                   Expanded(
                     child: Text(
-                      'Drag a file from the library onto a channel. It lands straight after whatever is already there, '
-                      'at its exact length. Drag a programme to move it; click it to see it here.',
+                      'Videos uploaded into a section join the TV playlist, which fills the free time by itself. '
+                      'Drag a fixed-time programme onto a channel to air it at a set time; click anything to see it here.',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: _tiny,
@@ -1184,7 +1311,10 @@ class _DetailBar extends StatelessWidget {
                         Text(
                           [
                             b.channel.label,
-                            b.weekly ? 'every ${_weekdayNames[b.dayOfWeek ?? 0]}' : 'once, ${b.airDate}',
+                            if (b.playlist)
+                              'Playlist${b.sectionName == null ? '' : ' · ${b.sectionName}'} · plays in its turn; reorder it in the library'
+                            else
+                              b.weekly ? 'every ${_weekdayNames[b.dayOfWeek ?? 0]}' : 'once, ${b.airDate}',
                             if (b.isLive) 'live slot · drag its right edge to resize',
                             if (b.cutAtSecond != null) 'cut off by the next programme',
                           ].join(' · '),
@@ -1227,12 +1357,13 @@ class _DetailBar extends StatelessWidget {
                         ),
                       ),
                     ),
-                  TextButton.icon(
-                    onPressed: onRemove,
-                    style: TextButton.styleFrom(foregroundColor: _live, visualDensity: VisualDensity.compact),
-                    icon: const Icon(Icons.event_busy_outlined, size: 16),
-                    label: const Text('Take off', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-                  ),
+                  if (!b.playlist)
+                    TextButton.icon(
+                      onPressed: onRemove,
+                      style: TextButton.styleFrom(foregroundColor: _live, visualDensity: VisualDensity.compact),
+                      icon: const Icon(Icons.event_busy_outlined, size: 16),
+                      label: const Text('Take off', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+                    ),
                 ],
               ),
       ),
@@ -1241,12 +1372,14 @@ class _DetailBar extends StatelessWidget {
 }
 
 /// The day's running order, both channels, in time order, like a playout log.
-class _RunningOrder extends StatelessWidget {
+/// Today's opens at what's on air, since the playlist makes the list long.
+class _RunningOrder extends StatefulWidget {
   const _RunningOrder({
     required this.blocks,
     required this.nowSecond,
     required this.selectedId,
     required this.onSelect,
+    super.key,
   });
 
   final List<GuideBlock> blocks;
@@ -1254,13 +1387,51 @@ class _RunningOrder extends StatelessWidget {
   final String? selectedId;
   final ValueChanged<GuideBlock> onSelect;
 
+  static const double rowExtent = 30;
+
+  @override
+  State<_RunningOrder> createState() => _RunningOrderState();
+}
+
+class _RunningOrderState extends State<_RunningOrder> {
+  final ScrollController _scroll = ScrollController();
+
+  /// How many rows there were when it last scrolled to now: the schedule and
+  /// the playlist load separately, and each arrival moves the on-air row.
+  int _scrolledFor = 0;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _scrollToNow(List<GuideBlock> rows) {
+    final int? now = widget.nowSecond;
+    if (now == null || rows.length == _scrolledFor) return;
+    _scrolledFor = rows.length;
+    final int index = rows.indexWhere((b) => b.airedEndSecond > now);
+    if (index < 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      _scroll.jumpTo(
+        (math.max(index - 2, 0) * _RunningOrder.rowExtent).clamp(0, _scroll.position.maxScrollExtent),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final List<GuideBlock> blocks = widget.blocks;
+    final int? nowSecond = widget.nowSecond;
+    final String? selectedId = widget.selectedId;
+    final ValueChanged<GuideBlock> onSelect = widget.onSelect;
     final List<GuideBlock> rows = blocks.where((b) => b.endSecond > 0).toList()
       ..sort(
         (a, b) =>
             a.startSecond != b.startSecond ? a.startSecond.compareTo(b.startSecond) : a.channel.index - b.channel.index,
       );
+    _scrollToNow(rows);
     const TextStyle head = TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _muted, letterSpacing: 0.4);
     return _Panel(
       child: Column(
@@ -1282,7 +1453,7 @@ class _RunningOrder extends StatelessWidget {
                   child: Text('LENGTH', style: head, textAlign: TextAlign.right),
                 ),
                 SizedBox(
-                  width: 90,
+                  width: 170,
                   child: Text('REPEATS', style: head, textAlign: TextAlign.right),
                 ),
               ],
@@ -1292,11 +1463,12 @@ class _RunningOrder extends StatelessWidget {
             child: rows.isEmpty
                 ? const Center(child: Text('Nothing scheduled on this day yet.', style: _tiny))
                 : ListView.builder(
+                    controller: _scroll,
                     itemCount: rows.length,
-                    itemExtent: 30,
+                    itemExtent: _RunningOrder.rowExtent,
                     itemBuilder: (context, i) {
                       final GuideBlock b = rows[i];
-                      final bool onAir = nowSecond != null && b.isOnAirAt(nowSecond!);
+                      final bool onAir = nowSecond != null && b.isOnAirAt(nowSecond);
                       final Color ink = onAir ? (b.isLive ? _live : _onAir) : _ink;
                       return InkWell(
                         onTap: () => onSelect(b),
@@ -1331,7 +1503,7 @@ class _RunningOrder extends StatelessWidget {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: _small.copyWith(
-                                    color: ink,
+                                    color: !onAir && b.playlist ? _ink.withValues(alpha: 0.75) : ink,
                                     fontWeight: onAir ? FontWeight.w800 : FontWeight.w500,
                                   ),
                                 ),
@@ -1345,10 +1517,16 @@ class _RunningOrder extends StatelessWidget {
                                 ),
                               ),
                               SizedBox(
-                                width: 90,
+                                width: 170,
                                 child: Text(
-                                  b.weekly ? 'Every ${_weekdayNames[b.dayOfWeek ?? 0].substring(0, 3)}' : 'Once',
+                                  b.playlist
+                                      ? 'Playlist · ${b.sectionName ?? 'no section'}'
+                                      : (b.weekly
+                                            ? 'Every ${_weekdayNames[b.dayOfWeek ?? 0].substring(0, 3)}'
+                                            : 'Once'),
                                   textAlign: TextAlign.right,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
                                   style: _tiny,
                                 ),
                               ),
@@ -1515,26 +1693,241 @@ class _LibraryState extends ConsumerState<_Library> {
   GuideChannel _channel = GuideChannel.tv;
   String _query = '';
 
+  Future<List<XFile>> _pick() => openFiles(acceptedTypeGroups: [_channel == GuideChannel.tv ? _tvFiles : _radioFiles]);
+
   Future<void> _upload() async {
-    final List<XFile> picked = await openFiles(
-      acceptedTypeGroups: [_channel == GuideChannel.tv ? _tvFiles : _radioFiles],
-    );
+    final List<XFile> picked = await _pick();
     if (picked.isEmpty || !mounted) return;
     startMediaUploads(context, ref, picked, contentType: _channel == GuideChannel.tv ? 'other' : 'radio_track');
   }
 
-  bool _belongs(MediaServerItem item) => _channel == GuideChannel.tv
-      ? const {'other', 'tv_filler', 'sermon', 'message'}.contains(item.contentType)
-      : item.contentType == 'radio_track';
+  /// Uploads into a section: each video joins the end of the playlist there.
+  Future<void> _uploadInto(TvSection section) async {
+    final List<XFile> picked = await _pick();
+    if (picked.isEmpty || !mounted) return;
+    startMediaUploads(
+      context,
+      ref,
+      picked,
+      contentType: 'tv_filler',
+      sectionId: section.id,
+      doneMessage: (title) => '"$title" joined ${section.name}; it plays after the last video there',
+    );
+  }
+
+  void _refresh() => ref
+    ..invalidate(mediaServerItemsProvider)
+    ..invalidate(tvSectionsProvider)
+    ..invalidate(tvPlanProvider);
+
+  Future<void> _run(Future<void> Function() action, {String? done}) async {
+    try {
+      await action();
+      _refresh();
+      if (done != null && mounted) showAdminDesktopToast(context, done);
+    } on Object catch (error) {
+      if (mounted) showAdminDesktopToast(context, mediaErrorMessage(error), isError: true);
+    }
+  }
+
+  Future<void> _addSection() async {
+    final String? name = await _askName(context, title: 'New section', initial: '');
+    if (name == null) return;
+    await _run(
+      () => ref.read(mediaServerRemoteDataSourceProvider).createTvSection(name),
+      done: 'Added the $name section',
+    );
+  }
+
+  Future<void> _sectionAction(String action, TvSection section, List<TvSection> sections) async {
+    final datasource = ref.read(mediaServerRemoteDataSourceProvider);
+    switch (action) {
+      case 'rename':
+        final String? name = await _askName(context, title: 'Rename section', initial: section.name);
+        if (name == null || name == section.name) return;
+        await _run(() => datasource.renameTvSection(section.id, name));
+      case 'up' || 'down':
+        final List<String> ids = [for (final TvSection s in sections) s.id];
+        final int from = ids.indexOf(section.id);
+        final int to = action == 'up' ? from - 1 : from + 1;
+        if (to < 0 || to >= ids.length) return;
+        ids
+          ..removeAt(from)
+          ..insert(to, section.id);
+        await _run(() => datasource.setTvSectionOrder(ids));
+      case 'delete':
+        await _run(() => datasource.deleteTvSection(section.id), done: 'Deleted the ${section.name} section');
+    }
+  }
+
+  Future<void> _reorder(List<MediaServerItem> videos, int from, int to) async {
+    final List<String> ids = [for (final MediaServerItem v in videos) v.id];
+    final String moved = ids.removeAt(from);
+    ids.insert(to > from ? to - 1 : to, moved);
+    await _run(() => ref.read(mediaServerRemoteDataSourceProvider).setMediaOrder(ids));
+  }
+
+  bool _matches(MediaServerItem i) => _query.isEmpty || i.title.toLowerCase().contains(_query.toLowerCase());
+
+  String _length(MediaServerItem item) =>
+      item.durationSeconds == null ? (item.isReady ? '–:––' : '…') : duration(item.durationSeconds!);
+
+  /// A fixed-time programme (or radio file): dragged onto a channel at a set time.
+  Widget _draggable(MediaServerItem item, double pps) {
+    final Widget tile = _LibraryTile(
+      icon: _channel == GuideChannel.radio ? Icons.graphic_eq : Icons.movie_outlined,
+      title: item.title,
+      subtitle: !item.isReady
+          ? 'Still processing'
+          : (_channel == GuideChannel.tv ? 'Fixed-time programme' : 'Radio track'),
+      length: _length(item),
+      trailing: MediaItemActions(item: item),
+      onTap: () => widget.onPick(item),
+    );
+    if (!item.isReady) return Opacity(opacity: 0.45, child: tile);
+    return Draggable<_Drag>(
+      data: _FileDrag(item, _channel),
+      dragAnchorStrategy: pointerDragAnchorStrategy,
+      feedback: _DragFeedback(title: item.title, lengthSeconds: item.durationSeconds ?? unknownLengthSeconds, pps: pps),
+      child: MouseRegion(cursor: SystemMouseCursors.grab, child: tile),
+    );
+  }
+
+  /// A playlist video: it places itself, so it isn't dragged onto the
+  /// timeline; its handle reorders it within its section instead.
+  Widget _playlistTile(MediaServerItem item, List<TvSection> sections, {int? index}) {
+    final Widget tile = _LibraryTile(
+      icon: Icons.playlist_play,
+      title: item.title,
+      subtitle: item.isReady ? 'Plays in its turn' : 'Still processing',
+      length: _length(item),
+      handle: index == null
+          ? null
+          : ReorderableDragStartListener(
+              index: index,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.grab,
+                child: Icon(Icons.drag_indicator, size: 14, color: _muted.withValues(alpha: 0.8)),
+              ),
+            ),
+      trailing: MediaItemActions(
+        item: item,
+        onChanged: _refresh,
+        extraActions: [
+          for (final TvSection s in sections)
+            if (s.id != item.sectionId)
+              MediaMenuAction(
+                icon: Icons.drive_file_move_outline,
+                label: 'Move to ${s.name}',
+                onSelected: () => unawaited(
+                  _run(
+                    () => ref.read(mediaServerRemoteDataSourceProvider).updateMediaItem(item.id, sectionId: s.id),
+                    done: '"${item.title}" now plays last in ${s.name}',
+                  ),
+                ),
+              ),
+        ],
+      ),
+      onTap: () => widget.onPick(item),
+    );
+    return item.isReady ? tile : Opacity(opacity: 0.45, child: tile);
+  }
+
+  List<Widget> _tvLibrary(List<MediaServerItem> all, double pps) {
+    final List<TvSection> sections = ref.watch(tvSectionsProvider).value ?? const [];
+    final Set<String> known = {for (final TvSection s in sections) s.id};
+    final List<MediaServerItem> tv = all
+        .where((i) => const {'other', 'tv_filler', 'sermon', 'message'}.contains(i.contentType))
+        .toList();
+    final List<MediaServerItem> unsorted = tv
+        .where((i) => i.isFiller && !known.contains(i.sectionId) && _matches(i))
+        .toList();
+    final List<MediaServerItem> fixed = tv.where((i) => !i.isFiller && _matches(i)).toList();
+    return [
+      for (final (int n, TvSection section) in sections.indexed) ...[
+        _SectionHeader(
+          label: section.name,
+          count: tv.where((i) => i.sectionId == section.id).length,
+          uploadTooltip: 'Upload into ${section.name}',
+          onUpload: () => _uploadInto(section),
+          menuTooltip: 'Manage the ${section.name} section',
+          menu: [
+            const PopupMenuItem(value: 'rename', child: Text('Rename')),
+            if (n > 0) const PopupMenuItem(value: 'up', child: Text('Play earlier')),
+            if (n < sections.length - 1) const PopupMenuItem(value: 'down', child: Text('Play later')),
+            const PopupMenuDivider(),
+            const PopupMenuItem(value: 'delete', child: Text('Delete section')),
+          ],
+          onMenu: (action) => _sectionAction(action, section, sections),
+        ),
+        ..._sectionVideos(
+          (tv.where((i) => i.sectionId == section.id).toList()..sort(MediaServerItem.playOrder)),
+          section,
+          sections,
+        ),
+      ],
+      Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: _addSection,
+          style: TextButton.styleFrom(foregroundColor: _muted, visualDensity: VisualDensity.compact),
+          icon: const Icon(Icons.add, size: 16),
+          label: const Text('New section', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        ),
+      ),
+      if (unsorted.isNotEmpty) ...[
+        const _SectionHeader(label: 'No section', count: null),
+        for (final MediaServerItem item in unsorted) _playlistTile(item, sections),
+      ],
+      _SectionHeader(
+        label: 'Fixed-time programmes',
+        count: fixed.length,
+        uploadTooltip: 'Upload programmes to air at a set time',
+        onUpload: _upload,
+      ),
+      if (fixed.isEmpty)
+        const Padding(
+          padding: EdgeInsets.fromLTRB(8, 4, 8, 8),
+          child: Text('Upload a programme here, then drag it onto the timeline.', style: _tiny),
+        ),
+      for (final MediaServerItem item in fixed) _draggable(item, pps),
+    ];
+  }
+
+  List<Widget> _sectionVideos(List<MediaServerItem> videos, TvSection section, List<TvSection> sections) {
+    if (videos.isEmpty) {
+      return [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
+          child: Text('Nothing in ${section.name} yet. Use the upload arrow above.', style: _tiny),
+        ),
+      ];
+    }
+    // While searching, only the matches show, so there's nothing to reorder.
+    if (_query.isNotEmpty) return [for (final MediaServerItem v in videos.where(_matches)) _playlistTile(v, sections)];
+    return [
+      ReorderableListView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        onReorder: (from, to) => unawaited(_reorder(videos, from, to)),
+        children: [
+          for (final (int i, MediaServerItem v) in videos.indexed)
+            KeyedSubtree(
+              key: ValueKey(v.id),
+              child: _playlistTile(v, sections, index: i),
+            ),
+        ],
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
     refreshLibraryOnUploads(ref);
     final double pps = widget.ppm / 60;
-    final List<MediaServerItem> items = (ref.watch(mediaServerItemsProvider).value ?? const [])
-        .where(_belongs)
-        .where((i) => _query.isEmpty || i.title.toLowerCase().contains(_query.toLowerCase()))
-        .toList();
+    final List<MediaServerItem> all = ref.watch(mediaServerItemsProvider).value ?? const [];
+    final List<MediaServerItem> radio = all.where((i) => i.contentType == 'radio_track' && _matches(i)).toList();
     return _Panel(
       padding: const EdgeInsets.all(AppSpacing.sm),
       child: Column(
@@ -1553,12 +1946,13 @@ class _LibraryState extends ConsumerState<_Library> {
                   onSelectionChanged: (s) => setState(() => _channel = s.first),
                 ),
               ),
-              IconButton(
-                tooltip: _channel == GuideChannel.tv ? 'Upload TV programmes' : 'Upload radio audio',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.upload_outlined, size: 18),
-                onPressed: _upload,
-              ),
+              if (_channel == GuideChannel.radio)
+                IconButton(
+                  tooltip: 'Upload radio audio',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.upload_outlined, size: 18),
+                  onPressed: _upload,
+                ),
             ],
           ),
           const SizedBox(height: 6),
@@ -1593,7 +1987,9 @@ class _LibraryState extends ConsumerState<_Library> {
               ),
             ),
           Expanded(
-            child: items.isEmpty
+            child: _channel == GuideChannel.tv
+                ? ListView(children: _tvLibrary(all, pps))
+                : radio.isEmpty
                 ? Center(
                     child: Text(
                       _query.isEmpty ? 'No files yet. Upload with the button above.' : 'Nothing matches "$_query".',
@@ -1601,41 +1997,103 @@ class _LibraryState extends ConsumerState<_Library> {
                       style: _tiny,
                     ),
                   )
-                : ListView.builder(
-                    itemCount: items.length,
-                    itemBuilder: (context, index) {
-                      final MediaServerItem item = items[index];
-                      final int? seconds = item.durationSeconds;
-                      final Widget tile = _LibraryTile(
-                        icon: _channel == GuideChannel.radio
-                            ? Icons.graphic_eq
-                            : (item.isFiller ? Icons.loop : Icons.movie_outlined),
-                        title: item.title,
-                        subtitle: !item.isReady
-                            ? 'Still processing'
-                            : (_channel == GuideChannel.tv ? (item.isFiller ? 'Filler' : 'Programme') : 'Radio track'),
-                        length: seconds == null ? (item.isReady ? '–:––' : '…') : duration(seconds),
-                        trailing: MediaItemActions(item: item),
-                        onTap: () => widget.onPick(item),
-                      );
-                      if (!item.isReady) return Opacity(opacity: 0.45, child: tile);
-                      return Draggable<_Drag>(
-                        data: _FileDrag(item, _channel),
-                        dragAnchorStrategy: pointerDragAnchorStrategy,
-                        feedback: _DragFeedback(
-                          title: item.title,
-                          lengthSeconds: seconds ?? unknownLengthSeconds,
-                          pps: pps,
-                        ),
-                        child: MouseRegion(cursor: SystemMouseCursors.grab, child: tile),
-                      );
-                    },
-                  ),
+                : ListView(children: [for (final MediaServerItem item in radio) _draggable(item, pps)]),
           ),
         ],
       ),
     );
   }
+}
+
+/// A library group's heading: its name and count, with its own upload button
+/// and menu when it has them.
+class _SectionHeader extends StatelessWidget {
+  const _SectionHeader({
+    required this.label,
+    required this.count,
+    this.uploadTooltip,
+    this.onUpload,
+    this.menuTooltip,
+    this.menu = const [],
+    this.onMenu,
+  });
+
+  final String label;
+  final int? count;
+  final String? uploadTooltip;
+  final VoidCallback? onUpload;
+  final String? menuTooltip;
+  final List<PopupMenuEntry<String>> menu;
+  final ValueChanged<String>? onMenu;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 32,
+      margin: const EdgeInsets.only(top: 6),
+      padding: const EdgeInsets.only(left: 4),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: _line)),
+      ),
+      child: Row(
+        children: [
+          Text(
+            label.toUpperCase(),
+            style: _tiny.copyWith(color: _ink, fontWeight: FontWeight.w800, letterSpacing: 0.6),
+          ),
+          if (count != null) ...[
+            const SizedBox(width: 6),
+            Text('$count', style: _tiny),
+          ],
+          const Spacer(),
+          if (onUpload != null)
+            IconButton(
+              tooltip: uploadTooltip,
+              visualDensity: VisualDensity.compact,
+              iconSize: 16,
+              icon: const Icon(Icons.upload_outlined, color: _ink),
+              onPressed: onUpload,
+            ),
+          if (menu.isNotEmpty)
+            PopupMenuButton<String>(
+              tooltip: menuTooltip,
+              iconSize: 16,
+              icon: const Icon(Icons.more_horiz, color: _muted),
+              onSelected: onMenu,
+              itemBuilder: (context) => menu,
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Asks for a section's name; null when cancelled or left blank.
+Future<String?> _askName(BuildContext context, {required String title, required String initial}) async {
+  final TextEditingController controller = TextEditingController(text: initial);
+  final String? name = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: SizedBox(
+        width: 320,
+        child: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 80,
+          decoration: const InputDecoration(hintText: 'e.g. Testimonies'),
+          onSubmitted: (v) => Navigator.of(context).pop(v),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(controller.text), child: const Text('Save')),
+      ],
+    ),
+  );
+  controller.dispose();
+  final String trimmed = name?.trim() ?? '';
+  return trimmed.isEmpty ? null : trimmed;
 }
 
 class _LibraryTile extends StatelessWidget {
@@ -1647,6 +2105,7 @@ class _LibraryTile extends StatelessWidget {
     this.iconColor,
     this.trailing,
     this.onTap,
+    this.handle,
   });
 
   final IconData icon;
@@ -1656,6 +2115,9 @@ class _LibraryTile extends StatelessWidget {
   final String length;
   final Widget? trailing;
   final VoidCallback? onTap;
+
+  /// Replaces the drag dots, e.g. with a reorder handle.
+  final Widget? handle;
 
   @override
   Widget build(BuildContext context) {
@@ -1670,7 +2132,7 @@ class _LibraryTile extends StatelessWidget {
         ),
         child: Row(
           children: [
-            Icon(Icons.drag_indicator, size: 14, color: _muted.withValues(alpha: 0.5)),
+            handle ?? Icon(Icons.drag_indicator, size: 14, color: _muted.withValues(alpha: 0.5)),
             Icon(icon, size: 15, color: iconColor ?? _muted),
             const SizedBox(width: 6),
             Expanded(

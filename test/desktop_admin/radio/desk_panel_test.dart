@@ -177,6 +177,7 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
     String? description,
     String? contentType,
     bool? speechCleanup,
+    String? sectionId,
   }) async => calls.add('update:$id:speech=$speechCleanup');
 }
 

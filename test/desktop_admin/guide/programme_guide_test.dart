@@ -53,7 +53,9 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
     MediaServerItem.fromJson({'id': 'm1', 'title': 'Morning worship', 'content_type': 'other', 'status': 'ready', 'duration_seconds': 3600}),
     MediaServerItem.fromJson({'id': 'm5', 'title': 'Bible study: Romans 8', 'content_type': 'other', 'status': 'ready', 'duration_seconds': 2520}),
     MediaServerItem.fromJson({'id': 'm8', 'title': 'THE WEEK OF GOOD NEWS – a very long video title copied straight from the original upload', 'content_type': 'other', 'status': 'ready', 'duration_seconds': 223}),
-    MediaServerItem.fromJson({'id': 'm6', 'title': 'Church announcements loop', 'content_type': 'tv_filler', 'status': 'ready', 'duration_seconds': 300}),
+    MediaServerItem.fromJson({'id': 'p1', 'title': 'Faith that heals', 'content_type': 'tv_filler', 'status': 'ready', 'duration_seconds': 1800, 'section_id': 's1', 'sort_order': 1}),
+    MediaServerItem.fromJson({'id': 'p2', 'title': 'Walking in love', 'content_type': 'tv_filler', 'status': 'ready', 'duration_seconds': 1200, 'section_id': 's1', 'sort_order': 2}),
+    MediaServerItem.fromJson({'id': 'p3', 'title': 'Healed after 11 years', 'content_type': 'tv_filler', 'status': 'ready', 'duration_seconds': 600, 'section_id': 's2', 'sort_order': 1}),
     MediaServerItem.fromJson({'id': 'm7', 'title': 'Choir rehearsal', 'content_type': 'other', 'status': 'processing'}),
     MediaServerItem.fromJson({'id': 'a1', 'title': 'Faith series part 3', 'content_type': 'radio_track', 'status': 'ready', 'duration_seconds': 3600}),
   ];
@@ -73,6 +75,52 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
 
   @override
   Future<void> deleteTvScheduleEntry(String id) async => calls.add('deleteTv:$id');
+
+  @override
+  Future<List<TvSection>> fetchTvSections() async => const [
+    TvSection(id: 's1', name: 'Sermons', sortOrder: 1, itemCount: 2),
+    TvSection(id: 's2', name: 'Testimonies', sortOrder: 2, itemCount: 1),
+    TvSection(id: 's3', name: 'Worship', sortOrder: 3),
+  ];
+
+  /// The playlist fills 09:00–18:30 and 21:00–23:00 with three videos, back to back.
+  @override
+  Future<List<PlaylistBlock>> fetchTvPlan(DateTime day) async {
+    const List<(String, String, String, int)> cycle = [
+      ('p1', 'Faith that heals', 'Sermons', 1800),
+      ('p2', 'Walking in love', 'Sermons', 1200),
+      ('p3', 'Healed after 11 years', 'Testimonies', 600),
+    ];
+    final List<PlaylistBlock> out = [];
+    for (final (int from, int toHour, int toMinute) in const [(9, 18, 30), (21, 23, 0)]) {
+      DateTime t = DateTime(day.year, day.month, day.day, from);
+      final DateTime end = DateTime(day.year, day.month, day.day, toHour, toMinute);
+      for (int i = 0; t.isBefore(end); i++) {
+        final (String id, String title, String section, int seconds) = cycle[i % 3];
+        final DateTime next = t.add(Duration(seconds: seconds));
+        out.add(PlaylistBlock(mediaItemId: id, title: title, sectionName: section, startsAt: t, endsAt: next.isAfter(end) ? end : next));
+        t = next;
+      }
+    }
+    return out;
+  }
+
+  @override
+  Future<void> setMediaOrder(List<String> ids) async => calls.add('order:${ids.join(',')}');
+
+  @override
+  Future<void> deleteTvSection(String id) async {
+    calls.add('deleteSection:$id');
+    throw DioException(
+      requestOptions: RequestOptions(),
+      response: Response(
+        requestOptions: RequestOptions(),
+        statusCode: 409,
+        data: {'error': 'Move or delete the videos in this section first'},
+      ),
+      type: DioExceptionType.badResponse,
+    );
+  }
 }
 
 Future<void> _loadFonts() async {
@@ -169,20 +217,71 @@ void main() {
     expect(server.calls, contains('deleteTv:tv5'));
   });
 
+  testWidgets('the playlist fills the free time, in the running order with its section', (tester) async {
+    await pump(tester);
+    expect(find.text('Playlist · Sermons'), findsWidgets);
+    expect(find.text('Playlist · Testimonies'), findsWidgets);
+    expect(find.text('21:00 – 21:30'), findsOneWidget);
+  });
+
+  testWidgets('the library groups playlist videos under their sections, then the fixed-time programmes', (tester) async {
+    await pump(tester);
+    expect(find.text('SERMONS'), findsOneWidget);
+    expect(find.text('TESTIMONIES'), findsOneWidget);
+    expect(find.text('WORSHIP'), findsOneWidget);
+    expect(find.text('FIXED-TIME PROGRAMMES'), findsOneWidget);
+    final double sermons = tester.getTopLeft(find.text('SERMONS')).dy;
+    final double testimonies = tester.getTopLeft(find.text('TESTIMONIES')).dy;
+    expect(tester.getTopLeft(find.text('Walking in love').last).dy, inExclusiveRange(sermons, testimonies));
+    expect(tester.getTopLeft(find.text('Bible study: Romans 8').last).dy, greaterThan(testimonies));
+  });
+
+  testWidgets('a programme dropped over the playlist lands where it was dropped', (tester) async {
+    final server = await pump(tester);
+    // Morning worship runs 08:00–09:00; the playlist fills 09:00–18:30. Drop at 09:30.
+    for (int i = 0; i < 3; i++) {
+      await tester.tap(find.byTooltip('Zoom out'));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    final Finder worship = find.byTooltip(RegExp('^Morning worship')).first;
+    // To the timeline's left edge, so 09:30 is on screen too.
+    await Scrollable.ensureVisible(tester.element(worship));
+    await tester.pump(const Duration(milliseconds: 200));
+    final Rect block = tester.getRect(worship);
+    final double pxPerSecond = block.width / 3600;
+    final Offset at0930 = Offset(block.right + 1800 * pxPerSecond + 14, block.center.dy);
+    await dragFile(tester, 'Bible study: Romans 8', at0930);
+    expect(server.calls.single, startsWith('createTv:m5:'));
+    expect(server.calls.single.split(':').sublist(2, 4).join(':'), '09:30');
+  });
+
+  testWidgets('a section with videos can’t be deleted, and says why', (tester) async {
+    final server = await pump(tester);
+    await tester.tap(find.byTooltip('Manage the Sermons section'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Delete section'));
+    await tester.pumpAndSettle();
+    expect(server.calls, contains('deleteSection:s1'));
+    expect(find.text('Move or delete the videos in this section first'), findsOneWidget);
+  });
+
   testWidgets('screenshot', (tester) async {
     await tester.runAsync(_loadFonts);
     final String dir = '${Directory.systemTemp.path}/guide_shots';
     Directory(dir).createSync(recursive: true);
     for (final Size size in const [Size(1600, 900), Size(1280, 720)]) {
       await pump(tester, size: size);
-      await tester.tap(find.text('19:24:03 – 20:09:03'));
-      await tester.pump(const Duration(milliseconds: 300));
-      final RenderRepaintBoundary boundary = tester.renderObject(find.byType(RepaintBoundary).first);
-      await tester.runAsync(() async {
-        final ui.Image image = await boundary.toImage();
-        final ByteData? png = await image.toByteData(format: ui.ImageByteFormat.png);
-        File('$dir/guide_${size.width.toInt()}.png').writeAsBytesSync(png!.buffer.asUint8List());
-      });
+      // A programme, then a playlist video, each selected and scrolled to.
+      for (final (String row, String suffix) in const [('19:24:03 – 20:09:03', ''), ('21:30 – 21:50', '_playlist')]) {
+        await tester.tap(find.text(row));
+        await tester.pump(const Duration(milliseconds: 300));
+        final RenderRepaintBoundary boundary = tester.renderObject(find.byType(RepaintBoundary).first);
+        await tester.runAsync(() async {
+          final ui.Image image = await boundary.toImage();
+          final ByteData? png = await image.toByteData(format: ui.ImageByteFormat.png);
+          File('$dir/guide_${size.width.toInt()}$suffix.png').writeAsBytesSync(png!.buffer.asUint8List());
+        });
+      }
       await tester.pumpWidget(const SizedBox());
     }
     // ignore: avoid_print
