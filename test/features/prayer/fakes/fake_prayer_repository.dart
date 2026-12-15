@@ -28,6 +28,7 @@ class FakePrayerRepository implements PrayerRepository {
     required bool shareOnWall,
   }) async {
     calls.add('ask:$message:anon=$isAnonymous:wall=$shareOnWall');
+    mine = [PrayerRequest(id: 'new', message: message.trim(), createdAt: DateTime.now()), ...mine];
     return const Result.success(null);
   }
 

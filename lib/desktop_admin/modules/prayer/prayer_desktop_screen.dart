@@ -50,7 +50,15 @@ class _PrayerDesktopScreenState extends ConsumerState<PrayerDesktopScreen> {
   String? _selectedId;
 
   Future<void> _run(Future<Result<void>> Function() action, {required String done}) async {
-    final Result<void> result = await action();
+    Result<void> result;
+    try {
+      result = await action();
+    } on Failure catch (f) {
+      // e.g. the session ended, so currentUserIdProvider throws.
+      result = Result.failure(f);
+    } on Object catch (e) {
+      result = Result.failure(Failure.unexpected(message: e.toString()));
+    }
     if (!mounted) return;
     final Failure? failure = result.failureOrNull;
     if (failure != null) {

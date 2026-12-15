@@ -43,6 +43,20 @@ do $$ begin
     raise exception 'blank message refused';
   exception when check_violation then null; end;
 end $$;
+-- A member can't date a request, or fill in the pastors' columns, to pin it on the wall.
+with r as (
+  insert into public.prayer_requests (user_id, message, share_on_wall, created_at, replied_by, replied_at, answered_at)
+  values ('00000000-0000-4000-a000-00000000000a', 'Pinned forever?', true, '2099-01-01', '00000000-0000-4000-a000-00000000000c', now(), now())
+  returning id, created_at, replied_by, replied_at, answered_at)
+insert into ids select 'dated', id from r;
+reset role;
+do $$ declare d record; begin
+  select * into d from public.prayer_requests where id = (select id from ids where name = 'dated');
+  assert d.created_at <= now() + interval '1 minute', 'a member cannot set when a request was asked';
+  assert d.replied_by is null and d.replied_at is null and d.answered_at is null, 'a member cannot fill in the pastors'' columns';
+end $$;
+delete from public.prayer_requests where id = (select id from ids where name = 'dated');
+select pg_temp.as_user('00000000-0000-4000-a000-00000000000a');
 do $$ declare n int; begin
   update public.prayer_requests set status = 'answered' where id = (select id from ids where name = 'private');
   get diagnostics n = row_count;

@@ -144,6 +144,20 @@ void main() {
     expect(find.text('You\'ll find it under My requests.'), findsOneWidget);
   });
 
+  testWidgets('closing the sheet after sending still shows the new request', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.text('Ask for prayer'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Strength for my exams');
+    await tester.pump();
+    await tester.tap(find.text('Send request'));
+    await tester.pumpAndSettle();
+    expect(find.text("We're praying with you"), findsOneWidget);
+    await tester.tapAt(const Offset(200, 20)); // outside the sheet, instead of Done
+    await tester.pumpAndSettle();
+    expect(find.text('Strength for my exams'), findsOneWidget);
+  });
+
   testWidgets('the send button waits for a message', (tester) async {
     final FakePrayerRepository repo = await _pump(tester);
     await tester.tap(find.text('Ask for prayer'));

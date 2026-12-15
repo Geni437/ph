@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:kingdom_platform/core/error/failure.dart';
 import 'package:kingdom_platform/core/routing/admin_routes.dart';
 import 'package:kingdom_platform/desktop_admin/modules/prayer/prayer_desktop_screen.dart';
 import 'package:kingdom_platform/desktop_admin/shell/desktop_nav_items.dart';
@@ -52,7 +53,12 @@ List<AdminPrayerRequest> _requests() {
   ];
 }
 
-Future<FakePrayerRepository> _pump(WidgetTester tester, {Size size = const Size(1600, 1000), ThemeData? theme}) async {
+Future<FakePrayerRepository> _pump(
+  WidgetTester tester, {
+  Size size = const Size(1600, 1000),
+  ThemeData? theme,
+  bool signedOut = false,
+}) async {
   tester.view
     ..physicalSize = size
     ..devicePixelRatio = 1;
@@ -62,7 +68,10 @@ Future<FakePrayerRepository> _pump(WidgetTester tester, {Size size = const Size(
     ProviderScope(
       overrides: [
         prayerRepositoryProvider.overrideWithValue(repo),
-        currentUserIdProvider.overrideWithValue('admin1'),
+        if (signedOut)
+          currentUserIdProvider.overrideWith((ref) => throw const Failure.unexpected(message: 'No signed-in user.'))
+        else
+          currentUserIdProvider.overrideWithValue('admin1'),
       ],
       child: MaterialApp(
         theme: theme ?? DesktopTheme.light,
@@ -113,6 +122,18 @@ void main() {
     await tester.tap(find.text('Mark answered'));
     await tester.pumpAndSettle();
     expect(repo.calls, ['reply:r3:We prayed with you', 'status:r3:answered']);
+  });
+
+  testWidgets('saving a reply after the session ends shows an error instead of crashing', (tester) async {
+    final FakePrayerRepository repo = await _pump(tester, signedOut: true);
+    await tester.tap(find.text('Maria Shikongo'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'We prayed with you');
+    await tester.tap(find.text('Save reply'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(repo.calls, isEmpty);
+    expect(find.textContaining('No signed-in user'), findsOneWidget);
   });
 
   testWidgets('a wall post can be hidden', (tester) async {

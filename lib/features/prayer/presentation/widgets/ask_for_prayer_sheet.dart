@@ -11,20 +11,28 @@ import '../../../live_church/presentation/providers/live_service_providers.dart'
 import '../../data/repositories/prayer_repository_impl.dart';
 
 /// "Ask for prayer": the request, whether to show the member's name, and
-/// whether to share it on the wall. Returns true once a request was sent.
+/// whether to share it on the wall. Returns true once a request was sent,
+/// however the sheet is closed afterwards (Done, a swipe or a tap outside).
 Future<bool> showAskForPrayerSheet(BuildContext context) async {
-  final bool? sent = await showModalBottomSheet<bool>(
+  final _Sent sent = _Sent();
+  await showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (context) => const _AskSheet(),
+    builder: (context) => _AskSheet(sent: sent),
   );
-  return sent ?? false;
+  return sent.value;
+}
+
+class _Sent {
+  bool value = false;
 }
 
 class _AskSheet extends ConsumerStatefulWidget {
-  const _AskSheet();
+  const _AskSheet({required this.sent});
+
+  final _Sent sent;
 
   @override
   ConsumerState<_AskSheet> createState() => _AskSheetState();
@@ -64,6 +72,7 @@ class _AskSheetState extends ConsumerState<_AskSheet> {
     setState(() {
       _sending = false;
       _sent = result.isSuccess;
+      widget.sent.value = widget.sent.value || result.isSuccess;
       _error = result.failureOrNull == null ? null : failureMessage(result.failureOrNull!);
     });
   }
@@ -117,7 +126,7 @@ class _AskSheetState extends ConsumerState<_AskSheet> {
         style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
       ),
       const SizedBox(height: AppSpacing.xl),
-      PremiumButton(label: 'Done', onPressed: () => Navigator.of(context).pop(true)),
+      PremiumButton(label: 'Done', onPressed: () => Navigator.of(context).pop()),
     ];
   }
 
