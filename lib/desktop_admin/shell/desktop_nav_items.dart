@@ -78,6 +78,12 @@ final List<DesktopNavItem> desktopNavItems = [
     route: AdminRoutes.taxonomy,
   ),
   const DesktopNavItem(
+    section: 'Community',
+    label: 'Prayer',
+    icon: Icons.self_improvement_outlined,
+    route: AdminRoutes.prayer,
+  ),
+  const DesktopNavItem(
     section: 'People & giving',
     label: 'Users',
     icon: Icons.people_outline,

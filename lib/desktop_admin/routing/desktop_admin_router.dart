@@ -18,6 +18,7 @@ import '../modules/giving/giving_desktop_screen.dart';
 import '../modules/guide/programme_guide.dart';
 import '../modules/live_tv/live_tv_desktop_screen.dart';
 import '../modules/producer/studio_desktop_screen.dart';
+import '../modules/prayer/prayer_desktop_screen.dart';
 import '../modules/prophetic_seed/prophetic_seed_desktop_screen.dart';
 import '../modules/radio/radio_desktop_screen.dart';
 import '../modules/reports/reports_desktop_screen.dart';
@@ -110,6 +111,12 @@ GoRouter desktopAdminRouter(Ref ref) {
         path: AdminRoutes.propheticSeed,
         builder: (context, state) => const DesktopShellScaffold(
           body: PropheticSeedDesktopScreen(),
+        ),
+      ),
+      GoRoute(
+        path: AdminRoutes.prayer,
+        builder: (context, state) => const DesktopShellScaffold(
+          body: PrayerDesktopScreen(),
         ),
       ),
       GoRoute(

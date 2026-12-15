@@ -49,6 +49,9 @@ abstract final class AdminRoutes {
 
   static const String propheticSeed = '/prophetic-seed';
 
+  /// Community → Prayer requests.
+  static const String prayer = '/prayer';
+
   static const String users = '/users';
 
   static const String reports = '/reports';
