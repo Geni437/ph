@@ -54,7 +54,8 @@ class PrayerRemoteDataSource {
     final rows = await _client.rpc<List<dynamic>>('prayer_request_counts', params: {'p_ids': ids});
     return {
       for (final Object? r in rows)
-        (r! as Map<String, dynamic>)['request_id'] as String: ((r as Map<String, dynamic>)['prayed_count'] as num).toInt(),
+        (r! as Map<String, dynamic>)['request_id'] as String: ((r as Map<String, dynamic>)['prayed_count'] as num)
+            .toInt(),
     };
   }
 

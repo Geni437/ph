@@ -116,6 +116,8 @@ class HomeDashboardScreen extends ConsumerWidget {
             const _Gutter(child: _SectionTitle('Grow this week')),
             const SizedBox(height: AppSpacing.md),
             const _Gutter(child: _GrowRow()),
+            const SizedBox(height: AppSpacing.sm),
+            const _Gutter(child: _PrayerCard()),
             const SizedBox(height: AppSpacing.xxxl),
             const _Gutter(child: _SectionTitle('Follow the ministry')),
             const SizedBox(height: AppSpacing.md),
@@ -676,6 +678,47 @@ class _GrowTile extends StatelessWidget {
                 ),
               ],
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Prayer: ask for prayer and pray for one another, as one row like the
+/// Prophetic Seed row.
+class _PrayerCard extends StatelessWidget {
+  const _PrayerCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    return BackgroundCard(
+      background: CardBackground.community,
+      scrim: const Color(0xB30A2413),
+      onTap: () => context.push(AppRoutes.prayer),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Row(
+          children: [
+            const BrandTile(BrandIcon.prayer, size: 52),
+            const SizedBox(width: AppSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Prayer', style: text.titleSmall?.copyWith(color: AppColors.darkText)),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Pray with the church',
+                    style: text.bodySmall?.copyWith(color: AppColors.darkText.withValues(alpha: 0.86)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+            const Icon(LucideIcons.chevronRight, size: 20, color: AppColors.darkText),
           ],
         ),
       ),

@@ -29,6 +29,7 @@ import '../../features/live_church/presentation/screens/sermons_screen.dart';
 import '../../features/live_church/presentation/screens/watch_live_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/radio/presentation/screens/radio_screen.dart';
+import '../../features/prayer/presentation/screens/prayer_screen.dart';
 import '../../features/prophetic_seed/presentation/screens/prophetic_seed_screen.dart';
 import '../widgets/app_shell_scaffold.dart';
 import 'app_routes.dart';
@@ -126,6 +127,12 @@ GoRouter appRouter(Ref ref) {
               GoRoute(
                 path: AppRoutes.propheticSeed,
                 builder: (context, state) => const PropheticSeedScreen(),
+              ),
+              GoRoute(
+                path: AppRoutes.prayer,
+                builder: (context, state) => PrayerScreen(
+                  initialTab: state.uri.queryParameters['tab'] == 'mine' ? PrayerTab.mine : PrayerTab.wall,
+                ),
               ),
               GoRoute(
                 path: AppRoutes.radio,

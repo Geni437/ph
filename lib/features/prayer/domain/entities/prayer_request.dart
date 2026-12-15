@@ -6,7 +6,8 @@ part 'prayer_request.freezed.dart';
 /// mark it answered.
 enum PrayerStatus {
   pending('Pending'),
-  answered('Answered');
+  answered('Answered')
+  ;
 
   const PrayerStatus(this.label);
 
