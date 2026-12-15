@@ -14,22 +14,35 @@ import '../../features/profile/presentation/providers/current_profile_provider.d
 import '../modules/bible_study/bible_study_desktop_screen.dart';
 import '../modules/church_settings/church_settings_desktop_screen.dart';
 import '../modules/dashboard/dashboard_desktop_screen.dart';
+import '../modules/events/events_desktop_screen.dart';
 import '../modules/giving/giving_desktop_screen.dart';
 import '../modules/guide/programme_guide.dart';
 import '../modules/live_tv/live_tv_desktop_screen.dart';
-import '../modules/producer/studio_desktop_screen.dart';
-import '../modules/events/events_desktop_screen.dart';
-import '../modules/testimonies/testimonies_desktop_screen.dart';
 import '../modules/prayer/prayer_desktop_screen.dart';
+import '../modules/producer/studio_desktop_screen.dart';
 import '../modules/prophetic_seed/prophetic_seed_desktop_screen.dart';
 import '../modules/radio/radio_desktop_screen.dart';
 import '../modules/reports/reports_desktop_screen.dart';
 import '../modules/sermons/sermons_desktop_screen.dart';
 import '../modules/taxonomy/taxonomy_desktop_screen.dart';
+import '../modules/testimonies/testimonies_desktop_screen.dart';
 import '../modules/users/users_desktop_screen.dart';
 import '../shell/desktop_shell_scaffold.dart';
 
 part 'desktop_admin_router.g.dart';
+
+/// Every signed-in page shares one [DesktopShellScaffold]: the sidebar and
+/// header stay put and only the page area changes, with no page animation.
+ShellRoute desktopShellRoute(List<RouteBase> pages) => ShellRoute(
+  builder: (context, state, child) => DesktopShellScaffold(body: child),
+  routes: pages,
+);
+
+/// One page inside the shell, shown at once (no slide or fade).
+GoRoute desktopPage(String path, Widget page) => GoRoute(
+  path: path,
+  pageBuilder: (context, state) => NoTransitionPage<void>(key: state.pageKey, child: page),
+);
 
 /// The Windows desktop admin app's own `GoRouter` — a different route tree
 /// from [adminRouter] (desktop screens instead of mobile ones, wrapped in
@@ -67,102 +80,24 @@ GoRouter desktopAdminRouter(Ref ref) {
         path: AdminRoutes.resetPassword,
         builder: (context, state) => const ResetPasswordScreen(),
       ),
-      GoRoute(
-        path: AdminRoutes.home,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: DashboardDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.taxonomy,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: TaxonomyDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.users,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: UsersDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.sermons,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: SermonsDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.settings,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: ChurchSettingsDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.bibleStudy,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: BibleStudyDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.giving,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: GivingDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.propheticSeed,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: PropheticSeedDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.prayer,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: PrayerDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.events,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: EventsDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.testimonies,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: TestimoniesDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.reports,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: ReportsDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.liveStream,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: LiveTvDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.guide,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: ProgrammeGuide(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.radio,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: RadioDesktopScreen(),
-        ),
-      ),
-      GoRoute(
-        path: AdminRoutes.studio,
-        builder: (context, state) => const DesktopShellScaffold(
-          body: StudioDesktopScreen(),
-        ),
-      ),
+      desktopShellRoute([
+        desktopPage(AdminRoutes.home, const DashboardDesktopScreen()),
+        desktopPage(AdminRoutes.taxonomy, const TaxonomyDesktopScreen()),
+        desktopPage(AdminRoutes.users, const UsersDesktopScreen()),
+        desktopPage(AdminRoutes.sermons, const SermonsDesktopScreen()),
+        desktopPage(AdminRoutes.settings, const ChurchSettingsDesktopScreen()),
+        desktopPage(AdminRoutes.bibleStudy, const BibleStudyDesktopScreen()),
+        desktopPage(AdminRoutes.giving, const GivingDesktopScreen()),
+        desktopPage(AdminRoutes.propheticSeed, const PropheticSeedDesktopScreen()),
+        desktopPage(AdminRoutes.prayer, const PrayerDesktopScreen()),
+        desktopPage(AdminRoutes.events, const EventsDesktopScreen()),
+        desktopPage(AdminRoutes.testimonies, const TestimoniesDesktopScreen()),
+        desktopPage(AdminRoutes.reports, const ReportsDesktopScreen()),
+        desktopPage(AdminRoutes.liveStream, const LiveTvDesktopScreen()),
+        desktopPage(AdminRoutes.guide, const ProgrammeGuide()),
+        desktopPage(AdminRoutes.radio, const RadioDesktopScreen()),
+        desktopPage(AdminRoutes.studio, const StudioDesktopScreen()),
+      ]),
     ],
     errorBuilder: (context, state) => DesktopShellScaffold(
       body: Center(

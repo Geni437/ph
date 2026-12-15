@@ -38,8 +38,12 @@ class PremiumImagePickerField extends ConsumerStatefulWidget {
     required this.storageFolder,
     this.bucket = _contentImagesBucket,
     this.onChanged,
+    this.height = 140,
     super.key,
   });
+
+  /// Height of the picture box (the admin's dialogs use a shorter one).
+  final double height;
 
   final String label;
   final TextEditingController controller;
@@ -133,7 +137,7 @@ class _PremiumImagePickerFieldState extends ConsumerState<PremiumImagePickerFiel
                   InkWell(
                     onTap: _isUploading ? null : _pickAndUpload,
                     child: Container(
-                      height: 140,
+                      height: widget.height,
                       width: double.infinity,
                       color: scheme.surfaceContainer,
                       child: _buildContent(context, url),
@@ -194,7 +198,7 @@ class _PremiumImagePickerFieldState extends ConsumerState<PremiumImagePickerFiel
 
     return CachedNetworkImage(
       imageUrl: url,
-      height: 140,
+      height: widget.height,
       width: double.infinity,
       fit: BoxFit.cover,
       placeholder: (context, url) => Center(

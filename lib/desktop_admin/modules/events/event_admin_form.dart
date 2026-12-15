@@ -92,7 +92,7 @@ class _EventAdminFormState extends ConsumerState<EventAdminForm> {
       children: [
         AdminField(label: 'Title', controller: _title, hint: 'Youth night'),
         gap,
-        PremiumImagePickerField(label: 'Cover picture', controller: _cover, storageFolder: 'events'),
+        PremiumImagePickerField(label: 'Cover picture', controller: _cover, storageFolder: 'events', height: 112),
         gap,
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,

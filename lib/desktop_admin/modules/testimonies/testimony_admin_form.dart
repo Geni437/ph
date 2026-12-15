@@ -89,7 +89,7 @@ class _TestimonyAdminFormState extends ConsumerState<TestimonyAdminForm> {
           helper: 'In the words of the person who shared it, up to $maxTestimonyStory characters.',
         ),
         gap,
-        PremiumImagePickerField(label: 'Picture', controller: _picture, storageFolder: 'testimonies'),
+        PremiumImagePickerField(label: 'Picture', controller: _picture, storageFolder: 'testimonies', height: 112),
         const SizedBox(height: AppSpacing.sm),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
