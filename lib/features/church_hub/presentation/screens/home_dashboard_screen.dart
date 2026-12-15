@@ -17,6 +17,9 @@ import '../../../events/presentation/providers/events_providers.dart';
 import '../../../events/presentation/widgets/event_card.dart';
 import '../../../live_church/presentation/widgets/continue_watching_row.dart';
 import '../../../profile/presentation/providers/current_profile_provider.dart';
+import '../../../testimonies/domain/entities/testimony.dart';
+import '../../../testimonies/presentation/providers/testimonies_providers.dart';
+import '../../../testimonies/presentation/widgets/testimony_card.dart';
 import '../../../radio/presentation/widgets/radio_widgets.dart';
 import '../../domain/entities/live_tv_segment.dart';
 import '../../domain/entities/service_time.dart';
@@ -79,7 +82,8 @@ class HomeDashboardScreen extends ConsumerWidget {
       ..invalidate(serviceTimesProvider)
       ..invalidate(featuredSermonProvider)
       ..invalidate(courseProgressProvider)
-      ..invalidate(upcomingEventsProvider);
+      ..invalidate(upcomingEventsProvider)
+      ..invalidate(publishedTestimoniesProvider);
     await Future.wait<void>([
       ref.read(liveTvSegmentsProvider.future),
       ref.read(serviceTimesProvider.future),
@@ -123,6 +127,7 @@ class HomeDashboardScreen extends ConsumerWidget {
             const _Gutter(child: _GrowRow()),
             const SizedBox(height: AppSpacing.sm),
             const _Gutter(child: _PrayerCard()),
+            const _TestimoniesSection(),
             const SizedBox(height: AppSpacing.xxxl),
             const _Gutter(child: _SectionTitle('Follow the ministry')),
             const SizedBox(height: AppSpacing.md),
@@ -833,6 +838,49 @@ class _PrayerCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The latest five testimonies as a horizontal row, with "See all". Hidden
+/// until the church has published one.
+class _TestimoniesSection extends ConsumerWidget {
+  const _TestimoniesSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<Testimony> items = ref.watch(publishedTestimoniesProvider).value ?? const [];
+    if (items.isEmpty) return const SizedBox.shrink();
+    final List<Testimony> latest = items.take(5).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppSpacing.xxxl),
+        Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.xl, right: AppSpacing.md),
+          child: Row(
+            children: [
+              const Expanded(child: _SectionTitle('Testimonies')),
+              TextButton(onPressed: () => context.push(AppRoutes.testimonies), child: const Text('See all')),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        SizedBox(
+          height: 172,
+          child: ListView.separated(
+            key: const ValueKey('home-testimonies'),
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            itemCount: latest.length,
+            separatorBuilder: (context, index) => const SizedBox(width: AppSpacing.md),
+            itemBuilder: (context, index) => TestimonyHomeCard(
+              testimony: latest[index],
+              onTap: () => context.push(AppRoutes.testimonyDetail(latest[index].id)),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

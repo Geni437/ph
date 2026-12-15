@@ -27,6 +27,8 @@ abstract final class AppRoutes {
   static const String events = '/events';
   static const String myEvents = '/events?mine=1';
   static String eventDetail(String id) => '/events/$id';
+  static const String testimonies = '/testimonies';
+  static String testimonyDetail(String id) => '/testimonies/$id';
 
   /// Awaken Radio: listen live and the week's programme (pushed from Home).
   static const String radio = '/radio';

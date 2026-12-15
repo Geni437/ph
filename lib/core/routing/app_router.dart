@@ -32,6 +32,8 @@ import '../../features/radio/presentation/screens/radio_screen.dart';
 import '../../features/events/presentation/screens/event_detail_screen.dart';
 import '../../features/events/presentation/screens/events_screen.dart';
 import '../../features/prayer/presentation/screens/prayer_screen.dart';
+import '../../features/testimonies/presentation/screens/testimonies_screen.dart';
+import '../../features/testimonies/presentation/screens/testimony_detail_screen.dart';
 import '../../features/prophetic_seed/presentation/screens/prophetic_seed_screen.dart';
 import '../widgets/app_shell_scaffold.dart';
 import 'app_routes.dart';
@@ -143,6 +145,14 @@ GoRouter appRouter(Ref ref) {
               GoRoute(
                 path: '${AppRoutes.events}/:id',
                 builder: (context, state) => EventDetailScreen(eventId: state.pathParameters['id']!),
+              ),
+              GoRoute(
+                path: AppRoutes.testimonies,
+                builder: (context, state) => const TestimoniesScreen(),
+              ),
+              GoRoute(
+                path: '${AppRoutes.testimonies}/:id',
+                builder: (context, state) => TestimonyDetailScreen(testimonyId: state.pathParameters['id']!),
               ),
               GoRoute(
                 path: AppRoutes.radio,

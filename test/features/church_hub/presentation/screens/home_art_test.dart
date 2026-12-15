@@ -15,6 +15,8 @@ import 'package:kingdom_platform/features/church_hub/domain/entities/service_tim
 import 'package:kingdom_platform/features/church_hub/presentation/providers/live_tv_segments_provider.dart';
 import 'package:kingdom_platform/features/church_hub/presentation/providers/service_times_provider.dart';
 import 'package:kingdom_platform/features/events/domain/entities/church_event.dart';
+import 'package:kingdom_platform/features/testimonies/domain/entities/testimony.dart';
+import 'package:kingdom_platform/features/testimonies/presentation/providers/testimonies_providers.dart';
 import 'package:kingdom_platform/features/events/presentation/providers/events_providers.dart';
 import 'package:kingdom_platform/features/church_hub/presentation/screens/home_dashboard_screen.dart';
 import 'package:kingdom_platform/features/live_church/domain/entities/radio.dart';
@@ -73,7 +75,7 @@ void main() {
     if (dir == null) return;
     await tester.runAsync(_loadFonts);
     tester.view
-      ..physicalSize = const Size(412, 1500)
+      ..physicalSize = const Size(412, 1760)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final ThemeData theme = AppTheme.light.copyWith(textTheme: AppTheme.light.textTheme.apply(fontFamily: 'Segoe'));
@@ -99,6 +101,12 @@ void main() {
                 startsAt: DateTime.now().add(const Duration(days: 1)),
                 location: 'Main hall',
               ),
+            ],
+          ),
+          publishedTestimoniesProvider.overrideWith(
+            (ref) async => [
+              Testimony(id: 't1', title: '11 years of stomach pain, healed', story: 's', createdAt: DateTime(2026, 12, 13), hearts: 12, thumbs: 4),
+              Testimony(id: 't2', title: 'A job after two years', story: 's', createdAt: DateTime(2026, 12, 6), hearts: 3),
             ],
           ),
           radioNowProvider.overrideWith(
