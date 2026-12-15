@@ -45,6 +45,9 @@ sealed class ChurchEvent with _$ChurchEvent {
     @Default(0) int cameCount,
   }) = _ChurchEvent;
 
+  /// People coming: members who said Going plus the guests they bring.
+  int get peopleGoing => goingCount + guestCount;
+
   DateTime get endsOrDefault => endsAt ?? startsAt.add(defaultEventLength);
 
   bool hasEnded(DateTime now) => endsOrDefault.isBefore(now);

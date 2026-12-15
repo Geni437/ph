@@ -133,7 +133,8 @@ void main() {
           'event_rsvps': [
             {'status': 'going', 'guest_count': 2, 'attended': true},
             {'status': 'going', 'guest_count': 0, 'attended': false},
-            {'status': 'not_going', 'guest_count': 0, 'attended': false},
+            // Ticked as came, then switched to Can't go: not counted as came.
+            {'status': 'not_going', 'guest_count': 0, 'attended': true},
           ],
         },
       ]);

@@ -108,9 +108,9 @@ class EventCard extends StatelessWidget {
                     const SizedBox(height: 2),
                     _Line(icon: LucideIcons.mapPin, text: place, color: scheme.onSurfaceVariant),
                   ],
-                  if (event.goingCount > 0) ...[
+                  if (event.peopleGoing > 0) ...[
                     const SizedBox(height: 2),
-                    _Line(icon: LucideIcons.users, text: '${event.goingCount} going', color: scheme.primary),
+                    _Line(icon: LucideIcons.users, text: '${event.peopleGoing} going', color: scheme.primary),
                   ],
                 ],
               ),

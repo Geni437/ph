@@ -51,7 +51,7 @@ final class PublishedTestimoniesProvider
 }
 
 String _$publishedTestimoniesHash() =>
-    r'b6b6773af9d5c8ad3278ea7f44e45002098d8011';
+    r'2650a83bb35c9d43958b5567fd306a8d10c650d8';
 
 /// One testimony with its counts and the member's reaction.
 
@@ -112,7 +112,7 @@ final class TestimonyDetailProvider
   }
 }
 
-String _$testimonyDetailHash() => r'a5b4322c3a1e481fae3e4ca39b04ab36881c0e14';
+String _$testimonyDetailHash() => r'72b076a2cd56aa6bd74a33b484b0e3c5248bc434';
 
 /// One testimony with its counts and the member's reaction.
 

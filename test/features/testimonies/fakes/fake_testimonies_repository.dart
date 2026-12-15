@@ -14,13 +14,19 @@ class FakeTestimoniesRepository implements TestimoniesRepository {
   Failure? saveFailure;
   Completer<void>? reactGate;
   final List<String> calls = [];
+  final List<String> reads = [];
 
   @override
-  Future<Result<List<Testimony>>> published({int limit = 30}) async => Result.success(items.take(limit).toList());
+  Future<Result<List<Testimony>>> published({int limit = 30}) async {
+    reads.add('published');
+    return Result.success(items.take(limit).toList());
+  }
 
   @override
-  Future<Result<Testimony?>> testimony(String id) async =>
-      Result.success([...items, ...everything].where((t) => t.id == id).firstOrNull);
+  Future<Result<Testimony?>> testimony(String id) async {
+    reads.add('testimony:$id');
+    return Result.success([...items, ...everything].where((t) => t.id == id).firstOrNull);
+  }
 
   @override
   Future<Result<void>> react(String testimonyId, String userId, ReactionKind? kind) async {

@@ -200,6 +200,25 @@ void main() {
     expect(lines[1], '"Jane ""JD"" Doe","jane@example.com","+264 81","Going","2","Yes","2026-12-15 09:05"');
   });
 
+  test('the CSV opens safely in Excel: UTF-8 marker and no formulas', () {
+    final String csv = attendeesCsv([
+      EventAttendee(
+        rsvpId: 'v1',
+        userId: 'u1',
+        name: '=HYPERLINK("http://x.test","Zoë")',
+        email: '@me',
+        phone: '+264 81',
+        status: RsvpStatus.going,
+        attended: false,
+        answeredAt: DateTime(2026, 12, 15, 9, 5),
+      ),
+    ]);
+    expect(csv.startsWith('\uFEFF'), isTrue);
+    final List<String> lines = csv.substring(1).trim().split('\r\n');
+    expect(lines.first, '"Name","Email","Phone","Response","Guests","Came","Answered"');
+    expect(lines[1], startsWith('"\'=HYPERLINK(""http://x.test"",""Zoë"")","\'@me","+264 81",'));
+  });
+
   test('the sidebar lists Events under Community, after Prayer', () {
     final int prayer = desktopNavItems.indexWhere((n) => n.label == 'Prayer');
     final int events = desktopNavItems.indexWhere((n) => n.label == 'Events');

@@ -102,7 +102,8 @@ class EventsRepositoryImpl implements EventsRepository {
             goingCount: going.length,
             guestCount: going.fold(0, (sum, a) => sum + ((a['guest_count'] as num?)?.toInt() ?? 0)),
             notGoingCount: answers.length - going.length,
-            cameCount: answers.where((a) => a['attended'] == true).length,
+            // A came tick only counts while the answer is still Going.
+            cameCount: going.where((a) => a['attended'] == true).length,
           );
         }(),
     ];

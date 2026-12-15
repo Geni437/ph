@@ -116,7 +116,8 @@ void main() {
     await tester.tap(find.text('Youth night'));
     await tester.pumpAndSettle();
     expect(find.text('Worship, games and food. Bring a friend.'), findsOneWidget);
-    expect(find.text('4 going'), findsOneWidget);
+    // 4 members going with 3 guests between them: 7 people are coming.
+    expect(find.text('7 going'), findsOneWidget);
     expect(find.text('Get directions'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

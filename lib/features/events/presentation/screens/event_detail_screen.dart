@@ -192,8 +192,8 @@ class _Body extends ConsumerWidget {
         const SizedBox(height: AppSpacing.md),
         _InfoRow(
           icon: LucideIcons.users,
-          title: event.goingCount > 0
-              ? '${event.goingCount} going'
+          title: event.peopleGoing > 0
+              ? '${event.peopleGoing} going'
               : ended
               ? 'No one answered'
               : "Be the first to say you're going",

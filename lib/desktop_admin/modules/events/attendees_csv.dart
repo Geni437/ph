@@ -5,12 +5,21 @@ String _two(int n) => n.toString().padLeft(2, '0');
 
 String _stamp(DateTime t) => '${t.year}-${_two(t.month)}-${_two(t.day)} ${_two(t.hour)}:${_two(t.minute)}';
 
-String _cell(String value) => '"${value.replaceAll('"', '""')}"';
+/// Phone numbers such as +264 81 123 4567 are harmless and stay as typed.
+final RegExp _plainNumber = RegExp(r'^[+-]?[\d\s()-]+$');
 
-/// The attendee list as a CSV staff can open in Excel: every cell quoted,
-/// Windows line endings.
+/// Quotes a cell. Text a member typed that starts like a formula gets a
+/// leading apostrophe, so Excel shows it instead of running it.
+String _cell(String value) {
+  final bool formulaLike = value.isNotEmpty && '=+-@\t\r'.contains(value[0]) && !_plainNumber.hasMatch(value);
+  final String safe = formulaLike ? "'$value" : value;
+  return '"${safe.replaceAll('"', '""')}"';
+}
+
+/// The attendee list as a CSV staff can open in Excel: a UTF-8 marker so
+/// accented names show correctly, every cell quoted, Windows line endings.
 String attendeesCsv(List<EventAttendee> attendees) {
-  final StringBuffer out = StringBuffer()
+  final StringBuffer out = StringBuffer('\uFEFF')
     ..write(['Name', 'Email', 'Phone', 'Response', 'Guests', 'Came', 'Answered'].map(_cell).join(','))
     ..write('\r\n');
   for (final EventAttendee a in attendees) {
