@@ -2,13 +2,16 @@ import Fastify from 'fastify';
 import { Channel, type Segment } from './channel.js';
 import { config } from './config.js';
 import { probe, type ProbeResult } from './probe.js';
-import { loadFiller, loadOccurrences, saveDuration, type Programme } from './schedule.js';
+import { planPlaylist } from './plan.js';
+import { dayBounds, loadOccurrences, loadPlaylist, loadWeekWindow, saveDuration, type Programme } from './schedule.js';
 
 // 24/7 TV channel (Phase 5). What airs, in priority order:
 //  1. The scheduled programme whose start is the latest one not in the future,
 //     if it hasn't finished. Joined mid-way (seeked) if the channel is late,
 //     e.g. after a restart. The next entry's start always cuts it off.
-//  2. Otherwise filler (content_type 'tv_filler'), round-robin, cut at the next start.
+//  2. Otherwise the playlist (sectioned 'tv_filler' videos), as planned by
+//     plan.ts: end to end through the week's free time, looping from Sunday
+//     00:00. Joined mid-way when the plan says so, so it airs what the guide shows.
 //  3. Otherwise a slate (TV_SLATE_IMAGE or black) with silence.
 
 const MIN_SEGMENT_S = 1;
@@ -39,7 +42,6 @@ interface NowPlaying {
 
 const channel = new Channel();
 const failedUntil = new Map<string, number>();
-let fillerIndex = 0;
 let nowPlaying: NowPlaying | null = null;
 let upNext: { title: string; startsAt: string } | null = null;
 
@@ -111,28 +113,38 @@ async function choose(now: Date): Promise<Pick> {
   }
 
   const untilNext = (nextStartMs - nowMs) / 1000;
-  const filler = await loadFiller();
-  for (let i = 0; i < filler.length; i++) {
-    const index = (fillerIndex + i) % filler.length;
-    const item = filler[index];
-    const info = await inspect(item);
-    if (!info) continue;
-    const maxSeconds = Math.min(info.durationSeconds, untilNext);
-    if (maxSeconds < MIN_SEGMENT_S) break;
-    fillerIndex = index + 1;
-    return {
-      kind: 'filler',
-      title: item.title,
-      mediaItemId: item.mediaItemId,
-      segment: {
-        label: item.title,
-        file: item.absolutePath,
-        hasVideo: info.hasVideo,
-        hasAudio: info.hasAudio,
-        seekSeconds: 0,
-        maxSeconds,
-      },
-    };
+  const playlist = await loadPlaylist();
+  if (playlist.length > 0) {
+    const week = await loadWeekWindow(now);
+    const block = planPlaylist(week.weekStartMs, week.busy, playlist, nowMs, nowMs + 1).find(
+      (b) => b.startMs <= nowMs + 500 && b.endMs > nowMs,
+    );
+    const item = block && playlist.find((p) => p.mediaItemId === block.mediaItemId);
+    if (block && item) {
+      const info = await inspect(item);
+      const untilBlockEnd = (block.endMs - nowMs) / 1000;
+      if (!info) return slate(Math.max(0.5, Math.min(untilBlockEnd, untilNext, SLATE_MAX_S)));
+      const elapsed = Math.max(0, (nowMs - block.startMs) / 1000);
+      const seekSeconds = elapsed > JOIN_LATE_TOLERANCE_S ? elapsed : 0;
+      const maxSeconds = Math.min(info.durationSeconds - seekSeconds, untilBlockEnd, untilNext);
+      if (maxSeconds >= MIN_SEGMENT_S) {
+        return {
+          kind: 'filler',
+          title: item.title,
+          mediaItemId: item.mediaItemId,
+          segment: {
+            label: item.title,
+            file: item.absolutePath,
+            hasVideo: info.hasVideo,
+            hasAudio: info.hasAudio,
+            seekSeconds,
+            maxSeconds,
+          },
+        };
+      }
+      // Less than a second of this block left: show the slate up to its end.
+      return slate(Math.max(0.5, Math.min(untilBlockEnd, untilNext)));
+    }
   }
 
   return slate(Math.max(0.5, Math.min(untilNext, SLATE_MAX_S)));
@@ -195,6 +207,25 @@ async function main(): Promise<void> {
     upNext,
     hlsPath: `/hls${config.streamPath}/index.m3u8`,
   }));
+  // The playlist for one local day, for the admin's programme guide.
+  app.get<{ Querystring: { day?: string } }>('/plan', async (request, reply) => {
+    const day = request.query.day ?? '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) {
+      return reply.code(400).send({ error: 'day must be YYYY-MM-DD' });
+    }
+    const { fromMs, toMs } = await dayBounds(day);
+    const playlist = await loadPlaylist();
+    if (playlist.length === 0) return [];
+    const week = await loadWeekWindow(new Date(fromMs));
+    return planPlaylist(week.weekStartMs, week.busy, playlist, fromMs, toMs).map((b) => ({
+      mediaItemId: b.mediaItemId,
+      title: b.title,
+      sectionId: b.sectionId,
+      sectionName: b.sectionName,
+      startsAt: new Date(b.startMs).toISOString(),
+      endsAt: new Date(b.endMs).toISOString(),
+    }));
+  });
   await app.listen({ port: config.statusPort, host: '0.0.0.0' });
   console.log(`[tv] status endpoint on :${config.statusPort}/status`);
 
