@@ -19,6 +19,9 @@ Future<bool> showAskForPrayerSheet(BuildContext context) async {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    // Over the whole app (not inside the Home tab under the tab bar), so it
+    // sits directly on the keyboard when typing.
+    useRootNavigator: true,
     backgroundColor: Colors.transparent,
     builder: (context) => _AskSheet(sent: sent),
   );
@@ -84,28 +87,46 @@ class _AskSheetState extends ConsumerState<_AskSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Container(
         margin: const EdgeInsets.all(AppSpacing.sm),
-        padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.sm, AppSpacing.xl, AppSpacing.xl),
         decoration: BoxDecoration(
           color: scheme.surface,
           borderRadius: AppRadii.xlRadius,
           border: Border.all(color: scheme.outlineVariant),
         ),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 5,
-                  margin: const EdgeInsets.only(bottom: AppSpacing.lg),
-                  decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: AppRadii.pillRadius),
+        // The fields scroll; the button stays pinned at the bottom, right
+        // above the keyboard, so what you type and Send are both in view.
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Center(
+              child: Container(
+                width: 40,
+                height: 5,
+                margin: const EdgeInsets.only(top: AppSpacing.sm, bottom: AppSpacing.md),
+                decoration: BoxDecoration(color: scheme.outlineVariant, borderRadius: AppRadii.pillRadius),
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: _sent ? _success(context) : _form(context),
                 ),
               ),
-              if (_sent) ..._success(context) else ..._form(context),
-            ],
-          ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.md, AppSpacing.xl, AppSpacing.lg),
+              child: _sent
+                  ? PremiumButton(label: 'Done', onPressed: () => Navigator.of(context).pop())
+                  : PremiumButton(
+                      label: 'Send request',
+                      isLoading: _sending,
+                      onPressed: _text.text.trim().isEmpty ? null : _send,
+                    ),
+            ),
+          ],
         ),
       ),
     );
@@ -125,8 +146,6 @@ class _AskSheetState extends ConsumerState<_AskSheet> {
         textAlign: TextAlign.center,
         style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
       ),
-      const SizedBox(height: AppSpacing.xl),
-      PremiumButton(label: 'Done', onPressed: () => Navigator.of(context).pop()),
     ];
   }
 
@@ -158,8 +177,9 @@ class _AskSheetState extends ConsumerState<_AskSheet> {
       const SizedBox(height: AppSpacing.lg),
       TextField(
         controller: _text,
+        // Grows with the text (3 to 6 lines), then scrolls inside itself.
         maxLines: 6,
-        minLines: 4,
+        minLines: 3,
         maxLength: maxPrayerLength,
         textCapitalization: TextCapitalization.sentences,
         decoration: const InputDecoration(hintText: "Share what's on your heart"),
@@ -223,12 +243,6 @@ class _AskSheetState extends ConsumerState<_AskSheet> {
           padding: const EdgeInsets.only(top: AppSpacing.md),
           child: Text(_error!, style: text.bodySmall?.copyWith(color: scheme.error)),
         ),
-      const SizedBox(height: AppSpacing.xl),
-      PremiumButton(
-        label: 'Send request',
-        isLoading: _sending,
-        onPressed: _text.text.trim().isEmpty ? null : _send,
-      ),
     ];
   }
 }

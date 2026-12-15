@@ -9,7 +9,6 @@ import '../../../../core/error/failure_message.dart';
 import '../../../../core/error/result.dart';
 import '../../../../core/routing/app_routes.dart';
 import '../../../../core/theming/app_spacing.dart';
-import '../../../../core/widgets/premium_button.dart';
 import '../../../../core/widgets/premium_confirm_sheet.dart';
 import '../../../../core/widgets/premium_scaffold.dart';
 import '../../../../core/widgets/premium_segmented_control.dart';
@@ -24,6 +23,9 @@ import '../widgets/my_prayer_request_card.dart';
 import '../widgets/prayer_wall_card.dart';
 
 enum PrayerTab { wall, mine }
+
+/// Space under the last card so the Ask for prayer button never covers it.
+const double _clearOfButton = 88;
 
 /// Prayer: the community wall and the member's own requests, with "Ask for
 /// prayer" always at hand.
@@ -84,8 +86,31 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
   @override
   Widget build(BuildContext context) {
     final bool signedIn = ref.watch(signedInUserIdProvider) != null;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return PremiumScaffold(
       title: 'Prayer',
+      // A compact pill low on the right, over the list (which leaves room
+      // for it at the end), instead of a full-width bar.
+      floatingActionButton: Theme(
+        data: Theme.of(context).copyWith(
+          floatingActionButtonTheme: Theme.of(context).floatingActionButtonTheme.copyWith(
+            extendedSizeConstraints: const BoxConstraints.tightFor(height: 44),
+            extendedPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+            extendedIconLabelSpacing: AppSpacing.sm,
+          ),
+        ),
+        child: FloatingActionButton.extended(
+          onPressed: _ask,
+          backgroundColor: scheme.primary,
+          foregroundColor: scheme.onPrimary,
+          elevation: 2,
+          icon: const Icon(Icons.add, size: 20),
+          label: Text(
+            'Ask for prayer',
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(color: scheme.onPrimary, fontSize: 14),
+          ),
+        ),
+      ),
       body: Column(
         children: [
           Padding(
@@ -109,16 +134,6 @@ class _PrayerScreenState extends ConsumerState<PrayerScreen> {
                 : _tab == PrayerTab.wall
                 ? _Wall(onPray: _pray)
                 : _Mine(onWithdraw: _withdraw),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.md),
-              child: SizedBox(
-                width: double.infinity,
-                child: PremiumButton(label: 'Ask for prayer', onPressed: _ask),
-              ),
-            ),
           ),
         ],
       ),
@@ -152,9 +167,9 @@ class _Wall extends ConsumerWidget {
                 },
                 child: ListView.separated(
                   physics: const AlwaysScrollableScrollPhysics(),
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, _clearOfButton),
                   itemCount: posts.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+                  separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
                   itemBuilder: (_, i) => PrayerWallCard(post: posts[i], onPrayed: () => onPray(posts[i])),
                 ),
               ),
@@ -184,9 +199,9 @@ class _Mine extends ConsumerWidget {
             ? const _Message(text: "You haven't asked for prayer yet.")
             : ListView.separated(
                 physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.lg),
+                padding: const EdgeInsets.fromLTRB(AppSpacing.lg, 0, AppSpacing.lg, _clearOfButton),
                 itemCount: requests.length,
-                separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+                separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
                 itemBuilder: (_, i) =>
                     MyPrayerRequestCard(request: requests[i], onWithdraw: () => onWithdraw(requests[i])),
               ),

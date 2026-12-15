@@ -17,6 +17,7 @@ import 'package:kingdom_platform/features/prayer/data/repositories/prayer_reposi
 import 'package:kingdom_platform/features/prayer/domain/entities/prayer_request.dart';
 import 'package:kingdom_platform/features/prayer/domain/entities/prayer_wall_post.dart';
 import 'package:kingdom_platform/features/prayer/presentation/screens/prayer_screen.dart';
+import 'package:kingdom_platform/features/prayer/presentation/widgets/prayer_wall_card.dart';
 
 import '../fakes/fake_prayer_repository.dart';
 
@@ -232,6 +233,38 @@ void main() {
     await _pump(tester, tab: PrayerTab.mine);
     expect(find.text('Peace in our home'), findsOneWidget);
     expect(find.text('Pray for my mother in hospital'), findsNothing);
+  });
+
+  testWidgets('Ask for prayer is a compact button low on the right', (tester) async {
+    await _pump(tester);
+    final Rect r = tester.getRect(find.ancestor(of: find.text('Ask for prayer'), matching: find.byType(FloatingActionButton)));
+    expect(r.height, lessThanOrEqualTo(48));
+    expect(r.width, lessThan(412 * 0.7)); // a pill, not a full-width bar
+    expect(r.center.dx, greaterThan(412 / 2));
+    expect(r.bottom, greaterThan(915 - 40));
+  });
+
+  testWidgets('the keyboard never hides what you type or the Send button', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.text('Ask for prayer'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Line one\nLine two\nLine three\nLine four\nLine five');
+    tester.view.viewInsets = const FakeViewPadding(bottom: 340);
+    addTearDown(tester.view.resetViewInsets);
+    await tester.pumpAndSettle();
+    const double keyboardTop = 915 - 340;
+    final Rect field = tester.getRect(find.byType(TextField));
+    expect(field.top, greaterThanOrEqualTo(0));
+    expect(field.bottom, lessThanOrEqualTo(keyboardTop));
+    final Rect send = tester.getRect(find.text('Send request'));
+    expect(send.bottom, lessThanOrEqualTo(keyboardTop));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('wall cards are compact so several fit on screen', (tester) async {
+    await _pump(tester);
+    final Rect first = tester.getRect(find.byType(PrayerWallCard).first);
+    expect(first.height, lessThanOrEqualTo(120));
   });
 
   testWidgets('screenshot', (tester) async {

@@ -61,10 +61,13 @@ class PrayerStatusBadge extends StatelessWidget {
 
 /// Text that shows [maxLines] lines with "Read more" when it's longer.
 class ExpandablePrayerText extends StatefulWidget {
-  const ExpandablePrayerText(this.text, {this.maxLines = 6, super.key});
+  const ExpandablePrayerText(this.text, {this.maxLines = 6, this.fontSize, super.key});
 
   final String text;
   final int maxLines;
+
+  /// Overrides the reading size (the compact wall cards use a smaller one).
+  final double? fontSize;
 
   @override
   State<ExpandablePrayerText> createState() => _ExpandablePrayerTextState();
@@ -75,7 +78,7 @@ class _ExpandablePrayerTextState extends State<ExpandablePrayerText> {
 
   @override
   Widget build(BuildContext context) {
-    final TextStyle? style = Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.45);
+    final TextStyle? style = Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.4, fontSize: widget.fontSize);
     return LayoutBuilder(
       builder: (context, constraints) {
         final TextPainter painter = TextPainter(
