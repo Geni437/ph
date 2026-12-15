@@ -17,8 +17,8 @@ import 'media_upload_status.dart';
 const Map<String, String> mediaTypeLabels = {
   'radio_track': 'Radio track (plays in the rotation)',
   'jingle': 'Jingle or sound effect (radio cartwall)',
-  'tv_filler': 'TV filler (plays between programmes)',
-  'other': 'TV programme',
+  'tv_filler': 'TV video in a section (plays in the loop)',
+  'other': 'TV video (plays in the loop)',
   'sermon': 'Sermon',
   'message': 'Message',
 };

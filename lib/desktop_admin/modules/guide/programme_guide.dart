@@ -1700,7 +1700,17 @@ class _LibraryState extends ConsumerState<_Library> {
   Future<void> _upload() async {
     final List<XFile> picked = await _pick();
     if (picked.isEmpty || !mounted) return;
-    startMediaUploads(context, ref, picked, contentType: _channel == GuideChannel.tv ? 'other' : 'radio_track');
+    if (_channel == GuideChannel.radio) {
+      startMediaUploads(context, ref, picked, contentType: 'radio_track');
+      return;
+    }
+    startMediaUploads(
+      context,
+      ref,
+      picked,
+      contentType: 'other',
+      doneMessage: (title) => '"$title" joined the loop; it plays after the sections',
+    );
   }
 
   /// Uploads into a section: each video joins the end of the playlist there.
@@ -1774,18 +1784,23 @@ class _LibraryState extends ConsumerState<_Library> {
   String _length(MediaServerItem item) =>
       item.durationSeconds == null ? (item.isReady ? '–:––' : '…') : duration(item.durationSeconds!);
 
-  /// A fixed-time programme (or radio file): dragged onto a channel at a set time.
+  /// A file dragged onto a channel at a set time: a radio file, or a members'
+  /// sermon or message.
   Widget _draggable(MediaServerItem item, double pps) {
     final Widget tile = _LibraryTile(
       icon: _channel == GuideChannel.radio ? Icons.graphic_eq : Icons.movie_outlined,
       title: item.title,
       subtitle: !item.isReady
           ? 'Still processing'
-          : (_channel == GuideChannel.tv ? 'Fixed-time programme' : 'Radio track'),
+          : (_channel == GuideChannel.tv ? 'Drag onto the timeline' : 'Radio track'),
       length: _length(item),
       trailing: MediaItemActions(item: item),
       onTap: () => widget.onPick(item),
     );
+    return _dragToTimeline(item, tile, pps);
+  }
+
+  Widget _dragToTimeline(MediaServerItem item, Widget tile, double pps) {
     if (!item.isReady) return Opacity(opacity: 0.45, child: tile);
     return Draggable<_Drag>(
       data: _FileDrag(item, _channel),
@@ -1795,13 +1810,23 @@ class _LibraryState extends ConsumerState<_Library> {
     );
   }
 
-  /// A playlist video: it places itself, so it isn't dragged onto the
-  /// timeline; its handle reorders it within its section instead.
-  Widget _playlistTile(MediaServerItem item, List<TvSection> sections, {int? index}) {
+  Future<void> _setFixed(MediaServerItem item, bool fixed) => _run(
+    () => ref.read(mediaServerRemoteDataSourceProvider).updateMediaItem(item.id, tvFixed: fixed),
+    done: fixed
+        ? '"${item.title}" left the loop; drag it onto the timeline to set its time'
+        : '"${item.title}" plays in the loop again',
+  );
+
+  /// A TV video. In the loop it places itself, so it isn't dragged onto the
+  /// timeline; its handle reorders it within its group instead. Set to a fixed
+  /// time, it leaves the loop and is dragged onto the timeline.
+  Widget _playlistTile(MediaServerItem item, List<TvSection> sections, double pps, {int? index}) {
     final Widget tile = _LibraryTile(
-      icon: Icons.playlist_play,
+      icon: item.tvFixed ? Icons.push_pin_outlined : Icons.playlist_play,
       title: item.title,
-      subtitle: item.isReady ? 'Plays in its turn' : 'Still processing',
+      subtitle: !item.isReady
+          ? 'Still processing'
+          : (item.tvFixed ? 'Fixed time · drag onto the timeline' : 'Plays in its turn'),
       length: _length(item),
       handle: index == null
           ? null
@@ -1816,6 +1841,18 @@ class _LibraryState extends ConsumerState<_Library> {
         item: item,
         onChanged: _refresh,
         extraActions: [
+          if (item.tvFixed)
+            MediaMenuAction(
+              icon: Icons.playlist_play,
+              label: 'Play in the loop',
+              onSelected: () => unawaited(_setFixed(item, false)),
+            )
+          else
+            MediaMenuAction(
+              icon: Icons.push_pin_outlined,
+              label: 'Fixed time (leave the loop)',
+              onSelected: () => unawaited(_setFixed(item, true)),
+            ),
           for (final TvSection s in sections)
             if (s.id != item.sectionId)
               MediaMenuAction(
@@ -1832,19 +1869,19 @@ class _LibraryState extends ConsumerState<_Library> {
       ),
       onTap: () => widget.onPick(item),
     );
+    if (item.tvFixed) return _dragToTimeline(item, tile, pps);
     return item.isReady ? tile : Opacity(opacity: 0.45, child: tile);
   }
 
   List<Widget> _tvLibrary(List<MediaServerItem> all, double pps) {
     final List<TvSection> sections = ref.watch(tvSectionsProvider).value ?? const [];
     final Set<String> known = {for (final TvSection s in sections) s.id};
-    final List<MediaServerItem> tv = all
-        .where((i) => const {'other', 'tv_filler', 'sermon', 'message'}.contains(i.contentType))
+    final List<MediaServerItem> tv = all.where((i) => i.isTvVideo).toList();
+    final List<MediaServerItem> unsorted = tv.where((i) => !known.contains(i.sectionId)).toList()
+      ..sort(MediaServerItem.playOrder);
+    final List<MediaServerItem> sermons = all
+        .where((i) => (i.contentType == 'sermon' || i.contentType == 'message') && _matches(i))
         .toList();
-    final List<MediaServerItem> unsorted = tv
-        .where((i) => i.isFiller && !known.contains(i.sectionId) && _matches(i))
-        .toList();
-    final List<MediaServerItem> fixed = tv.where((i) => !i.isFiller && _matches(i)).toList();
     return [
       for (final (int n, TvSection section) in sections.indexed) ...[
         _SectionHeader(
@@ -1864,8 +1901,9 @@ class _LibraryState extends ConsumerState<_Library> {
         ),
         ..._sectionVideos(
           (tv.where((i) => i.sectionId == section.id).toList()..sort(MediaServerItem.playOrder)),
-          section,
           sections,
+          pps,
+          empty: 'Nothing in ${section.name} yet. Use the upload arrow above.',
         ),
       ],
       Align(
@@ -1877,36 +1915,43 @@ class _LibraryState extends ConsumerState<_Library> {
           label: const Text('New section', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
         ),
       ),
-      if (unsorted.isNotEmpty) ...[
-        const _SectionHeader(label: 'No section', count: null),
-        for (final MediaServerItem item in unsorted) _playlistTile(item, sections),
-      ],
       _SectionHeader(
-        label: 'Fixed-time programmes',
-        count: fixed.length,
-        uploadTooltip: 'Upload programmes to air at a set time',
+        label: 'Not sorted yet',
+        count: unsorted.length,
+        uploadTooltip: 'Upload videos without a section',
         onUpload: _upload,
       ),
-      if (fixed.isEmpty)
-        const Padding(
-          padding: EdgeInsets.fromLTRB(8, 4, 8, 8),
-          child: Text('Upload a programme here, then drag it onto the timeline.', style: _tiny),
-        ),
-      for (final MediaServerItem item in fixed) _draggable(item, pps),
+      ..._sectionVideos(
+        unsorted,
+        sections,
+        pps,
+        empty: 'Videos without a section play after the sections. Move one into a section from its menu.',
+      ),
+      if (sermons.isNotEmpty) ...[
+        _SectionHeader(label: "Members' sermons", count: sermons.length),
+        for (final MediaServerItem item in sermons) _draggable(item, pps),
+      ],
     ];
   }
 
-  List<Widget> _sectionVideos(List<MediaServerItem> videos, TvSection section, List<TvSection> sections) {
+  List<Widget> _sectionVideos(
+    List<MediaServerItem> videos,
+    List<TvSection> sections,
+    double pps, {
+    required String empty,
+  }) {
     if (videos.isEmpty) {
       return [
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 2, 8, 8),
-          child: Text('Nothing in ${section.name} yet. Use the upload arrow above.', style: _tiny),
+          child: Text(empty, style: _tiny),
         ),
       ];
     }
     // While searching, only the matches show, so there's nothing to reorder.
-    if (_query.isNotEmpty) return [for (final MediaServerItem v in videos.where(_matches)) _playlistTile(v, sections)];
+    if (_query.isNotEmpty) {
+      return [for (final MediaServerItem v in videos.where(_matches)) _playlistTile(v, sections, pps)];
+    }
     return [
       ReorderableListView(
         shrinkWrap: true,
@@ -1917,7 +1962,7 @@ class _LibraryState extends ConsumerState<_Library> {
           for (final (int i, MediaServerItem v) in videos.indexed)
             KeyedSubtree(
               key: ValueKey(v.id),
-              child: _playlistTile(v, sections, index: i),
+              child: _playlistTile(v, sections, pps, index: i),
             ),
         ],
       ),

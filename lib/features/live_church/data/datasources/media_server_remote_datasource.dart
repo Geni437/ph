@@ -609,6 +609,7 @@ class MediaServerRemoteDataSource {
     String? contentType,
     bool? speechCleanup,
     String? sectionId,
+    bool? tvFixed,
   }) async {
     await _dio.patch<void>(
       '$_baseUrl/api/media/$id',
@@ -618,6 +619,7 @@ class MediaServerRemoteDataSource {
         'contentType': ?contentType,
         'speechCleanup': ?speechCleanup,
         'sectionId': ?sectionId,
+        'tvFixed': ?tvFixed,
       },
       options: Options(headers: _authHeaders),
     );

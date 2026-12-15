@@ -13,6 +13,7 @@ class MediaServerItem {
     this.createdAt,
     this.speechCleanup = false,
     this.sectionId,
+    this.tvFixed = false,
   });
 
   factory MediaServerItem.fromJson(Map<String, dynamic> json) => MediaServerItem(
@@ -28,6 +29,7 @@ class MediaServerItem {
     createdAt: json['created_at'] == null ? null : DateTime.tryParse(json['created_at'] as String),
     speechCleanup: json['speech_cleanup'] as bool? ?? false,
     sectionId: json['section_id'] as String?,
+    tvFixed: json['tv_fixed'] as bool? ?? false,
   );
 
   final String id;
@@ -48,11 +50,20 @@ class MediaServerItem {
   /// this item. On by default for sermons and messages; never meant for music.
   final bool speechCleanup;
 
-  /// The TV playlist section a playlist video (`tv_filler`) belongs to.
+  /// The TV playlist section a TV video belongs to; null = not sorted yet.
   final String? sectionId;
+
+  /// Plays only where it's placed on the timeline, not in the loop.
+  final bool tvFixed;
 
   bool get isReady => status == 'ready';
   bool get isFiller => contentType == 'tv_filler';
+
+  /// A video uploaded for the TV channel (not a members' sermon or a radio file).
+  bool get isTvVideo => contentType == 'tv_filler' || contentType == 'other';
+
+  /// Plays in the channel's loop, in list order, whenever nothing is scheduled.
+  bool get inTvLoop => isTvVideo && !tvFixed;
 
   /// Sorts items the way the station plays them.
   static int playOrder(MediaServerItem a, MediaServerItem b) {

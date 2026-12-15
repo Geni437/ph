@@ -72,14 +72,17 @@ export async function mediaRoutes(app: FastifyInstance) {
   });
 
   // Rename, describe, or move to another type (e.g. a radio track becomes TV filler).
-  app.patch<{ Params: { id: string }; Body: { title?: string; description?: string | null; contentType?: string; speechCleanup?: boolean; sectionId?: string } }>(
+  app.patch<{ Params: { id: string }; Body: { title?: string; description?: string | null; contentType?: string; speechCleanup?: boolean; sectionId?: string; tvFixed?: boolean } }>(
     '/api/media/:id',
     async (request, reply) => {
       if (rejectUnlessAuthorized(request, reply)) return;
       if (!UUID_RE.test(request.params.id)) return reply.code(404).send({ error: 'not found' });
-      const { title, description, contentType, speechCleanup, sectionId } = request.body ?? {};
+      const { title, description, contentType, speechCleanup, sectionId, tvFixed } = request.body ?? {};
       if (speechCleanup !== undefined && typeof speechCleanup !== 'boolean') {
         return reply.code(400).send({ error: 'speechCleanup must be true or false' });
+      }
+      if (tvFixed !== undefined && typeof tvFixed !== 'boolean') {
+        return reply.code(400).send({ error: 'tvFixed must be true or false' });
       }
       if (title !== undefined && (typeof title !== 'string' || !title.trim())) {
         return reply.code(400).send({ error: 'title is required' });
@@ -95,6 +98,7 @@ export async function mediaRoutes(app: FastifyInstance) {
         description: description === undefined ? undefined : description?.trim() || null,
         contentType: sectionId ? 'tv_filler' : contentType,
         speechCleanup,
+        tvFixed,
         section: sectionId ? { id: sectionId, sortOrder: await nextOrderInSection(sectionId) } : undefined,
       });
       if (!item) return reply.code(404).send({ error: 'not found' });

@@ -17,7 +17,8 @@ const expand = (p) =>
   p.blocks.map(([i, s, e]) => ({ ...p.items[i], startsAt: new Date(s).toISOString(), endsAt: new Date(e).toISOString() }));
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Johannesburg' }).format(new Date());
 
-await pool.query(`delete from media_items where content_type = 'tv_filler'`);
+await pool.query(`delete from media_items where content_type in ('tv_filler', 'other')`);
+await pool.query(readFileSync(new URL('../../db/init/009_tv_fixed.sql', import.meta.url), 'utf8'));
 // Filler from before sections, then the migration again: it must be safe to re-run.
 await pool.query(`insert into media_items (title, content_type, status) values ('Old filler', 'tv_filler', 'ready')`);
 await pool.query(readFileSync(new URL('../../db/init/008_tv_sections.sql', import.meta.url), 'utf8'));
@@ -72,6 +73,20 @@ check(
 check(withSlot.some((b) => Date.parse(b.startsAt) === noon + 600_000), 'the playlist resumes the moment it ends');
 check(withSlot.some((b) => Date.parse(b.endsAt) === noon), 'the item before it is cut at its start');
 await pool.query(`delete from media_items where id = $1`, [prog.id]);
+
+// Every TV video is in the loop: an unsorted one plays after the sections; a fixed one doesn't.
+const { rows: [unsorted] } = await pool.query(
+  `insert into media_items (title, content_type, status, file_path, duration_seconds) values ('Unsorted programme', 'other', 'ready', 'u.mp4', 20) returning id`,
+);
+const { rows: [pinned] } = await pool.query(
+  `insert into media_items (title, content_type, status, file_path, duration_seconds, tv_fixed) values ('Fixed programme', 'other', 'ready', 'f.mp4', 20, true) returning id`,
+);
+const looped = expand(await (await fetch(`${tv}/plan?day=${today}`)).json());
+const firstUnsorted = looped.findIndex((b) => b.title === 'Unsorted programme');
+check(firstUnsorted >= 0, 'a TV video not in any section still plays in the loop');
+check(firstUnsorted < 0 || looped[firstUnsorted - 1]?.title === 'Testimony one' || firstUnsorted === 0, 'after the last section', `(${looped[firstUnsorted - 1]?.title})`);
+check(!looped.some((b) => b.title === 'Fixed programme'), 'a fixed-time video stays out of the loop');
+await pool.query(`delete from media_items where id = any($1)`, [[unsorted.id, pinned.id]]);
 
 await pool.query(`delete from media_items where content_type = 'tv_filler'`);
 check((await (await fetch(`${tv}/plan?day=${today}`)).json()).blocks.length === 0, 'an empty playlist plans nothing');

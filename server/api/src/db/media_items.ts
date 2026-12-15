@@ -19,6 +19,7 @@ export interface MediaItem {
   speech_cleanup: boolean;
   /** The TV playlist section, for 'tv_filler' videos. */
   section_id: string | null;
+  tv_fixed: boolean;
   created_at: string;
   updated_at: string;
   published_at: string | null;
@@ -82,6 +83,8 @@ export async function updateMediaItem(
     description?: string | null;
     contentType?: string;
     speechCleanup?: boolean;
+    /** A fixed-time TV video plays only where it's placed on the timeline; the rest play in the loop. */
+    tvFixed?: boolean;
     /** Moves it to the end of this section (and makes it 'tv_filler'). */
     section?: { id: string; sortOrder: number };
   },
@@ -93,13 +96,14 @@ export async function updateMediaItem(
          content_type = coalesce($5, content_type),
          speech_cleanup = coalesce($6, speech_cleanup),
          section_id = case when $7::uuid is not null then $7::uuid
-                           when coalesce($5, content_type) <> 'tv_filler' then null
+                           when coalesce($5, content_type) not in ('tv_filler', 'other') then null
                            else section_id end,
          sort_order = case when $7::uuid is not null then $8 else sort_order end,
+         tv_fixed = coalesce($9, tv_fixed),
          updated_at = now()
      where id = $1
      returning *`,
-    [id, input.title ?? null, input.description !== undefined, input.description ?? null, input.contentType ?? null, input.speechCleanup ?? null, input.section?.id ?? null, input.section?.sortOrder ?? null],
+    [id, input.title ?? null, input.description !== undefined, input.description ?? null, input.contentType ?? null, input.speechCleanup ?? null, input.section?.id ?? null, input.section?.sortOrder ?? null, input.tvFixed ?? null],
   );
   return rows[0] ?? null;
 }

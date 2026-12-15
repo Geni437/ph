@@ -59,16 +59,18 @@ export async function loadOccurrences(now: Date): Promise<Occurrence[]> {
   return rows.map((row) => ({ ...toProgramme(row), entryId: row.entry_id, startsAt: row.starts_at }));
 }
 
-/** The sectioned videos that fill the free time, in playlist order: sections
- * in their order, then each video's own order (unset last, oldest first).
- * Videos whose length isn't known yet are left out until it is. */
+/** The TV videos that fill the free time, in playlist order: sections in
+ * their order, then videos not in a section yet; within each, the video's own
+ * order (unset last, oldest first). Videos set to a fixed time play only where
+ * they're placed on the timeline, so they stay out. Videos whose length isn't
+ * known yet are left out until it is. */
 export async function loadPlaylist(): Promise<(PlaylistItem & { absolutePath: string })[]> {
   const { rows } = await pool.query<ProgrammeRow & { section_id: string | null; section_name: string | null }>(
     `select m.id as media_item_id, m.title, m.file_path, m.duration_seconds,
             s.id as section_id, s.name as section_name
      from media_items m
      left join tv_sections s on s.id = m.section_id
-     where m.content_type = 'tv_filler' and m.status = 'ready' and m.file_path is not null
+     where m.content_type in ('tv_filler', 'other') and not m.tv_fixed and m.status = 'ready' and m.file_path is not null
        and m.duration_seconds > 0
      order by s.sort_order asc nulls last, m.sort_order asc nulls last, m.created_at asc`,
   );

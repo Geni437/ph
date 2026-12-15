@@ -83,6 +83,23 @@ void main() {
     expect(server.requests.single.uri.queryParameters['day'], '2026-12-15');
   });
 
+  test('a TV video is in the loop unless it is set to a fixed time', () {
+    final Map<String, dynamic> json = {'id': 'm', 'title': 't', 'content_type': 'other', 'status': 'ready'};
+    final MediaServerItem loop = MediaServerItem.fromJson(json);
+    final MediaServerItem fixed = MediaServerItem.fromJson({...json, 'tv_fixed': true});
+    expect((loop.tvFixed, loop.isTvVideo, loop.inTvLoop), (false, true, true));
+    expect((fixed.tvFixed, fixed.inTvLoop), (true, false));
+    expect(MediaServerItem.fromJson({...json, 'content_type': 'tv_filler'}).inTvLoop, isTrue);
+    expect(MediaServerItem.fromJson({...json, 'content_type': 'sermon'}).inTvLoop, isFalse);
+    expect(MediaServerItem.fromJson({...json, 'content_type': 'radio_track'}).isTvVideo, isFalse);
+  });
+
+  test('a video is set to a fixed time', () async {
+    final _Recorder server = _Recorder(null);
+    await _datasource(server).updateMediaItem('m1', tvFixed: true);
+    expect(server.requests.single.data, {'tvFixed': true});
+  });
+
   test('a video is moved to a section', () async {
     final _Recorder server = _Recorder(null);
     await _datasource(server).updateMediaItem('m1', sectionId: 's2');

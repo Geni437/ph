@@ -51,7 +51,7 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
   @override
   Future<List<MediaServerItem>> listMediaItems() async => [
     MediaServerItem.fromJson({'id': 'm1', 'title': 'Morning worship', 'content_type': 'other', 'status': 'ready', 'duration_seconds': 3600}),
-    MediaServerItem.fromJson({'id': 'm5', 'title': 'Bible study: Romans 8', 'content_type': 'other', 'status': 'ready', 'duration_seconds': 2520}),
+    MediaServerItem.fromJson({'id': 'm5', 'title': 'Bible study: Romans 8', 'content_type': 'other', 'status': 'ready', 'duration_seconds': 2520, 'tv_fixed': true}),
     MediaServerItem.fromJson({'id': 'm8', 'title': 'THE WEEK OF GOOD NEWS – a very long video title copied straight from the original upload', 'content_type': 'other', 'status': 'ready', 'duration_seconds': 223}),
     MediaServerItem.fromJson({'id': 'p1', 'title': 'Faith that heals', 'content_type': 'tv_filler', 'status': 'ready', 'duration_seconds': 1800, 'section_id': 's1', 'sort_order': 1}),
     MediaServerItem.fromJson({'id': 'p2', 'title': 'Walking in love', 'content_type': 'tv_filler', 'status': 'ready', 'duration_seconds': 1200, 'section_id': 's1', 'sort_order': 2}),
@@ -110,6 +110,17 @@ class _FakeMediaServer extends MediaServerRemoteDataSource {
 
   @override
   Future<void> setMediaOrder(List<String> ids) async => calls.add('order:${ids.join(',')}');
+
+  @override
+  Future<void> updateMediaItem(
+    String id, {
+    String? title,
+    String? description,
+    String? contentType,
+    bool? speechCleanup,
+    String? sectionId,
+    bool? tvFixed,
+  }) async => calls.add('update:$id:fixed=$tvFixed:section=$sectionId');
 
   @override
   Future<void> deleteTvSection(String id) async {
@@ -227,16 +238,56 @@ void main() {
     expect(find.text('21:00 – 21:30'), findsOneWidget);
   });
 
-  testWidgets('the library groups playlist videos under their sections, then the fixed-time programmes', (tester) async {
+  testWidgets('the library groups videos under their sections, then the ones not sorted yet', (tester) async {
     await pump(tester);
     expect(find.text('SERMONS'), findsOneWidget);
     expect(find.text('TESTIMONIES'), findsOneWidget);
     expect(find.text('WORSHIP'), findsOneWidget);
-    expect(find.text('FIXED-TIME PROGRAMMES'), findsOneWidget);
+    expect(find.text('NOT SORTED YET'), findsOneWidget);
+    expect(find.text('FIXED-TIME PROGRAMMES'), findsNothing);
     final double sermons = tester.getTopLeft(find.text('SERMONS')).dy;
     final double testimonies = tester.getTopLeft(find.text('TESTIMONIES')).dy;
+    final double unsorted = tester.getTopLeft(find.text('NOT SORTED YET')).dy;
     expect(tester.getTopLeft(find.text('Walking in love').last).dy, inExclusiveRange(sermons, testimonies));
-    expect(tester.getTopLeft(find.text('Bible study: Romans 8').last).dy, greaterThan(testimonies));
+    expect(tester.getTopLeft(find.text('Morning worship').last).dy, greaterThan(unsorted));
+    expect(tester.getTopLeft(find.text('Bible study: Romans 8').last).dy, greaterThan(unsorted));
+  });
+
+  testWidgets('every video plays in its turn unless it is set to a fixed time', (tester) async {
+    await pump(tester);
+    // Morning worship, the week of good news and the three section videos.
+    expect(find.text('Plays in its turn'), findsNWidgets(5));
+    expect(find.text('Fixed time · drag onto the timeline'), findsOneWidget);
+  });
+
+  testWidgets('a video in the loop isn’t dragged onto the timeline', (tester) async {
+    final server = await pump(tester);
+    final Offset row = tester.getCenter(find.byTooltip(RegExp('All Night Highlight Session')).first);
+    await dragFile(tester, 'Faith that heals', row);
+    expect(server.calls.where((c) => c.startsWith('createTv')), isEmpty);
+  });
+
+  testWidgets('a video is set to a fixed time, and back, from its menu', (tester) async {
+    final server = await pump(tester);
+    await tester.tap(find.byTooltip('Manage "Faith that heals"'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Fixed time (leave the loop)'));
+    await tester.pumpAndSettle();
+    expect(server.calls, contains('update:p1:fixed=true:section=null'));
+    await tester.tap(find.byTooltip('Manage "Bible study: Romans 8"'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Play in the loop'));
+    await tester.pumpAndSettle();
+    expect(server.calls, contains('update:m5:fixed=false:section=null'));
+  });
+
+  testWidgets('a video not sorted yet can be moved into a section', (tester) async {
+    final server = await pump(tester);
+    await tester.tap(find.byTooltip('Manage "Morning worship"'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Move to Worship'));
+    await tester.pumpAndSettle();
+    expect(server.calls, contains('update:m1:fixed=null:section=s3'));
   });
 
   testWidgets('a programme dropped over the playlist lands where it was dropped', (tester) async {

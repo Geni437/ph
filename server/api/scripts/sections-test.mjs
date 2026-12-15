@@ -51,8 +51,18 @@ check((await call('POST', '/api/media', { title: 'x', sectionId: '00000000-0000-
 const t = await call('POST', '/api/media', { title: 'Testimony', sectionId: testimonies.id });
 const moved = await call('PATCH', `/api/media/${one.body.id}`, { sectionId: testimonies.id });
 check(moved.status === 200 && moved.body.section_id === testimonies.id && moved.body.sort_order > t.body.sort_order, 'moving a video puts it last in its new section');
-const out = await call('PATCH', `/api/media/${two.body.id}`, { contentType: 'other' });
-check(out.body.section_id === null, 'a video taken out of the playlist leaves its section');
+const fixed = await call('PATCH', `/api/media/${two.body.id}`, { tvFixed: true });
+check(fixed.status === 200 && fixed.body.tv_fixed === true && fixed.body.section_id === sermons.id, 'a video can be set to a fixed time and keeps its section');
+const loop = await call('PATCH', `/api/media/${two.body.id}`, { tvFixed: false });
+check(loop.body.tv_fixed === false, 'and put back in the loop');
+check((await call('PATCH', `/api/media/${two.body.id}`, { tvFixed: 'yes' })).status === 400, 'refuses a tvFixed that is not true or false');
+const tvVideo = await call('POST', '/api/media', { title: 'Old programme', contentType: 'other' });
+const sorted = await call('PATCH', `/api/media/${tvVideo.body.id}`, { sectionId: sermons.id });
+check(sorted.body.section_id === sermons.id, 'an unsorted TV video can be moved into a section');
+const renamedTv = await call('PATCH', `/api/media/${tvVideo.body.id}`, { title: 'Old programme 2' });
+check(renamedTv.body.section_id === sermons.id, 'renaming a TV video keeps its section');
+const out = await call('PATCH', `/api/media/${two.body.id}`, { contentType: 'radio_track' });
+check(out.body.section_id === null, 'a video that stops being TV leaves its section');
 
 const busy = await call('DELETE', `/api/tv/sections/${testimonies.id}`);
 check(busy.status === 409 && busy.body.error === 'Move or delete the videos in this section first', 'refuses to delete a section with videos');
@@ -61,7 +71,7 @@ check((await call('DELETE', `/api/tv/sections/${made.body.id}`)).status === 204,
 const plan = await call('GET', '/api/tv/plan?day=2026-12-15');
 check(plan.status === 503 && plan.body.error === "The TV channel isn't running", 'says so when the TV channel is down');
 
-await pool.query(`delete from media_items where title in ('Sermon one', 'Sermon two', 'Testimony')`);
+await pool.query(`delete from media_items where title in ('Sermon one', 'Sermon two', 'Testimony', 'Old programme 2')`);
 await pool.end();
 console.log(failures ? `${failures} check(s) failed` : 'all checks passed');
 process.exitCode = failures ? 1 : 0;
