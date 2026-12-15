@@ -24,6 +24,9 @@ abstract final class AppRoutes {
   static const String propheticSeed = '/prophetic-seed';
   static const String prayer = '/prayer';
   static const String myPrayerRequests = '/prayer?tab=mine';
+  static const String events = '/events';
+  static const String myEvents = '/events?mine=1';
+  static String eventDetail(String id) => '/events/$id';
 
   /// Awaken Radio: listen live and the week's programme (pushed from Home).
   static const String radio = '/radio';

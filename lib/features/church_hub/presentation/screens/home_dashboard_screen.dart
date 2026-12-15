@@ -11,6 +11,10 @@ import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/brand_art.dart';
 import '../../../bible_study/domain/entities/course_progress.dart';
 import '../../../bible_study/presentation/providers/course_progress_provider.dart';
+import '../../../events/domain/entities/church_event.dart';
+import '../../../events/presentation/event_dates.dart';
+import '../../../events/presentation/providers/events_providers.dart';
+import '../../../events/presentation/widgets/event_card.dart';
 import '../../../live_church/presentation/widgets/continue_watching_row.dart';
 import '../../../profile/presentation/providers/current_profile_provider.dart';
 import '../../../radio/presentation/widgets/radio_widgets.dart';
@@ -74,7 +78,8 @@ class HomeDashboardScreen extends ConsumerWidget {
       ..invalidate(liveTvSegmentsProvider)
       ..invalidate(serviceTimesProvider)
       ..invalidate(featuredSermonProvider)
-      ..invalidate(courseProgressProvider);
+      ..invalidate(courseProgressProvider)
+      ..invalidate(upcomingEventsProvider);
     await Future.wait<void>([
       ref.read(liveTvSegmentsProvider.future),
       ref.read(serviceTimesProvider.future),
@@ -467,7 +472,8 @@ class _PropheticSeedRow extends StatelessWidget {
   }
 }
 
-/// The week's services as a horizontal row, soonest first.
+/// The week's services and church events (starting within 7 days) as one
+/// horizontal row, soonest first, with "See all events" under it.
 class _WeekRow extends ConsumerWidget {
   const _WeekRow();
 
@@ -476,27 +482,132 @@ class _WeekRow extends ConsumerWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
     final List<ServiceTime>? services = ref.watch(serviceTimesProvider).value;
-    if (services == null) return const SizedBox(height: 172);
-    if (services.isEmpty) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-        child: Text(
-          'Service times will appear here.',
-          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+    final List<ChurchEvent> events = ref.watch(upcomingEventsProvider).value ?? const [];
+    final Widget seeAll = Padding(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xs, AppSpacing.md, 0),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: TextButton(
+          onPressed: () => context.push(AppRoutes.events),
+          child: const Text('See all events'),
         ),
+      ),
+    );
+    if (services == null) return const SizedBox(height: 172);
+    final DateTime now = DateTime.now();
+    final DateTime weekEnd = now.add(const Duration(days: 7));
+    final List<(DateTime, Widget)> cards = [
+      for (final ServiceTime s in services) (_nextStart(s, now), _ServiceCard(service: s)),
+      for (final ChurchEvent e in events)
+        if (e.startsAt.isBefore(weekEnd))
+          (e.startsAt, _EventWeekCard(event: e, onTap: () => context.push(AppRoutes.eventDetail(e.id)))),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+    if (cards.isEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            child: Text(
+              'Service times will appear here.',
+              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+            ),
+          ),
+          seeAll,
+        ],
       );
     }
-    final DateTime now = DateTime.now();
-    final List<ServiceTime> sorted = services.toList()
-      ..sort((a, b) => _nextStart(a, now).compareTo(_nextStart(b, now)));
-    return SizedBox(
-      height: 172,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-        itemCount: sorted.length,
-        separatorBuilder: (context, index) => const SizedBox(width: AppSpacing.md),
-        itemBuilder: (context, index) => _ServiceCard(service: sorted[index]),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(
+          height: 172,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+            itemCount: cards.length,
+            separatorBuilder: (context, index) => const SizedBox(width: AppSpacing.md),
+            itemBuilder: (context, index) => cards[index].$2,
+          ),
+        ),
+        seeAll,
+      ],
+    );
+  }
+}
+
+/// A church event in the week row: same shape as the service cards, with
+/// the event's cover (or the community art) fading into the cream panel.
+class _EventWeekCard extends StatelessWidget {
+  const _EventWeekCard({required this.event, required this.onTap});
+
+  final ChurchEvent event;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme text = Theme.of(context).textTheme;
+    const Color ink = AppColors.lightText;
+    const Color cream = Color(0xFFF2E9D8);
+    final String? place = event.place;
+    return Semantics(
+      button: true,
+      label: '${event.title}, ${dayBadge(event.startsAt)}${place == null ? '' : ', $place'}',
+      excludeSemantics: true,
+      child: Material(
+        color: cream,
+        borderRadius: AppRadii.cardSmRadius,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 232,
+            child: Stack(
+              children: [
+                Positioned(left: 0, right: 0, top: 0, height: 120, child: EventCover(event: event)),
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  top: 72,
+                  height: 48,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x00F2E9D8), cream],
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(left: AppSpacing.sm, top: AppSpacing.sm, child: EventDayBadge(startsAt: event.startsAt)),
+                Positioned(
+                  left: AppSpacing.md,
+                  right: AppSpacing.md,
+                  bottom: AppSpacing.md,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        event.title,
+                        style: text.titleSmall?.copyWith(color: ink, fontWeight: FontWeight.w700),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      if (place != null)
+                        Text(
+                          place,
+                          style: text.bodySmall?.copyWith(color: ink.withValues(alpha: 0.72)),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

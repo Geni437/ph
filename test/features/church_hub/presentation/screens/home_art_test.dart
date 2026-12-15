@@ -14,6 +14,8 @@ import 'package:kingdom_platform/features/bible_study/presentation/providers/cou
 import 'package:kingdom_platform/features/church_hub/domain/entities/service_time.dart';
 import 'package:kingdom_platform/features/church_hub/presentation/providers/live_tv_segments_provider.dart';
 import 'package:kingdom_platform/features/church_hub/presentation/providers/service_times_provider.dart';
+import 'package:kingdom_platform/features/events/domain/entities/church_event.dart';
+import 'package:kingdom_platform/features/events/presentation/providers/events_providers.dart';
 import 'package:kingdom_platform/features/church_hub/presentation/screens/home_dashboard_screen.dart';
 import 'package:kingdom_platform/features/live_church/domain/entities/radio.dart';
 import 'package:kingdom_platform/features/live_church/presentation/providers/media_server_provider.dart';
@@ -89,6 +91,16 @@ void main() {
           ),
           courseProgressProvider.overrideWith((ref) => const []),
           continueWatchingProvider.overrideWith((ref) async => const []),
+          upcomingEventsProvider.overrideWith(
+            (ref) async => [
+              ChurchEvent(
+                id: 'e1',
+                title: 'Youth night',
+                startsAt: DateTime.now().add(const Duration(days: 1)),
+                location: 'Main hall',
+              ),
+            ],
+          ),
           radioNowProvider.overrideWith(
             (ref) async => const RadioNow(
               kind: RadioOnAirKind.rotation,

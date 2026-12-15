@@ -246,6 +246,7 @@ class _ProfileRowList extends StatelessWidget {
     (Icons.bookmark_outline, 'Saved Sermons', AppRoutes.mySermons),
     (Icons.receipt_long_outlined, 'Giving History', AppRoutes.givingHistory),
     (Icons.volunteer_activism_outlined, 'My prayer requests', AppRoutes.myPrayerRequests),
+    (Icons.event_outlined, 'My events', AppRoutes.myEvents),
   ];
 
   @override

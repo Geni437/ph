@@ -29,6 +29,8 @@ import '../../features/live_church/presentation/screens/sermons_screen.dart';
 import '../../features/live_church/presentation/screens/watch_live_screen.dart';
 import '../../features/profile/presentation/screens/profile_screen.dart';
 import '../../features/radio/presentation/screens/radio_screen.dart';
+import '../../features/events/presentation/screens/event_detail_screen.dart';
+import '../../features/events/presentation/screens/events_screen.dart';
 import '../../features/prayer/presentation/screens/prayer_screen.dart';
 import '../../features/prophetic_seed/presentation/screens/prophetic_seed_screen.dart';
 import '../widgets/app_shell_scaffold.dart';
@@ -133,6 +135,14 @@ GoRouter appRouter(Ref ref) {
                 builder: (context, state) => PrayerScreen(
                   initialTab: state.uri.queryParameters['tab'] == 'mine' ? PrayerTab.mine : PrayerTab.wall,
                 ),
+              ),
+              GoRoute(
+                path: AppRoutes.events,
+                builder: (context, state) => EventsScreen(onlyMine: state.uri.queryParameters['mine'] == '1'),
+              ),
+              GoRoute(
+                path: '${AppRoutes.events}/:id',
+                builder: (context, state) => EventDetailScreen(eventId: state.pathParameters['id']!),
               ),
               GoRoute(
                 path: AppRoutes.radio,
