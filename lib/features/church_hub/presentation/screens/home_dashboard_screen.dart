@@ -114,6 +114,8 @@ class HomeDashboardScreen extends ConsumerWidget {
             ],
             const _Gutter(child: _PropheticSeedRow()),
             const SizedBox(height: AppSpacing.xxxl),
+            // This week: services, what you were watching, your Bible and
+            // plan, and prayer. Church events have their own section below.
             const _Gutter(child: _SectionTitle('This week')),
             const SizedBox(height: AppSpacing.md),
             const _WeekRow(),
@@ -121,12 +123,11 @@ class HomeDashboardScreen extends ConsumerWidget {
               onTapSermon: (sermonId) =>
                   context.push(AppRoutes.sermonDetail(sermonId)),
             ),
-            const SizedBox(height: AppSpacing.xxxl),
-            const _Gutter(child: _SectionTitle('Grow this week')),
-            const SizedBox(height: AppSpacing.md),
+            const SizedBox(height: AppSpacing.lg),
             const _Gutter(child: _GrowRow()),
             const SizedBox(height: AppSpacing.sm),
             const _Gutter(child: _PrayerCard()),
+            const _EventsSection(),
             const _TestimoniesSection(),
             const SizedBox(height: AppSpacing.xxxl),
             const _Gutter(child: _SectionTitle('Follow the ministry')),
@@ -477,8 +478,8 @@ class _PropheticSeedRow extends StatelessWidget {
   }
 }
 
-/// The week's services and church events (starting within 7 days) as one
-/// horizontal row, soonest first, with "See all events" under it.
+/// The week's services as a horizontal row (events have their own
+/// section, so they are not repeated here).
 class _WeekRow extends ConsumerWidget {
   const _WeekRow();
 
@@ -487,61 +488,80 @@ class _WeekRow extends ConsumerWidget {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final TextTheme text = Theme.of(context).textTheme;
     final List<ServiceTime>? services = ref.watch(serviceTimesProvider).value;
-    final List<ChurchEvent> events = ref.watch(upcomingEventsProvider).value ?? const [];
-    final Widget seeAll = Padding(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.xl, AppSpacing.xs, AppSpacing.md, 0),
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: TextButton(
-          onPressed: () => context.push(AppRoutes.events),
-          child: const Text('See all events'),
-        ),
-      ),
-    );
     if (services == null) return const SizedBox(height: 172);
     final DateTime now = DateTime.now();
-    final DateTime weekEnd = now.add(const Duration(days: 7));
-    final List<(DateTime, Widget)> cards = [
-      for (final ServiceTime s in services) (_nextStart(s, now), _ServiceCard(service: s)),
-      for (final ChurchEvent e in events)
-        if (e.startsAt.isBefore(weekEnd))
-          (e.startsAt, _EventWeekCard(event: e, onTap: () => context.push(AppRoutes.eventDetail(e.id)))),
-    ]..sort((a, b) => a.$1.compareTo(b.$1));
-    if (cards.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-            child: Text(
-              'Service times will appear here.',
-              style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-          ),
-          seeAll,
-        ],
+    final List<ServiceTime> sorted = [...services]..sort((a, b) => _nextStart(a, now).compareTo(_nextStart(b, now)));
+    if (sorted.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+        child: Text(
+          'Service times will appear here.',
+          style: text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+        ),
       );
     }
+    return SizedBox(
+      height: 172,
+      child: ListView.separated(
+        key: const ValueKey('home-week'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+        itemCount: sorted.length,
+        separatorBuilder: (context, index) => const SizedBox(width: AppSpacing.md),
+        itemBuilder: (context, index) => _ServiceCard(service: sorted[index]),
+      ),
+    );
+  }
+}
+
+/// Upcoming church events (the next five) as a horizontal row, with
+/// "See all". Hidden while nothing is planned.
+class _EventsSection extends ConsumerWidget {
+  const _EventsSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final List<ChurchEvent> events = ref.watch(upcomingEventsProvider).value ?? const [];
+    if (events.isEmpty) return const SizedBox.shrink();
+    final List<ChurchEvent> next = events.take(5).toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const SizedBox(height: AppSpacing.xxxl),
+        Padding(
+          padding: const EdgeInsets.only(left: AppSpacing.xl, right: AppSpacing.md),
+          child: Row(
+            children: [
+              const Expanded(child: _SectionTitle('Events')),
+              TextButton(
+                key: const ValueKey('home-events-see-all'),
+                onPressed: () => context.push(AppRoutes.events),
+                child: const Text('See all'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.sm),
         SizedBox(
           height: 172,
           child: ListView.separated(
+            key: const ValueKey('home-events'),
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
-            itemCount: cards.length,
+            itemCount: next.length,
             separatorBuilder: (context, index) => const SizedBox(width: AppSpacing.md),
-            itemBuilder: (context, index) => cards[index].$2,
+            itemBuilder: (context, index) => _EventWeekCard(
+              event: next[index],
+              onTap: () => context.push(AppRoutes.eventDetail(next[index].id)),
+            ),
           ),
         ),
-        seeAll,
       ],
     );
   }
 }
 
-/// A church event in the week row: same shape as the service cards, with
+/// A church event card on Home: same shape as the service cards, with
 /// the event's cover (or the community art) fading into the cream panel.
 class _EventWeekCard extends StatelessWidget {
   const _EventWeekCard({required this.event, required this.onTap});

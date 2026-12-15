@@ -59,18 +59,26 @@ Future<void> _pump(WidgetTester tester) async {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  testWidgets("home lists this week's events, not later ones", (tester) async {
+  testWidgets('Home has an Events section in place of Grow this week', (tester) async {
     await _pump(tester);
-    expect(find.text('Youth night'), findsOneWidget);
-    expect(find.text('Conference'), findsNothing);
+    expect(find.text('Grow this week'), findsNothing);
+    expect(find.text('This week'), findsOneWidget);
+    final Finder events = find.byKey(const ValueKey('home-events'));
+    expect(find.descendant(of: events, matching: find.text('Youth night')), findsOneWidget);
+    expect(find.descendant(of: events, matching: find.text('Conference')), findsOneWidget);
     await tester.tap(find.text('Youth night'));
     await tester.pumpAndSettle();
     expect(find.text('DETAIL e1'), findsOneWidget);
   });
 
-  testWidgets('See all events opens Events', (tester) async {
+  testWidgets('events are not repeated in the This week row', (tester) async {
     await _pump(tester);
-    await tester.tap(find.text('See all events'));
+    expect(find.text('Youth night'), findsOneWidget);
+  });
+
+  testWidgets('See all in Events opens Events', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byKey(const ValueKey('home-events-see-all')));
     await tester.pumpAndSettle();
     expect(find.text('EVENTS SCREEN'), findsOneWidget);
   });
