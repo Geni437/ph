@@ -62,6 +62,24 @@ AGORA_APP_CERTIFICATE=...
 
 - `mint-agora-token` — mints a short-lived Agora RTC join token. The Agora App Certificate is a secret and never ships client-side; every join goes through here. This function is also the actual authorization boundary for who may enter a given call's room — deliberately stricter than the admin dashboard's admin-wide visibility on `call_requests`/`group_calls` (any admin can see a request on the dashboard; only the assigned admin or the requester may mint a token to join that specific 1-on-1 room, and a group session requires an `approved` `group_call_participants` row or admin status). Auth required.
 
+## Awaken Reach (WhatsApp bulk messages)
+
+- `reach-wa-send` (JWT required) — sends one message to many people through the WhatsApp Cloud API with the church's approved template. `{action:'status'}` returns `{configured}`; `{action:'send', items:[{e164, body}]}` creates a `reach_wa_jobs` row plus `reach_wa_messages`, returns `{jobId}` and sends in the background; `{action:'resume', jobId}` carries on. Only `is_follow_up_member()` callers may send (checked under the caller's own JWT). Each message is claimed with `reach_wa_claim(job)` (migration 00084), which marks it `sending` as it picks it, so overlapping runs never send twice. After ~120 s a run hands over to a fresh run of itself.
+- `reach-wa-webhook` (`--no-verify-jwt`) — Meta's webhook. `GET` answers the `hub.challenge` setup check; `POST` is trusted only with a valid `X-Hub-Signature-256` and moves message states forward (`sent` → `delivered` → `read`; `failed` only replaces `sent`).
+- Pure logic lives in `_shared/reach_wa_core.ts`; test it with `node --test _shared/reach_wa_core.test.ts`.
+
+**Template** (Meta Business Manager → WhatsApp Manager → Message templates), category Utility or Marketing, one body variable:
+
+```
+Message from Awaken City Church:
+
+{{1}}
+```
+
+**Secrets** (`supabase secrets set …`, never in the app or the repo): `WA_TOKEN` (a permanent System User token), `WA_PHONE_NUMBER_ID`, `WA_TEMPLATE_NAME`, `WA_TEMPLATE_LANG` (e.g. `en`), `WA_APP_SECRET` (the Meta app's secret, for webhook signatures), `WA_VERIFY_TOKEN` (any long random string; the same one goes in Meta's webhook setup). Until all six are set, `status` says `configured:false` and sends return 409 `not_configured`.
+
+**Webhook URL** for Meta: `https://<project-ref>.supabase.co/functions/v1/reach-wa-webhook`, subscribed to the `messages` field.
+
 ## Deploying
 
 ```
@@ -69,4 +87,6 @@ supabase functions deploy verify-google-purchase
 supabase functions deploy google-play-notifications --no-verify-jwt
 supabase functions deploy cancel-google-subscription
 supabase functions deploy mint-agora-token
+supabase functions deploy reach-wa-send --use-api
+supabase functions deploy reach-wa-webhook --no-verify-jwt --use-api
 ```
