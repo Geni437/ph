@@ -105,3 +105,14 @@ export async function verifySignature(
   for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i);
   return diff === 0;
 }
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The app's id for one send, reused when it retries after a lost reply, so
+ * the server can hand back the job it already made instead of a second one.
+ */
+export function clientIdOf(input: unknown): string | null {
+  const v = (input as { clientId?: unknown } | null)?.clientId;
+  return typeof v === 'string' && UUID.test(v) ? v.toLowerCase() : null;
+}

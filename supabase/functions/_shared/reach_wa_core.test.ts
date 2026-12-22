@@ -5,6 +5,7 @@ import { createHmac } from 'node:crypto';
 import {
   canMove,
   cleanBody,
+  clientIdOf,
   isConfigured,
   statusUpdates,
   templatePayload,
@@ -104,4 +105,15 @@ test('canMove never downgrades; failed only replaces sent', () => {
   assert.equal(canMove('sent', 'failed'), true);
   assert.equal(canMove('delivered', 'failed'), false);
   assert.equal(canMove('failed', 'delivered'), false);
+});
+
+test('clientIdOf takes only a real uuid, so a retry can find its send', () => {
+  assert.equal(
+    clientIdOf({ clientId: '3F2504E0-4F89-41D3-9A0C-0305E82C3301' }),
+    '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+  );
+  assert.equal(clientIdOf({ clientId: 'not-a-uuid' }), null);
+  assert.equal(clientIdOf({ clientId: 42 }), null);
+  assert.equal(clientIdOf({}), null);
+  assert.equal(clientIdOf(null), null);
 });

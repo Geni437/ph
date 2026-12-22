@@ -2,8 +2,10 @@
 // official Cloud API, using the church's approved one-parameter template.
 //
 //   POST {action:'status'}                 -> {configured}
-//   POST {action:'send', items:[{e164,body}]} -> {jobId}, then sends in the background
-//   POST {action:'resume', jobId}          -> carries on with what is still queued
+//   POST {action:'send', clientId, items:[{e164,body}]} -> {jobId}, then sends in the background
+//        (the same clientId again returns the same job: a retry never sends twice)
+//   POST {action:'resume', jobId}          -> marks messages stuck in 'sending' as
+//        failed ("Not sure it sent", never re-sent), then carries on with the queue
 //
 // Only follow-up team members and admins may send (it costs money). Each
 // message is claimed with reach_wa_claim, which marks it 'sending' as it
@@ -11,7 +13,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { createAdminClient, getAuthenticatedUser } from '../_shared/supabase_admin.ts';
 import { errorResponse, jsonResponse } from '../_shared/response.ts';
-import { cleanBody, isConfigured, templatePayload } from '../_shared/reach_wa_core.ts';
+import { cleanBody, clientIdOf, isConfigured, templatePayload } from '../_shared/reach_wa_core.ts';
 
 declare const EdgeRuntime: { waitUntil(p: Promise<unknown>): void };
 
@@ -19,6 +21,7 @@ const RUN_MS = 120_000; // then hand over to a fresh run
 const GAP_MS = 100;
 const MAX_ITEMS = 2000;
 const E164 = /^\+\d{8,15}$/;
+const STUCK_AFTER = '5 minutes'; // one message takes seconds; a dead run leaves 'sending'
 
 const env = (k: string) => Deno.env.get(k);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -132,19 +135,38 @@ Deno.serve(async (req) => {
       items.push({ e164, body });
     }
     if (items.length === 0) return errorResponse('No valid numbers');
+    const clientId = clientIdOf(input);
+    const earlier = async () => {
+      if (!clientId) return null;
+      const { data } = await admin
+        .from('reach_wa_jobs')
+        .select('id, created_by')
+        .eq('client_id', clientId)
+        .maybeSingle();
+      return data && data.created_by === user.id ? (data.id as string) : null;
+    };
+    const again = await earlier();
+    if (again) return jsonResponse({ jobId: again });
     const { data: job, error: jobErr } = await admin
       .from('reach_wa_jobs')
-      .insert({ created_by: user.id, total: items.length })
+      .insert({ created_by: user.id, total: items.length, client_id: clientId })
       .select('id')
       .single();
-    if (jobErr) return errorResponse(jobErr.message, 500);
+    if (jobErr) {
+      // Two copies of one retry racing: the other one made the job.
+      const raced = jobErr.code === '23505' ? await earlier() : null;
+      if (raced) return jsonResponse({ jobId: raced });
+      console.error('reach-wa-send job', jobErr.message);
+      return errorResponse('Could not start the send', 500);
+    }
     for (let i = 0; i < items.length; i += 500) {
       const { error } = await admin
         .from('reach_wa_messages')
         .insert(items.slice(i, i + 500).map((it) => ({ job_id: job.id, ...it })));
       if (error) {
         await admin.from('reach_wa_jobs').delete().eq('id', job.id);
-        return errorResponse(error.message, 500);
+        console.error('reach-wa-send messages', error.message);
+        return errorResponse('Could not start the send', 500);
       }
     }
     EdgeRuntime.waitUntil(processJob(job.id));
@@ -161,6 +183,11 @@ Deno.serve(async (req) => {
     if (!job) return errorResponse('No such send', 404);
     const { data: me } = await admin.from('profiles').select('role').eq('id', user.id).maybeSingle();
     if (job.created_by !== user.id && me?.role !== 'admin') return errorResponse('Forbidden', 403);
+    const { error: stuckErr } = await admin.rpc('reach_wa_fail_stuck', {
+      job: input.jobId,
+      older_than: STUCK_AFTER,
+    });
+    if (stuckErr) console.error('reach-wa-send stuck', stuckErr.message);
     await admin.from('reach_wa_jobs').update({ state: 'running' }).eq('id', input.jobId);
     EdgeRuntime.waitUntil(processJob(input.jobId));
     return jsonResponse({ ok: true });

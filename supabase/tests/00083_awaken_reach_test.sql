@@ -31,7 +31,8 @@ insert into public.reach_people (id, e164, name) values ('00000000-0000-4000-b00
 insert into public.reach_followups (person_id, kind, outcomes, note, client_id)
   values ('00000000-0000-4000-b000-000000000001', 'call', '{coming}', 'Coming Sunday', gen_random_uuid());
 do $$ begin
-  if (select by from public.reach_followups limit 1) <> '00000000-0000-4000-a000-00000000000b' then
+  if (select by from public.reach_followups
+       where person_id = '00000000-0000-4000-b000-000000000001' limit 1) <> '00000000-0000-4000-a000-00000000000b' then
     raise exception 'FAIL: by defaults to caller'; end if;
 end $$;
 do $$ declare ok boolean := false; begin
