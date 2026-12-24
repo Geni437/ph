@@ -42,7 +42,7 @@ create index if not exists reach_alerts_person on public.reach_alerts (person_id
 alter table public.reach_alerts enable row level security;
 drop policy if exists reach_alerts_own_select on public.reach_alerts;
 create policy reach_alerts_own_select on public.reach_alerts
-  for select to authenticated using (user_id = auth.uid());
+  for select to authenticated using (user_id = auth.uid() and public.is_follow_up_member());
 
 -- Rule runs show on the person's timeline.
 alter table public.reach_person_events drop constraint if exists reach_person_events_kind_check;
@@ -208,7 +208,8 @@ returns json language sql stable security definer set search_path = public as $$
     select a.id, a.kind, p.e164, p.name as person_name, a.title, a.body, a.created_at, a.read_at
       from public.reach_alerts a
       left join public.reach_people p on p.id = a.person_id
-     where a.user_id = auth.uid() and a.created_at > now() - interval '60 days'
+     where a.user_id = auth.uid() and public.is_follow_up_member()
+       and a.created_at > now() - interval '60 days'
      order by a.created_at desc
      limit 200) x;
 $$;
