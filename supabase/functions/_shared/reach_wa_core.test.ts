@@ -25,6 +25,15 @@ test('templatePayload strips the + and puts the body in the one parameter', () =
   });
 });
 
+test('Meta\'s hello_world sample has no fill-in, so no parameters are sent', () => {
+  assert.deepEqual(templatePayload('+264811234567', 'Hello', 'hello_world', 'en_US'), {
+    messaging_product: 'whatsapp',
+    to: '264811234567',
+    type: 'template',
+    template: { name: 'hello_world', language: { code: 'en_US' } },
+  });
+});
+
 test('cleanBody flattens line breaks and tabs, keeps emoji', () => {
   assert.equal(cleanBody('Hi\n\nall\t👋'), 'Hi all 👋');
   assert.equal(cleanBody('  a      b  '), 'a b');

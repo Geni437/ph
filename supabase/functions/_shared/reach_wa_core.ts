@@ -21,6 +21,9 @@ export interface StatusUpdate {
 }
 
 /** The Cloud API request for the approved one-parameter template. */
+/** Meta's own sample, used only for testing: fixed wording, no fill-in. */
+const NO_FILL_IN = new Set(['hello_world']);
+
 export function templatePayload(to: string, body: string, template: string, lang: string) {
   return {
     messaging_product: 'whatsapp',
@@ -29,7 +32,9 @@ export function templatePayload(to: string, body: string, template: string, lang
     template: {
       name: template,
       language: { code: lang },
-      components: [{ type: 'body', parameters: [{ type: 'text', text: body }] }],
+      ...(NO_FILL_IN.has(template)
+        ? {}
+        : { components: [{ type: 'body', parameters: [{ type: 'text', text: body }] }] }),
     },
   };
 }
