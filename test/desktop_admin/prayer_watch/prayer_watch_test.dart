@@ -128,10 +128,11 @@ Future<FakePrayerWatchRepository> _withWatch(WidgetTester tester) async {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  test('Prayer Watch sits in the nav right after Prayer', () {
-    final int prayer = desktopNavItems.indexWhere((i) => i.route == AdminRoutes.prayer);
-    expect(desktopNavItems[prayer + 1].label, 'Prayer Watch');
-    expect(desktopNavItems[prayer + 1].route, AdminRoutes.prayerWatch);
+  test('Prayer Watch sits in the Community group right after Events', () {
+    final int events = desktopNavItems.indexWhere((i) => i.route == AdminRoutes.events);
+    expect(desktopNavItems[events + 1].label, 'Prayer Watch');
+    expect(desktopNavItems[events + 1].route, AdminRoutes.prayerWatch);
+    expect(desktopNavItems[events + 1].section, isNull);
   });
 
   test('watch names follow the night hours', () {
