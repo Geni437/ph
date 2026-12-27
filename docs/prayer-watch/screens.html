@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Awaken Prayer Watch · Night Watch screens</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ---- tokens: Night Watch ---- */
+.ph{--bg:#0E1A2B;--surface:#18283E;--surface2:#22324A;--ink:#F3EDE1;--soft:#A9B2BF;--faint:#7F8A9A;--lamp:#D8B46A;--on-lamp:#0E1A2B;--yours:#8FA89A;--line:#1F2E44;--danger:#E07A5F;--bar:#0B1523}
+.ph.light{--bg:#F6F1E7;--surface:#EDE6D8;--surface2:#E2D9C8;--ink:#14202F;--soft:#5A6372;--faint:#7A8290;--lamp:#8A6A28;--on-lamp:#F6F1E7;--yours:#4D6B5C;--line:#DCD3C3;--danger:#A63D2A;--bar:#EFE8DA}
+*{box-sizing:border-box;margin:0;padding:0}
+html{background:#E9E4DA;color:#1E1C19}
+body{font:15px/1.5 "Instrument Sans",system-ui,sans-serif;padding:48px 40px 90px;max-width:1640px;margin:0 auto}
+::selection{background:#D8B46A;color:#0E1A2B}
+h1{font:500 40px/1.1 Newsreader,serif;letter-spacing:-.02em}
+.lede{color:#5E5850;max-width:70ch;margin-top:10px}
+h2.grp{font:500 26px Newsreader,serif;margin:56px 0 4px;padding-top:24px;border-top:1px solid #D3CBBD}
+.gnote{color:#5E5850;max-width:80ch;font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:30px;margin-top:24px}
+.cell{width:360px}
+.cap{margin-top:16px;font-size:13px;color:#5E5850}
+.cap b{color:#1E1C19;font-weight:600}
+.ph{width:360px;height:760px;border-radius:32px;overflow:hidden;position:relative;background:var(--bg);color:var(--ink);box-shadow:0 26px 50px -26px rgba(30,25,15,.5),0 0 0 8px #1B1B1D,0 0 0 9px #3A3A3D;font-family:"Instrument Sans",sans-serif}
+.st{height:28px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font:500 12px "Instrument Sans";color:var(--ink)}
+.serif{font-family:Newsreader,serif}
+.soft{color:var(--soft)}.faint{color:var(--faint)}.gold{color:var(--lamp)}.yours{color:var(--yours)}
+.tnum{font-variant-numeric:tabular-nums}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.s{width:18px;height:18px}
+.hd{display:flex;justify-content:space-between;align-items:center;padding:12px 20px 0;min-height:48px}
+.hd .t{font:500 26px/1.1 Newsreader,serif;letter-spacing:-.01em}
+.av{width:36px;height:36px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font-size:13px;font-weight:600;color:var(--ink);flex:none}
+.av.lg{width:72px;height:72px;font:500 26px Newsreader,serif}
+.ic{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--surface)}
+.live{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;letter-spacing:.02em;color:var(--lamp)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--lamp);animation:pulse 2s ease-in-out infinite}
+.btn{height:48px;border-radius:24px;padding:0 22px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:10px;font-weight:600;font-size:15px}
+.btn.pri{background:var(--lamp);color:var(--on-lamp)}
+.btn.sec{box-shadow:inset 0 0 0 1px var(--line);color:var(--ink)}
+.btn.block{display:flex;width:100%}
+.btn.dis{opacity:.45}
+.pad{padding:0 20px}
+.sect{margin:26px 20px 0}
+.sect h4{font:500 17px Newsreader,serif;display:flex;justify-content:space-between;align-items:baseline}
+.sect h4 a{font:500 13px "Instrument Sans";color:var(--soft)}
+.r{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--line);font-size:14.5px;min-height:48px}
+.r:last-child{border-bottom:0}
+.r .m{flex:1;min-width:0}
+.r .m small{display:block;color:var(--soft);font-size:12.5px;margin-top:1px}
+.nav{position:absolute;left:0;right:0;bottom:0;height:74px;display:flex;justify-content:space-around;padding-top:10px;background:var(--bar);border-top:1px solid var(--line);color:var(--soft)}
+.nav div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;width:76px;position:relative}
+.nav .pill{width:56px;height:30px;border-radius:15px;display:grid;place-items:center}
+.nav .on{color:var(--ink)}.nav .on .pill{background:var(--surface2)}
+.nav .dot{position:absolute;top:2px;right:18px;min-width:16px;height:16px;border-radius:8px;background:var(--lamp);color:var(--on-lamp);font-size:10px;font-weight:700;display:grid;place-items:center;padding:0 4px}
+.banner{margin:10px 20px 0;padding:10px 14px;border-radius:12px;background:var(--surface);font-size:13.5px;display:flex;gap:10px;align-items:center}
+.sk{background:var(--surface);border-radius:6px;height:12px}
+.night{margin:26px 20px 0;position:relative}
+.night .bar{display:flex;height:6px;gap:3px}
+.night .bar b{flex:1;border-radius:3px;background:var(--surface2)}
+.night .bar b.done{background:#4A5A72}
+.light .night .bar b.done{background:#B9AE98}
+.night .lamp{position:absolute;top:-5px;width:16px;height:16px;border-radius:50%;background:var(--lamp);box-shadow:0 0 0 5px rgba(216,180,106,.18),0 2px 10px rgba(216,180,106,.45)}
+.night .lamp.rest{background:var(--surface2);box-shadow:none;border:1.5px solid var(--faint)}
+.night .lbl{display:flex;justify-content:space-between;margin-top:10px;font-size:11.5px;color:var(--faint)}
+.focus p{font:italic 400 17px/1.45 Newsreader,serif;margin-top:6px}
+.ringwrap{display:grid;place-items:center;position:relative;height:220px;margin-top:18px}
+.ring{position:absolute;width:200px;height:200px;border-radius:50%;border:1.5px solid rgba(216,180,106,.55);animation:breathe 3.2s ease-in-out infinite}
+.ring.r2{width:240px;height:240px;border-color:rgba(216,180,106,.2);animation-delay:.6s}
+.ring.still{animation:none;border-color:rgba(169,178,191,.25)}
+.face{width:144px;height:144px;border-radius:50%;background:var(--surface2);display:grid;place-items:center;font:500 44px Newsreader,serif}
+.who{text-align:center}
+.who h3{font:500 26px/1.2 Newsreader,serif}
+.timer{text-align:center;margin-top:14px;font:400 44px/1 Newsreader,serif}
+.timer small{display:block;font:12.5px "Instrument Sans";color:var(--soft);margin-top:8px}
+.pts{margin:20px 20px 0;padding-top:14px;border-top:1px solid var(--line)}
+.pts li{list-style:none;display:flex;gap:12px;padding:6px 0;font-size:14.5px;color:var(--soft)}
+.pts li b{font:500 14px Newsreader,serif;color:var(--lamp);width:16px}
+.pts li.cur{color:var(--ink)}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:14px 20px 24px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(transparent,var(--bar) 28%)}
+.ctl{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;color:var(--soft);width:76px}
+.ctl .big{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--lamp);color:var(--on-lamp)}
+.ctl .big.danger{background:transparent;box-shadow:inset 0 0 0 1.5px var(--danger);color:var(--danger)}
+.toast{position:absolute;left:20px;right:20px;bottom:120px;padding:12px 14px;border-radius:12px;background:var(--surface2);font-size:13.5px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);border-radius:20px 20px 0 0;padding:10px 20px 26px;box-shadow:0 -12px 40px rgba(0,0,0,.35)}
+.sheet .grab{width:36px;height:4px;border-radius:2px;background:var(--faint);margin:0 auto 14px;opacity:.6}
+.scrim{position:absolute;inset:0;background:rgba(5,10,18,.55)}
+.tile{border-radius:12px;background:var(--surface);padding:16px;display:block}
+.prog{height:4px;border-radius:2px;background:var(--surface2);margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--yours);border-radius:2px}
+.chips{display:flex;gap:8px;padding:0 20px;margin-top:14px;overflow:hidden}
+.chip{height:34px;padding:0 14px;border-radius:17px;box-shadow:inset 0 0 0 1px var(--line);font-size:13.5px;display:inline-flex;align-items:center;white-space:nowrap}
+.chip.on{background:var(--ink);color:var(--bg);box-shadow:none}
+.bub{max-width:76%;padding:10px 14px;border-radius:16px;font-size:14.5px;line-height:1.4;margin-top:6px}
+.bub.in{background:var(--surface);border-bottom-left-radius:6px}
+.bub.out{background:#2B3B52;color:#F3EDE1;margin-left:auto;border-bottom-right-radius:6px}
+.light .bub.out{background:#14202F;color:#F6F1E7}
+.bub small{display:block;font-size:11px;opacity:.7;margin-top:4px;text-align:right}
+.input{height:48px;border-radius:24px;background:var(--surface);display:flex;align-items:center;padding:0 8px 0 18px;gap:8px;color:var(--soft);font-size:14.5px}
+.field{margin-top:18px}
+.field label{font-size:13px;font-weight:600;display:block;margin-bottom:6px}
+.field .box{height:52px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;padding:0 14px;font-size:15px}
+.field .hint{font-size:12.5px;color:var(--soft);margin-top:6px}
+.stat{display:grid;grid-template-columns:1fr 1fr 1fr;margin:22px 20px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.stat div{padding:14px 0}
+.stat div+div{padding-left:14px;border-left:1px solid var(--line)}
+.stat b{display:block;font:500 26px/1 Newsreader,serif}
+.stat span{font-size:12px;color:var(--soft)}
+.slot{display:grid;grid-template-columns:58px 1fr auto;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14.5px;min-height:52px}
+.slot .tm{font-size:13.5px;color:var(--soft)}
+.slot.done{color:var(--faint)}
+.slot.livenow{color:var(--ink)}
+.slot.livenow .tm{color:var(--lamp)}
+.slot.mine .tm,.slot.mine .nm{color:var(--yours);font-weight:600}
+.wh{font:italic 15px Newsreader,serif;color:var(--soft);padding:18px 0 2px;display:flex;justify-content:space-between}
+.tag{font-size:12px;font-weight:600;padding:3px 8px;border-radius:10px;background:var(--surface2);color:var(--soft)}
+.tag.gold{background:rgba(216,180,106,.16);color:var(--lamp)}
+.tag.yours{background:rgba(143,168,154,.16);color:var(--yours)}
+.video{margin:8px 12px 0;height:230px;border-radius:12px;background:linear-gradient(160deg,#2A3448,#1A2232);position:relative;display:grid;place-items:center}
+.video .lab{position:absolute;left:12px;bottom:10px;font-size:12.5px;background:rgba(10,16,26,.7);padding:4px 10px;border-radius:10px;color:#F3EDE1}
+.cert{margin:40px 22px 0;background:#F6F1E7;color:#14202F;border-radius:6px;padding:34px 24px 28px;text-align:center;position:relative;box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
+.cert:before{content:"";position:absolute;inset:8px;border:1px solid #C9B98F;border-radius:3px;pointer-events:none}
+.seal{width:64px;height:64px;border-radius:50%;margin:22px auto 0;border:1.5px solid #8A6A28;display:grid;place-items:center;color:#8A6A28}
+.qopt{margin-top:10px;min-height:56px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--line);display:flex;align-items:center;gap:14px;padding:0 16px;font-size:15px}
+.qopt .rad{width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--faint);flex:none}
+.qopt.sel{box-shadow:inset 0 0 0 1.5px var(--lamp)}
+.qopt.sel .rad{box-shadow:inset 0 0 0 6px var(--lamp)}
+.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 36px}
+@keyframes breathe{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.06);opacity:.9}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></symbol>
+  <symbol id="flame" viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5.5 1-8.5Z"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2V5Z"/><path d="M4 20a2 2 0 0 0 2 1h13v-3"/></symbol>
+  <symbol id="chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/></symbol>
+  <symbol id="head" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol>
+  <symbol id="mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="micoff" viewBox="0 0 24 24"><path d="M3 3l18 18M9 9v2a3 3 0 0 0 5 2.2M15 9.3V6a3 3 0 0 0-5.7-1.3M5 11a7 7 0 0 0 11.5 5.4M19 11a7 7 0 0 1-.6 2.8M12 18v3"/></symbol>
+  <symbol id="hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v7c0 4-2.5 8-7 8-3 0-4.5-1.5-6-4l-2-3.5a1.5 1.5 0 0 1 2.6-1.5L8 13"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="share" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.5-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.5-7.5 10-7.5 10Z"/></symbol>
+  <symbol id="clip" viewBox="0 0 24 24"><path d="M20 11.5 12 19.5a5 5 0 0 1-7-7l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7L9.7 17.2a1.7 1.7 0 0 1-2.4-2.4L15 7"/></symbol>
+  <symbol id="send" viewBox="0 0 24 24"><path d="M4 12 20 4l-6 16-3-7-7-1Z"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="cam" viewBox="0 0 24 24"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10 5-3v10l-5-3"/></symbol>
+  <symbol id="play" viewBox="0 0 24 24"><path d="M7 5v14l12-7L7 5Z"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6V3Z"/><path d="M14 3v4h4"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="wifi" viewBox="0 0 24 24"><path d="M3 3l18 18M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 4-2.4M19 13a10 10 0 0 0-2.3-1.6M2 9.5a15 15 0 0 1 4.5-2.8M22 9.5A15 15 0 0 0 11 5.6"/><circle cx="12" cy="20" r=".8"/></symbol>
+  <symbol id="gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 1 1-4 0v-.1A1.6 1.6 0 0 0 7.5 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.6 1.6 0 0 0 3.6 14H3a2 2 0 1 1 0-4h.1A1.6 1.6 0 0 0 4.6 7.5l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.6 1.6 0 0 0 10 3.6V3a2 2 0 1 1 4 0v.1a1.6 1.6 0 0 0 2.6 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1A1.6 1.6 0 0 0 20.4 10H21a2 2 0 1 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1Z"/></symbol>
+  <symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+</svg>
+
+<h1>Night Watch: every screen</h1>
+<p class="lede">The approved direction carried through the whole app. The Watch tab and live screens stay in the night theme. Everything else follows the phone's light or dark setting; a few screens below are shown in the ivory light theme to prove it. Times, names and counts are realistic sample data.</p>
+
+<!-- ============ TODAY ============ -->
+<h2 class="grp">Today</h2>
+<p class="gnote">The first tab. It answers one question first: is someone praying right now, and can I join them? Profile opens from the avatar.</p>
+<div class="row">
+  <div class="cell"><div class="ph">
+    <div class="st"><span class="tnum">02:38</span><span>82%</span></div>
+    <div class="hd"><span class="soft" style="font-size:14px">Saturday night · third watch</span><div class="av">TI</div></div>
+    <div class="pad" style="margin-top:22px">
+      <span class="live"><i></i>PRAYING NOW · 37 listening</span>
+      <h3 class="serif" style="font-weight:500;font-size:29px;line-height:1.15;margin-top:6px">Ndapewa Shikongo is praying for the families of our city</h3>
+      <div class="soft" style="font-size:13px;margin-top:8px">02:00 to 03:00 · 22 minutes left</div>
+      <div style="display:flex;gap:14px;align-items:center;margin-top:16px"><span class="btn pri"><svg class="i"><use href="#head"/></svg>Listen in</span><span class="soft" style="font-size:14px">Next: Johannes N. at 03:00</span></div>
+    </div>
+    <div class="night"><div class="bar"><b class="done"></b><b class="done"></b><b style="background:linear-gradient(90deg,#4A5A72 55%,#22324A 55%)"></b><b></b></div><div class="lamp" style="left:63%"></div><div class="lbl"><span>Evening</span><span>Midnight</span><span>Cockcrow</span><span>Morning</span></div></div>
+    <div class="sect"><h4>Your watch</h4>
+      <div class="r"><span class="yours" style="font-weight:600">Sunday 04:00 to 05:00</span><span class="soft tnum">in 25 h</span></div>
+      <div class="r"><span class="m">Foundations of Prayer · class 3<small>Live with Pastor Amakali</small></span><span class="soft">Tue 19:00</span></div>
+    </div>
+    <div class="sect focus" style="border-top:1px solid var(--line);padding-top:16px;margin-top:18px"><span class="soft" style="font-size:13px">Tonight's focus</span><p>"Watch and pray, that ye enter not into temptation." Matthew 26:41</p></div>
+    <div class="nav"><div class="on"><span class="pill"><svg class="i"><use href="#home"/></svg></span>Today</div><div><span class="pill"><svg class="i"><use href="#flame"/></svg></span>Watch</div><div><span class="pill"><svg class="i"><use href="#book"/></svg></span>Academy</div><div><span class="pill"><svg class="i"><use href="#chat"/></svg></span>Messages<span class="dot">3</span></div></div>
+  </div><div class="cap"><b>During a watch.</b> One tap to listen. The lamp sits on the line of the night.</div></div>
+
+  <div class="cell"><div class="ph light">
+    <div class="st"><span class="tnum">10:15</span><span>64%</span></div>
+    <div class="hd"><span class="soft" style="font-size:14px">Wednesday 14 January</span><div class="av">TI</div></div>
+    <div class="pad" style="margin-top:22px">
+      <span class="soft" style="font-size:13px">Next watch</span>
+      <h3 class="serif" style="font-weight:500;font-size:29px;line-height:1.15;margin-top:4px">Friday 18:00 to Sunday 06:00</h3>
+      <div class="soft" style="font-size:13.5px;margin-top:8px">36 hours · 36 people assigned · prayer focus: our city</div>
+    </div>
+    <div class="night"><div class="bar"><b></b><b></b><b></b><b></b></div><div class="lamp rest" style="left:0"></div><div class="lbl"><span>Evening</span><span>Midnight</span><span>Cockcrow</span><span>Morning</span></div></div>
+    <div class="sect"><h4>Your watch</h4>
+      <div class="r"><span class="m"><span class="yours" style="font-weight:600">Sunday 04:00 to 05:00</span><small>Fourth watch, second hour</small></span><span class="tag yours">Assigned</span></div>
+    </div>
+    <div class="sect"><h4>From the office <a>See all</a></h4>
+      <div class="r"><span class="m">The watch opens Friday at 18:00 in the main hall and online<small>Posted Monday</small></span><svg class="i s faint"><use href="#right"/></svg></div>
+      <div class="r"><span class="m">New course: Praying the Psalms<small>Enrolment open until 31 January</small></span><svg class="i s faint"><use href="#right"/></svg></div>
+    </div>
+    <div class="sect"><h4>Academy</h4>
+      <div class="r"><span class="m">Foundations of Prayer · class 3<small>Live, Tuesday 19:00</small></span><span class="tag">Reminder on</span></div>
+    </div>
+    <div class="nav"><div class="on"><span class="pill"><svg class="i"><use href="#home"/></svg></span>Today</div><div><span class="pill"><svg class="i"><use href="#flame"/></svg></span>Watch</div><div><span class="pill"><svg class="i"><use href="#book"/></svg></span>Academy</div><div><span class="pill"><svg class="i"><use href="#chat"/></svg></span>Messages</div></div>
+  </div><div class="cap"><b>Between watches, light theme.</b> The lamp rests at the start of the line; the next watch leads.</div></div>
+
+  <div class="cell"><div class="ph">
+    <div class="st"><span class="tnum">02:38</span><span>82%</span></div>
+    <div class="hd"><span class="soft" style="font-size:14px">Saturday night · third watch</span><div class="av">TI</div></div>
+    <div class="banner"><svg class="i s"><use href="#wifi"/></svg><span style="flex:1">You're offline. Showing the schedule from 02:31.</span></div>
+    <div class="pad" style="margin-top:20px">
+      <div class="sk" style="width:46%"></div>
+      <div class="sk" style="width:92%;height:22px;margin-top:14px"></div>
+      <div class="sk" style="width:70%;height:22px;margin-top:8px"></div>
+      <div class="sk" style="width:40%;margin-top:14px"></div>
+      <div class="sk" style="width:130px;height:48px;border-radius:24px;margin-top:18px"></div>
+    </div>
+    <div class="sect"><h4>Your watch</h4>
+      <div class="r"><span class="yours" style="font-weight:600">Sunday 04:00 to 05:00</span><span class="soft tnum">in 25 h</span></div>
+      <div class="r"><span class="m">Foundations of Prayer · class 3</span><span class="soft">Tue 19:00</span></div>
+    </div>
+    <div class="nav"><div class="on"><span class="pill"><svg class="i"><use href="#home"/></svg></span>Today</div><div><span class="pill"><svg class="i"><use href="#flame"/></svg></span>Watch</div><div><span class="pill"><svg class="i"><use href="#book"/></svg></span>Academy</div><div><span class="pill"><svg class="i"><use href="#chat"/></svg></span>Messages</div></div>
+  </div><div class="cap"><b>Offline and loading.</b> Live needs a connection, so it shows as a skeleton; your own slot still shows from the saved copy.</div></div>
+</div>
+
+<!-- ============ WATCH ============ -->
+<h2 class="grp">Watch</h2>
+<p class="gnote">The full weekend, grouped by the four watches. Slots are assigned by the office on the desktop admin; members cannot swap them in the app.</p>
+<div class="row">
+  <div class="cell"><div class="ph">
+    <div class="st"><span class="tnum">02:38</span><span>82%</span></div>
+    <div class="hd"><span class="t">The Weekend Watch</span></div>
+    <div class="pad soft" style="font-size:13.5px;margin-top:2px">Friday 18:00 to Sunday 06:00 · our city</div>
+    <div class="chips"><span class="chip">Friday</span><span class="chip on">Saturday</span><span class="chip">Sunday</span></div>
+    <div class="pad">
+      <div class="wh"><span>Third watch</span><span class="tnum">00:00 to 03:00</span></div>
+      <div class="slot done"><span class="tm tnum">00:00</span><span>Martha Amutenya</span><svg class="i s"><use href="#check"/></svg></div>
+      <div class="slot done"><span class="tm tnum">01:00</span><span>Tangeni Iipinge</span><svg class="i s"><use href="#check"/></svg></div>
+      <div class="slot livenow"><span class="tm tnum">02:00</span><span style="font-weight:600">Ndapewa Shikongo</span><span class="live"><i></i>Live</span></div>
+      <div class="wh"><span>Fourth watch</span><span class="tnum">03:00 to 06:00</span></div>
+      <div class="slot"><span class="tm tnum">03:00</span><span>Johannes Nghipandulwa</span><span class="soft" style="font-size:12.5px">Next</span></div>
+      <div class="slot"><span class="tm tnum">04:00</span><span>Selma Haufiku</span><span></span></div>
+      <div class="slot"><span class="tm tnum">05:00</span><span>Petrus Shilongo</span><span></span></div>
+    </div>
+    <div class="nav"><div><span class="pill"><svg class="i"><use href="#home"/></svg></span>Today</div><div class="on"><span class="pill"><svg class="i"><use href="#flame"/></svg></span>Watch</div><div><span class="pill"><svg class="i"><use href="#book"/></svg></span>Academy</div><div><span class="pill"><svg class="i"><use href="#chat"/></svg></span>Messages</div></div>
+  </div><div class="cap"><b>Schedule.</b> Done, live, next. Tap the live row to listen, any other row for that person's prayer points.</div></div>
+
+  <div class="cell"><div class="ph">
+    <div class="st"><span class="tnum">03:51</span><span>80%</span></div>
+    <div class="hd"><span class="ic"><svg class="i"><use href="#x"/></svg></span><span class="soft" style="font-size:13.5px">Your hour starts in 9 min</span><span style="width:44px"></span></div>
+    <div class="pad" style="margin-top:18px">
+      <h3 class="serif" style="font-weight:500;font-size:28px;line-height:1.15">Getting ready for 04:00</h3>
+      <p class="soft" style="margin-top:8px;font-size:14.5px">Find a quiet place. Your voice goes live to everyone listening when you tap Go live.</p>
+    </div>
+    <div class="sect"><h4>Microphone</h4>
+      <div class="r"><span class="m">Sound check<small>Say a few words. The line should move.</small></span><span style="display:flex;gap:3px;align-items:center;height:22px"><i style="width:4px;height:8px;background:var(--yours);border-radius:2px"></i><i style="width:4px;height:16px;background:var(--yours);border-radius:2px"></i><i style="width:4px;height:22px;background:var(--yours);border-radius:2px"></i><i style="width:4px;height:12px;background:var(--yours);border-radius:2px"></i><i style="width:4px;height:6px;background:var(--surface2);border-radius:2px"></i></span></div>
+      <div class="r"><span class="m">Connection<small>Good · 4G</small></span><svg class="i s yours"><use href="#check"/></svg></div>
+    </div>
+    <div class="sect"><h4>Your prayer points <a>Edit</a></h4>
+      <ul class="pts" style="margin:0;border:0;padding-top:4px">
+        <li style="color:var(--ink)"><b>i</b>Workers starting the new year</li>
+        <li style="color:var(--ink)"><b>ii</b>Families waiting on a breakthrough</li>
+        <li style="color:var(--ink)"><b>iii</b>The leaders of our church</li>
+      </ul>
+    </div>
+    <div style="position:absolute;left:20px;right:20px;bottom:26px"><span class="btn pri block dis"><svg class="i"><use href="#mic"/></svg>Go live at 04:00</span></div>
+  </div><div class="cap"><b>Your slot: pre-flight.</b> Opens 10 minutes early. The microphone permission is asked here, at the moment of intent.</div></div>
+
+  <div class="cell"><div class="ph">
+    <div class="st"><span class="tnum">03:51</span><span>80%</span></div>
+    <div class="hd"><span class="ic"><svg class="i"><use href="#x"/></svg></span><span class="soft" style="font-size:13.5px">Your hour starts in 9 min</span><span style="width:44px"></span></div>
+    <div class="center">
+      <div class="ic" style="width:64px;height:64px"><svg class="i"><use href="#micoff"/></svg></div>
+      <h3 class="serif" style="font-weight:500;font-size:24px;margin-top:18px">The app can't use your microphone</h3>
+      <p class="soft" style="margin-top:10px;font-size:14.5px">To pray live, allow the microphone in your phone's settings. If you can't, call the office on the watch line and they will cover your hour.</p>
+      <span class="btn pri" style="margin-top:22px">Open settings</span>
+      <span class="btn" style="margin-top:6px;color:var(--soft)">Call the office</span>
+    </div>
+  </div><div class="cap"><b>Permission denied.</b> Explains the consequence and gives two ways forward.</div></div>
+</div>
+
+<!-- ============ LIVE ============ -->
+<h2 class="grp">Live prayer</h2>
+<p class="gnote">The heart of the app. Always the night theme. The ring follows the real voice level; the gold lamp only appears while someone is actually live.</p>
+<div class="row">
+  <div class="cell"><div class="ph" style="background:radial-gradient(120% 70% at 50% 34%,#16263D 0%,#0E1A2B 62%)">
+    <div class="st"><span class="tnum">02:38</span><span>82%</span></div>
+    <div class="hd"><span class="ic"><svg class="i"><use href="#down"/></svg></span><span class="live"><i></i>LIVE · 37 listening</span><span class="ic"><svg class="i"><use href="#share"/></svg></span></div>
+    <div class="ringwrap"><div class="ring r2"></div><div class="ring"></div><div class="face">NS</div></div>
+    <div class="who"><h3>Ndapewa Shikongo</h3><div class="soft" style="font-size:13.5px;margin-top:4px">Third watch · 02:00 to 03:00</div></div>
+    <div class="timer tnum">38:12<small>22 minutes left in this hour</small></div>
+    <ul class="pts"><li><b>i</b>Peace in homes across the city</li><li class="cur"><b>ii</b>Young people finishing school this year</li><li><b>iii</b>The sick in our congregation</li></ul>
+    <div class="dock"><div class="ctl"><span class="ic"><svg class="i"><use href="#heart"/></svg></span>Amen</div><div class="ctl"><span class="big"><svg class="i" style="width:26px;height:26px"><use href="#head"/></svg></span>Listening</div><div class="ctl"><span class="ic"><svg class="i"><use href="#hand"/></svg></span>Ask to join</div></div>
+  </div><div class="cap"><b>Listener.</b> Keeps playing with the screen off, with lock-screen controls. Swipe down or the arrow to close.</div></div>
+
+  <div class="cell"><div class="ph" style="background:radial-gradient(120% 70% at 50% 34%,#16263D 0%,#0E1A2B 62%)">
+    <div class="st"><span class="tnum">04:12</span><span>78%</span></div>
+    <div class="hd"><span style="width:44px"></span><span class="live"><i></i>YOU'RE LIVE · 29 listening</span><span class="ic" style="position:relative"><svg class="i"><use href="#users"/></svg><span style="position:absolute;top:-2px;right:-2px;width:18px;height:18px;border-radius:9px;background:var(--lamp);color:var(--on-lamp);font-size:10.5px;font-weight:700;display:grid;place-items:center">1</span></span></div>
+    <div class="ringwrap"><div class="ring r2"></div><div class="ring"></div><div class="face">TI</div></div>
+    <div class="who"><h3>Tangi Ithana</h3><div class="soft" style="font-size:13.5px;margin-top:4px">Fourth watch · 04:00 to 05:00</div></div>
+    <div class="timer tnum">12:40<small>14 Amens · 47 minutes left</small></div>
+    <ul class="pts"><li><b>i</b>Workers starting the new year</li><li class="cur"><b>ii</b>Families waiting on a breakthrough</li><li><b>iii</b>The leaders of our church</li></ul>
+    <div class="toast"><span>Selma asks to join in prayer</span><span class="gold" style="font-weight:600">Let her in</span></div>
+    <div class="dock"><div class="ctl"><span class="ic"><svg class="i"><use href="#micoff"/></svg></span>Mute</div><div class="ctl"><span class="big danger" style="font-size:12px;font-weight:600">End</span>End my hour</div><div class="ctl"><span class="ic"><svg class="i"><use href="#right"/></svg></span>Next point</div></div>
+  </div><div class="cap"><b>Person praying.</b> Mute, end (asks to confirm) and stepping through points. Join requests arrive quietly, never a pop-up.</div></div>
+
+  <div class="cell"><div class="ph" style="background:radial-gradient(120% 70% at 50% 34%,#16263D 0%,#0E1A2B 62%)">
+    <div class="st"><span class="tnum">02:59</span><span>81%</span></div>
+    <div class="hd"><span class="ic"><svg class="i"><use href="#down"/></svg></span><span class="soft" style="font-size:12.5px;font-weight:600;letter-spacing:.02em">RECONNECTING…</span><span class="ic"><svg class="i"><use href="#share"/></svg></span></div>
+    <div class="ringwrap"><div class="ring still r2"></div><div class="ring still"></div><div class="face" style="opacity:.6">NS</div></div>
+    <div class="who"><h3>Ndapewa Shikongo</h3><div class="soft" style="font-size:13.5px;margin-top:4px">Your connection dropped. Trying again.</div></div>
+    <div class="timer tnum soft">59:41<small>The prayer continues. You'll rejoin where it is now.</small></div>
+    <div class="sheet" style="bottom:0;padding-bottom:30px">
+      <div class="grab"></div>
+      <span class="soft" style="font-size:13px">Coming up at 03:00</span>
+      <div style="display:flex;gap:14px;align-items:center;margin-top:10px"><div class="av lg" style="width:52px;height:52px;font-size:19px">JN</div><div><div class="serif" style="font-size:20px;font-weight:500">Johannes Nghipandulwa</div><div class="soft" style="font-size:13px">Fourth watch begins. Stay on and it carries on.</div></div></div>
+    </div>
+  </div><div class="cap"><b>Reconnecting and handover.</b> The timer keeps true time. At the hour, the next person fades in; listeners don't have to do anything.</div></div>
+</div>
+
+<!-- ============ ACADEMY ============ -->
+<h2 class="grp">Academy</h2>
+<p class="gnote">Learning reads best on ivory, so lessons default to the light theme even at night (members can switch). Progress is stated in words, not rings.</p>
+<div class="row">
+  <div class="cell"><div class="ph">
+    <div class="st"><span class="tnum">19:40</span><span>71%</span></div>
+    <div class="hd"><span class="t">Academy</span><span class="ic"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="pad" style="margin-top:16px">
+      <div class="tile" style="background:var(--surface)">
+        <span class="live"><i></i>LIVE CLASS · STARTS 19:00</span>
+        <div class="serif" style="font-size:21px;font-weight:500;margin-top:8px;line-height:1.2">Foundations of Prayer · class 3</div>
+        <div class="soft" style="font-size:13.5px;margin-top:4px">Pastor Amakali · 24 joined</div>
+        <span class="btn pri" style="margin-top:14px;height:44px"><svg class="i"><use href="#cam"/></svg>Join class</span>
+      </div>
+    </div>
+    <div class="sect"><h4>Your courses</h4>
+      <div class="r"><span class="m">Foundations of Prayer<small>Lesson 4 of 9 · next: Praying scripture</small><div class="prog"><i style="width:44%"></i></div></span><svg class="i s faint"><use href="#right"/></svg></div>
+      <div class="r"><span class="m">Intercession for the City<small>Lesson 1 of 6</small><div class="prog"><i style="width:8%"></i></div></span><svg class="i s faint"><use href="#right"/></svg></div>
+    </div>
+    <div class="sect"><h4>Explore <a>All courses</a></h4>
+      <div class="r"><span class="m">Praying the Psalms<small>8 lessons · enrolment open</small></span><span class="tag">New</span></div>
+      <div class="r"><span class="m">Fasting with Purpose<small>5 lessons · self-paced</small></span><svg class="i s faint"><use href="#right"/></svg></div>
+    </div>
+    <div class="nav"><div><span class="pill"><svg class="i"><use href="#home"/></svg></span>Today</div><div><span class="pill"><svg class="i"><use href="#flame"/></svg></span>Watch</div><div class="on"><span class="pill"><svg class="i"><use href="#book"/></svg></span>Academy</div><div><span class="pill"><svg class="i"><use href="#chat"/></svg></span>Messages</div></div>
+  </div><div class="cap"><b>Academy home.</b> A live class takes the top only while it is on; otherwise your courses lead.</div></div>
+
+  <div class="cell"><div class="ph light">
+    <div class="st"><span class="tnum">20:05</span><span>70%</span></div>
+    <div class="hd"><span class="ic"><svg class="i"><use href="#back"/></svg></span><span class="soft" style="font-size:13.5px">Lesson 4 of 9</span><span class="ic"><svg class="i"><use href="#file"/></svg></span></div>
+    <div style="padding:10px 26px 0">
+      <h3 class="serif" style="font-weight:500;font-size:30px;line-height:1.12">Praying scripture</h3>
+      <div class="soft" style="font-size:13px;margin-top:8px">Foundations of Prayer · 12 min read · audio 9 min</div>
+      <div style="display:flex;align-items:center;gap:12px;margin-top:16px;padding:10px 12px;border-radius:12px;background:var(--surface)"><span class="ic" style="width:40px;height:40px;background:var(--ink);color:var(--bg)"><svg class="i s"><use href="#play"/></svg></span><span style="flex:1;font-size:14px">Listen to this lesson</span><span class="soft tnum" style="font-size:13px">9:04</span></div>
+      <p class="serif" style="font-size:18.5px;line-height:1.55;margin-top:20px">When we pray the words of scripture back to God, we are not reciting. We are agreeing. The Psalms were written to be prayed aloud, by people in every kind of trouble and joy.</p>
+      <p class="serif" style="font-size:18.5px;line-height:1.55;margin-top:14px">Take Psalm 121 this week. Read it slowly, then pray it in your own words, one verse at a time.</p>
+    </div>
+    <div style="position:absolute;left:20px;right:20px;bottom:26px;display:flex;gap:10px"><span class="btn sec" style="flex:1">Previous</span><span class="btn pri" style="flex:1.4;background:var(--ink);color:var(--bg)">Mark done, next</span></div>
+  </div><div class="cap"><b>Lesson, light theme.</b> Serif reading text at 18.5, a short measure, audio at the top, resources behind the file icon.</div></div>
+
+  <div class="cell"><div class="ph light">
+    <div class="st"><span class="tnum">20:30</span><span>68%</span></div>
+    <div class="hd"><span class="ic"><svg class="i"><use href="#x"/></svg></span><span class="soft tnum" style="font-size:13.5px">Question 3 of 8</span><span style="width:44px"></span></div>
+    <div class="pad"><div class="prog" style="margin-top:4px"><i style="width:37%;background:var(--ink)"></i></div></div>
+    <div class="pad" style="margin-top:26px">
+      <h3 class="serif" style="font-weight:500;font-size:24px;line-height:1.25">In Matthew 26, what did Jesus ask the disciples to do in Gethsemane?</h3>
+      <div class="qopt" style="margin-top:22px"><span class="rad"></span>Keep the doors shut</div>
+      <div class="qopt sel"><span class="rad"></span>Watch and pray</div>
+      <div class="qopt"><span class="rad"></span>Go into the city</div>
+      <div class="qopt"><span class="rad"></span>Fast until morning</div>
+    </div>
+    <div style="position:absolute;left:20px;right:20px;bottom:26px"><span class="btn block" style="background:var(--ink);color:var(--bg)">Next question</span></div>
+  </div><div class="cap"><b>Quiz.</b> One question per screen, large targets, answers reviewed at the end. Pass mark set by the office.</div></div>
+
+  <div class="cell"><div class="ph">
+    <div class="st"><span class="tnum">20:41</span><span>67%</span></div>
+    <div class="hd"><span class="ic"><svg class="i"><use href="#x"/></svg></span><span></span><span class="ic"><svg class="i"><use href="#share"/></svg></span></div>
+    <div class="cert">
+      <div style="font-size:12px;letter-spacing:.12em;color:#5A6372">AWAKEN CITY CHURCH ACADEMY</div>
+      <div class="serif" style="font-size:15px;font-style:italic;margin-top:20px;color:#5A6372">This certifies that</div>
+      <div class="serif" style="font-size:30px;font-weight:500;margin-top:6px;line-height:1.1">Tangi Ithana</div>
+      <div class="serif" style="font-size:15px;font-style:italic;margin-top:14px;color:#5A6372">has completed</div>
+      <div class="serif" style="font-size:21px;font-weight:500;margin-top:4px">Foundations of Prayer</div>
+      <div class="seal"><svg class="i"><use href="#flame"/></svg></div>
+      <div style="font-size:12.5px;color:#5A6372;margin-top:14px">17 March · Pastor Amakali</div>
+    </div>
+    <div style="position:absolute;left:20px;right:20px;bottom:26px;display:flex;gap:10px"><span class="btn sec" style="flex:1">Save as PDF</span><span class="btn pri" style="flex:1">Share</span></div>
+  </div><div class="cap"><b>Certificate.</b> The one authored animation in the app: the page rises, then the gold seal draws in.</div></div>
+
+  <div class="cell"><div class="ph" style="background:#0A121E">
+    <div class="st"><span class="tnum">19:12</span><span>70%</span></div>
+    <div class="hd"><span class="ic"><svg class="i"><use href="#down"/></svg></span><span class="live"><i></i>CLASS · 24 joined</span><span class="ic"><svg class="i"><use href="#users"/></svg></span></div>
+    <div class="video"><div class="av lg" style="width:96px;height:96px;font-size:34px;background:#34405A">PA</div><span class="lab">Pastor Amakali</span></div>
+    <div style="display:flex;gap:8px;margin:8px 12px 0"><div style="flex:1;height:84px;border-radius:12px;background:#1E2A3C;position:relative;display:grid;place-items:center;box-shadow:inset 0 0 0 1.5px var(--lamp)"><div class="av">MA</div><span style="position:absolute;left:8px;bottom:6px;font-size:11.5px">Martha · speaking</span></div><div style="flex:1"></div></div>
+    <div class="pad" style="margin-top:16px">
+      <div class="serif" style="font-size:20px;font-weight:500">Foundations of Prayer · class 3</div>
+      <div class="soft" style="font-size:13.5px;margin-top:4px">Praying scripture · 2 hands raised</div>
+      <div style="margin-top:14px;border-top:1px solid var(--line)">
+        <div class="r"><div class="av">MA</div><span class="m">Martha Amutenya<small>Speaking now</small></span><svg class="i s gold"><use href="#mic"/></svg></div>
+        <div class="r"><div class="av">PS</div><span class="m">Petrus Shilongo<small>Hand raised 1 min ago</small></span><svg class="i s soft"><use href="#hand"/></svg></div>
+      </div>
+    </div>
+    <div class="dock" style="background:none"><div class="ctl"><span class="ic"><svg class="i"><use href="#micoff"/></svg></span>Muted</div><div class="ctl"><span class="big"><svg class="i" style="width:26px;height:26px"><use href="#hand"/></svg></span>Raise hand</div><div class="ctl"><span class="ic"><svg class="i"><use href="#chat"/></svg></span>Chat</div></div>
+  </div><div class="cap"><b>Live classroom.</b> Teacher video large; when called on, your mic opens and you may add your camera. Drops to audio on a poor line.</div></div>
+</div>
+
+<!-- ============ MESSAGES ============ -->
+<h2 class="grp">Messages</h2>
+<div class="row">
+  <div class="cell"><div class="ph">
+    <div class="st"><span class="tnum">09:02</span><span>90%</span></div>
+    <div class="hd"><span class="t">Messages</span><span class="ic"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="pad" style="margin-top:8px">
+      <div class="r"><div class="av">FW</div><span class="m"><b style="font-weight:600">Fourth watch team</b><small>Selma: I'll be on at 04:00, praying for the leaders</small></span><span style="text-align:right"><span class="soft" style="font-size:12px;display:block">08:51</span><span class="nav" style="position:static;height:auto;background:none;border:0;padding:0;display:inline"></span><span style="display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--lamp);color:var(--on-lamp);font-size:11px;font-weight:700;margin-top:4px">2</span></span></div>
+      <div class="r"><div class="av">PA</div><span class="m"><b style="font-weight:600">Pastor Amakali</b><small>Thank you for covering the 04:00 hour</small></span><span style="text-align:right"><span class="soft" style="font-size:12px;display:block">Yesterday</span><span style="display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--lamp);color:var(--on-lamp);font-size:11px;font-weight:700;margin-top:4px">1</span></span></div>
+      <div class="r"><div class="av">FP</div><span class="m">Foundations of Prayer class<small>Martha: Psalm 121 notes attached</small></span><span class="soft" style="font-size:12px">Mon</span></div>
+      <div class="r"><div class="av">NS</div><span class="m">Ndapewa Shikongo<small>You: Amen, see you Friday</small></span><span class="soft" style="font-size:12px">Sun</span></div>
+      <div class="r"><div class="av">WO</div><span class="m">Watch office<small>Your hour is Sunday 04:00 to 05:00</small></span><span class="soft" style="font-size:12px">12 Jan</span></div>
+    </div>
+    <div style="position:absolute;right:20px;bottom:92px"><span class="btn pri" style="height:52px"><svg class="i"><use href="#chat"/></svg>New</span></div>
+    <div class="nav"><div><span class="pill"><svg class="i"><use href="#home"/></svg></span>Today</div><div><span class="pill"><svg class="i"><use href="#flame"/></svg></span>Watch</div><div><span class="pill"><svg class="i"><use href="#book"/></svg></span>Academy</div><div class="on"><span class="pill"><svg class="i"><use href="#chat"/></svg></span>Messages<span class="dot">3</span></div></div>
+  </div><div class="cap"><b>Conversations.</b> Unread in bold with a gold count. Groups for each watch and class are created automatically.</div></div>
+
+  <div class="cell"><div class="ph light">
+    <div class="st"><span class="tnum">09:03</span><span>90%</span></div>
+    <div class="hd" style="border-bottom:1px solid var(--line);padding-bottom:10px"><span class="ic" style="background:none"><svg class="i"><use href="#back"/></svg></span><span style="flex:1;margin-left:4px"><b style="font-weight:600">Fourth watch team</b><span class="soft" style="display:block;font-size:12.5px">6 members</span></span><span class="ic" style="background:none"><svg class="i"><use href="#users"/></svg></span></div>
+    <div class="pad" style="margin-top:12px">
+      <div class="soft" style="font-size:12px;text-align:center">Today</div>
+      <div class="soft" style="font-size:12px;margin-top:10px">Johannes</div>
+      <div class="bub in">Starting at 03:00. Please pray for my voice, I have a cold.<small>08:40</small></div>
+      <div class="bub out">Praying for you. You'll be fine.<small>08:44 · read</small></div>
+      <div class="soft" style="font-size:12px;margin-top:10px">Selma</div>
+      <div class="bub in" style="display:flex;gap:10px;align-items:center"><svg class="i"><use href="#file"/></svg><span>Prayer points, fourth watch.pdf<small style="text-align:left">212 KB</small></span></div>
+      <div class="bub in">I'll be on at 04:00, praying for the leaders<small>08:51</small></div>
+      <div class="bub out" style="opacity:.75">Thank you Selma<small style="color:#E8A08C">Not sent · tap to retry</small></div>
+    </div>
+    <div style="position:absolute;left:12px;right:12px;bottom:22px;display:flex;gap:8px;align-items:center"><span class="ic" style="flex:none"><svg class="i"><use href="#clip"/></svg></span><div class="input" style="flex:1"><span style="flex:1">Message</span><span class="ic" style="width:36px;height:36px;background:var(--ink);color:var(--bg)"><svg class="i s"><use href="#send"/></svg></span></div></div>
+  </div><div class="cap"><b>Group chat, light theme.</b> Attachments, read receipts, and a failed message you can retry in place.</div></div>
+</div>
+
+<!-- ============ PROFILE & SIGN IN ============ -->
+<h2 class="grp">Profile and sign-in</h2>
+<div class="row">
+  <div class="cell"><div class="ph">
+    <div class="st"><span class="tnum">09:10</span><span>89%</span></div>
+    <div class="hd"><span class="ic"><svg class="i"><use href="#back"/></svg></span><span></span><span class="ic"><svg class="i"><use href="#gear"/></svg></span></div>
+    <div class="pad" style="display:flex;gap:16px;align-items:center;margin-top:10px"><div class="av lg">TI</div><div><div class="serif" style="font-size:26px;font-weight:500;line-height:1.1">Tangi Ithana</div><div class="soft" style="font-size:13.5px;margin-top:4px">Member since 2021 · Fourth watch team</div></div></div>
+    <div class="stat"><div><b class="tnum">41</b><span>hours prayed</span></div><div><b class="tnum">17</b><span>watches kept</span></div><div><b class="tnum">2</b><span>certificates</span></div></div>
+    <div class="sect"><h4>Learning</h4>
+      <div class="r"><span class="m">Foundations of Prayer<small>Completed 17 March</small></span><span class="tag gold">Certificate</span></div>
+      <div class="r"><span class="m">Intercession for the City<small>Lesson 1 of 6</small></span><svg class="i s faint"><use href="#right"/></svg></div>
+    </div>
+    <div class="sect"><h4>Account</h4>
+      <div class="r"><span>Edit profile</span><svg class="i s faint"><use href="#right"/></svg></div>
+      <div class="r"><span>Notifications</span><span class="soft" style="font-size:13px">Hour reminders on</span></div>
+      <div class="r"><span>Appearance</span><span class="soft" style="font-size:13px">Follow phone</span></div>
+    </div>
+  </div><div class="cap"><b>Profile.</b> Plain numbers with words, no rings. Sign out lives inside settings (gear).</div></div>
+
+  <div class="cell"><div class="ph">
+    <div class="st"><span class="tnum">09:00</span><span>91%</span></div>
+    <div style="padding:120px 28px 0">
+      <div style="width:44px;height:44px;border-radius:50%;background:var(--lamp);box-shadow:0 0 0 10px rgba(216,180,106,.14),0 0 40px rgba(216,180,106,.35)"></div>
+      <h3 class="serif" style="font-weight:500;font-size:34px;line-height:1.1;margin-top:34px">Awaken Prayer Watch</h3>
+      <p class="soft" style="margin-top:10px;font-size:15px">Use the same email and password as the Awaken City Church app.</p>
+      <div class="field"><label>Email</label><div class="box">tangi.ithana@gmail.com</div></div>
+      <div class="field"><label>Password</label><div class="box" style="box-shadow:inset 0 0 0 1.5px var(--danger);justify-content:space-between"><span>••••••••</span><span class="soft" style="font-size:13px">Show</span></div><div style="color:var(--danger);font-size:13.5px;margin-top:6px">That password didn't match this email. Try again or reset it.</div></div>
+      <div class="soft" style="font-size:14px;margin-top:16px">Forgot password?</div>
+    </div>
+    <div style="position:absolute;left:28px;right:28px;bottom:28px"><span class="btn pri block">Sign in</span></div>
+  </div><div class="cap"><b>Sign in, with an error.</b> One Awaken account for every church app. The error sits under the field and says how to recover.</div></div>
+
+  <div class="cell"><div class="ph">
+    <div class="st"><span class="tnum">09:01</span><span>91%</span></div>
+    <div class="center">
+      <div style="width:44px;height:44px;border-radius:50%;background:var(--surface2);border:1.5px solid var(--faint)"></div>
+      <h3 class="serif" style="font-weight:500;font-size:26px;margin-top:24px">You're not on a watch team yet</h3>
+      <p class="soft" style="margin-top:10px;font-size:14.5px">The church office assigns prayer hours. You can still listen to every watch, join Academy classes and message other members.</p>
+      <span class="btn pri" style="margin-top:22px">See this weekend's watch</span>
+      <span class="btn" style="margin-top:6px;color:var(--soft)">Message the watch office</span>
+    </div></div><div class="cap"><b>Not assigned yet.</b> Members without a slot still get everything else; the screen says what they can do.</div></div>
+</div>
+
+</body>
+</html>

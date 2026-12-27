@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Awaken Prayer Watch · Three concepts</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&family=Instrument+Sans:wght@400;500;600&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Source+Sans+3:wght@400;500;600&family=Archivo:wdth,wght@100..125,400..800&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --board:#EDE8DE; --board-ink:#1E1C19; --board-soft:#5E5850; --rule:#D3CBBD;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html{background:var(--board);color:var(--board-ink)}
+  body{font:16px/1.55 "Instrument Sans",system-ui,sans-serif;padding:56px 48px 96px;max-width:1500px;margin:0 auto}
+  ::selection{background:#C9A45C;color:#0E1A2B}
+  h1{font:500 44px/1.08 Newsreader,serif;letter-spacing:-.02em;max-width:22ch}
+  .lede{margin-top:14px;max-width:68ch;color:var(--board-soft)}
+  .read{margin-top:22px;font:13px/1.6 "IBM Plex Mono",monospace;color:var(--board-soft);border-top:1px solid var(--rule);padding-top:14px;max-width:110ch}
+  section.concept{margin-top:72px;display:grid;grid-template-columns:minmax(300px,1fr) auto;gap:48px;align-items:start;border-top:1px solid var(--rule);padding-top:40px}
+  .copy h2{font:500 34px/1.1 Newsreader,serif;letter-spacing:-.015em}
+  .copy .tag{margin-top:6px;color:var(--board-soft);font-size:15px}
+  .copy p{margin-top:16px;max-width:58ch}
+  .copy dl{margin-top:20px;display:grid;grid-template-columns:120px 1fr;gap:8px 16px;font-size:14.5px}
+  .copy dt{color:var(--board-soft)}
+  .swatches{display:flex;gap:6px;margin-top:22px}
+  .sw{width:52px;height:52px;border-radius:6px;position:relative;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+  .sw span{position:absolute;top:58px;left:0;font:11px "IBM Plex Mono",monospace;color:var(--board-soft);white-space:nowrap}
+  .phones{display:flex;gap:28px}
+  .phone{width:360px;height:760px;border-radius:34px;overflow:hidden;position:relative;box-shadow:0 30px 60px -28px rgba(30,25,15,.45),0 0 0 9px #1B1B1D,0 0 0 10px #3A3A3D}
+  .cap{margin-top:22px;text-align:center;font-size:13px;color:var(--board-soft)}
+  .status{height:28px;display:flex;justify-content:space-between;align-items:center;padding:0 22px;font:500 12px "Instrument Sans",sans-serif}
+  svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .nav{position:absolute;left:0;right:0;bottom:0;height:74px;display:flex;justify-content:space-around;align-items:flex-start;padding-top:10px}
+  .nav div{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11.5px;width:76px}
+  .nav .pill{width:56px;height:30px;border-radius:15px;display:grid;place-items:center}
+  .tnum{font-variant-numeric:tabular-nums}
+  @keyframes v{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+  @keyframes breathe{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(1.06);opacity:.9}}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+
+  /* ---------- A · NIGHT WATCH ---------- */
+  .A{background:#0E1A2B;color:#F3EDE1;font-family:"Instrument Sans",sans-serif}
+  .A .soft{color:#A9B2BF}
+  .A .gold{color:#D8B46A}
+  .A .serif{font-family:Newsreader,serif}
+  .A .hdr{display:flex;justify-content:space-between;align-items:center;padding:14px 20px 0}
+  .A .av{width:36px;height:36px;border-radius:50%;background:#2A3A52;display:grid;place-items:center;font-size:13px;font-weight:600;color:#F3EDE1}
+  .A .now{padding:26px 20px 0}
+  .A .now .when{font-size:13px;color:#A9B2BF}
+  .A .now h3{font:500 30px/1.15 Newsreader,serif;margin-top:6px;letter-spacing:-.01em}
+  .A .live{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;letter-spacing:.02em;color:#D8B46A}
+  .A .live i{width:8px;height:8px;border-radius:50%;background:#D8B46A;animation:pulse 2s ease-in-out infinite}
+  .A .listen{margin-top:18px;display:flex;gap:12px;align-items:center}
+  .A .btn{height:48px;border-radius:24px;padding:0 22px;display:inline-flex;align-items:center;gap:10px;font-weight:600;font-size:15px}
+  .A .btn.pri{background:#D8B46A;color:#0E1A2B}
+  .A .night{margin:30px 20px 0;position:relative}
+  .A .night .bar{display:flex;height:6px;gap:3px}
+  .A .night .bar b{flex:1;border-radius:3px;background:#22324A}
+  .A .night .bar b.done{background:#4A5A72}
+  .A .night .bar b.cur{background:linear-gradient(90deg,#4A5A72 50%,#22324A 50%)}
+  .A .night .lamp{position:absolute;top:-5px;left:62.5%;width:16px;height:16px;border-radius:50%;background:#D8B46A;box-shadow:0 0 0 5px rgba(216,180,106,.18),0 2px 10px rgba(216,180,106,.5)}
+  .A .night .lbl{display:flex;justify-content:space-between;margin-top:10px;font-size:11.5px;color:#7F8A9A}
+  .A .sec{margin:30px 20px 0}
+  .A .sec h4{font:500 17px Newsreader,serif;color:#F3EDE1}
+  .A .row{display:flex;justify-content:space-between;align-items:baseline;padding:13px 0;border-bottom:1px solid #1F2E44;font-size:14.5px}
+  .A .row:last-child{border-bottom:0}
+  .A .mine{color:#D8B46A}
+  .A .focus{margin:26px 20px 0;padding-top:18px;border-top:1px solid #1F2E44}
+  .A .focus p{font:italic 400 17px/1.45 Newsreader,serif;color:#E6DECF;margin-top:6px}
+  .A .nav{background:#0B1523;border-top:1px solid #1A283D;color:#A9B2BF}
+  .A .nav .on{color:#F3EDE1}.A .nav .on .pill{background:#24344C}
+  /* live */
+  .A.liveview{background:radial-gradient(120% 70% at 50% 34%,#16263D 0%,#0E1A2B 62%)}
+  .A .top{display:flex;justify-content:space-between;align-items:center;padding:12px 16px}
+  .A .round{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:#18283E}
+  .A .who{margin-top:24px;display:grid;place-items:center;position:relative;height:230px}
+  .A .ring{position:absolute;width:210px;height:210px;border-radius:50%;border:1.5px solid rgba(216,180,106,.55);animation:breathe 3.2s ease-in-out infinite}
+  .A .ring.r2{width:250px;height:250px;border-color:rgba(216,180,106,.22);animation-delay:.6s}
+  .A .face{width:150px;height:150px;border-radius:50%;background:#2A3A52;display:grid;place-items:center;font:500 46px Newsreader,serif;color:#F3EDE1}
+  .A .name{text-align:center;margin-top:6px}
+  .A .name h3{font:500 27px/1.2 Newsreader,serif}
+  .A .timer{text-align:center;margin-top:16px;font:400 44px/1 Newsreader,serif;letter-spacing:.01em}
+  .A .timer small{display:block;font:12.5px "Instrument Sans",sans-serif;color:#A9B2BF;margin-top:8px;letter-spacing:0}
+  .A .points{margin:24px 20px 0;padding:16px 0 0;border-top:1px solid #1F2E44}
+  .A .points li{list-style:none;display:flex;gap:12px;padding:6px 0;font-size:14.5px;color:#D9D2C4}
+  .A .points li b{font:500 14px Newsreader,serif;color:#D8B46A;width:14px}
+  .A .points li.cur{color:#F3EDE1}
+  .A .dock{position:absolute;left:0;right:0;bottom:0;padding:16px 20px 26px;display:flex;justify-content:space-between;align-items:center;background:linear-gradient(transparent,#0B1523 30%)}
+  .A .dock .ctl{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:11.5px;color:#A9B2BF;width:70px}
+
+  /* ---------- B · BOOK OF HOURS ---------- */
+  .B{background:#F5EFE3;color:#221D17;font-family:"Source Sans 3",sans-serif}
+  .B .soft{color:#6A6157}
+  .B .rub{color:#8E2F22}
+  .B .serif{font-family:"EB Garamond",serif}
+  .B .hdr{display:flex;justify-content:space-between;align-items:flex-end;padding:18px 22px 14px;border-bottom:1px solid #D9CDB8}
+  .B .hdr h2{font:500 30px/1 "EB Garamond",serif;letter-spacing:-.01em}
+  .B .hdr .d{font-size:13px;color:#6A6157;margin-top:6px}
+  .B .av{width:36px;height:36px;border-radius:50%;background:#E4D9C6;display:grid;place-items:center;font-size:13px;font-weight:600}
+  .B .open{padding:20px 22px 18px;border-bottom:1px solid #D9CDB8}
+  .B .open .k{font:italic 400 15px "EB Garamond",serif;color:#8E2F22}
+  .B .open h3{font:500 26px/1.15 "EB Garamond",serif;margin-top:4px}
+  .B .open .line{display:flex;align-items:center;gap:12px;margin-top:12px}
+  .B .open .wave{flex:1;height:18px;display:flex;align-items:center;gap:2px}
+  .B .open .wave i{flex:1;background:#B08D4A;border-radius:1px;height:100%;animation:v 1.2s ease-in-out infinite}
+  .B .btn{height:46px;border-radius:6px;padding:0 18px;display:inline-flex;align-items:center;gap:9px;font-weight:600;font-size:15px}
+  .B .btn.pri{background:#221D17;color:#F5EFE3}
+  .B .order{padding:8px 22px 0}
+  .B .order .o{display:grid;grid-template-columns:44px 1fr auto;align-items:baseline;padding:11px 0;border-bottom:1px solid #E5DACA;font-size:15px}
+  .B .order .h{font:500 17px "EB Garamond",serif;color:#8E2F22}
+  .B .order .o.mine{background:linear-gradient(90deg,transparent,rgba(176,141,74,.14) 30%,transparent);}
+  .B .order .o .s{font-size:13px;color:#6A6157}
+  .B .order .watch{font:italic 15px "EB Garamond",serif;color:#6A6157;padding:16px 0 4px}
+  .B .nav{background:#EFE7D8;border-top:1px solid #D9CDB8;color:#6A6157;font-family:"Source Sans 3",sans-serif}
+  .B .nav .on{color:#221D17}.B .nav .on .pill{background:#E2D5BF}
+  .B .page{padding:14px 26px 0}
+  .B .page .k{font:italic 16px "EB Garamond",serif;color:#8E2F22}
+  .B .page h3{font:500 34px/1.08 "EB Garamond",serif;margin-top:2px;letter-spacing:-.01em}
+  .B .page .meta{display:flex;gap:16px;font-size:13.5px;color:#6A6157;margin-top:10px;align-items:center}
+  .B .page .wave{height:44px;display:flex;align-items:center;gap:3px;margin-top:18px}
+  .B .page .wave i{flex:1;height:100%;background:#B08D4A;border-radius:2px;animation:v 1.3s ease-in-out infinite}
+  .B .page .t{font:500 15px "Source Sans 3",sans-serif;color:#221D17}
+  .B .pp{margin-top:22px;border-top:1px solid #D9CDB8;padding-top:14px}
+  .B .pp p{font:400 18.5px/1.5 "EB Garamond",serif;margin-bottom:12px;color:#3A332B}
+  .B .pp p:first-letter{font-size:1.5em;color:#8E2F22;font-weight:500}
+  .B .pp p.cur{color:#221D17}
+  .B .pp .ref{font:italic 15px "EB Garamond",serif;color:#6A6157}
+  .B .foot{position:absolute;left:0;right:0;bottom:0;padding:14px 22px 24px;border-top:1px solid #D9CDB8;background:#F5EFE3;display:flex;gap:10px;align-items:center}
+  .B .ghost{height:46px;border-radius:6px;padding:0 16px;display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:15px;box-shadow:inset 0 0 0 1px #CBBDA5}
+
+  /* ---------- C · SIGNAL ---------- */
+  .C{background:#141618;color:#EEE9DF;font-family:Archivo,sans-serif;font-stretch:100%}
+  .C .soft{color:#9A9890}
+  .C .mono{font-family:"IBM Plex Mono",monospace}
+  .C .hdr{display:flex;justify-content:space-between;align-items:center;padding:14px 18px 0}
+  .C .hdr h2{font:800 22px/1 Archivo,sans-serif;font-stretch:125%;letter-spacing:.01em;text-transform:uppercase}
+  .C .av{width:36px;height:36px;border-radius:8px;background:#262A2E;display:grid;place-items:center;font-size:13px;font-weight:700}
+  .C .air{margin:20px 18px 0;background:#1D2023;border-radius:10px;padding:16px}
+  .C .air .row1{display:flex;justify-content:space-between;align-items:center}
+  .C .onair{display:inline-flex;gap:8px;align-items:center;font:700 12px Archivo,sans-serif;font-stretch:125%;letter-spacing:.08em;color:#E2643F}
+  .C .onair i{width:9px;height:9px;border-radius:2px;background:#E2643F;animation:pulse 1.6s infinite}
+  .C .air h3{font:700 24px/1.12 Archivo,sans-serif;font-stretch:112%;margin-top:12px}
+  .C .scope{height:54px;margin-top:14px;display:flex;align-items:center;gap:2px}
+  .C .scope i{flex:1;height:100%;background:#D4AF5A;border-radius:1px;animation:v 1s ease-in-out infinite}
+  .C .btn{height:48px;border-radius:8px;padding:0 18px;display:inline-flex;align-items:center;gap:9px;font-weight:700;font-size:15px}
+  .C .btn.pri{background:#D4AF5A;color:#141618}
+  .C .rundown{margin:22px 18px 0}
+  .C .rundown h4{font:700 12px Archivo,sans-serif;font-stretch:125%;letter-spacing:.1em;color:#9A9890;text-transform:uppercase}
+  .C .rd{display:grid;grid-template-columns:64px 1fr auto;padding:12px 0;border-bottom:1px solid #25292D;font-size:14.5px;align-items:center}
+  .C .rd .tm{font:500 13px "IBM Plex Mono",monospace;color:#9A9890}
+  .C .rd.mine .tm,.C .rd.mine b{color:#D4AF5A}
+  .C .strip{margin:18px 18px 0;display:flex;gap:2px;height:22px}
+  .C .strip i{flex:1;background:#2A2E33}
+  .C .strip i.d{background:#55595F}.C .strip i.c{background:#E2643F}.C .strip i.m{background:#D4AF5A}
+  .C .nav{background:#101214;border-top:1px solid #23272B;color:#9A9890;font-family:Archivo,sans-serif}
+  .C .nav .on{color:#EEE9DF}.C .nav .on .pill{background:#262A2E;border-radius:8px}
+  .C .bigscope{height:120px;margin:26px 0 0;display:flex;align-items:center;gap:3px;padding:0 18px}
+  .C .bigscope i{flex:1;height:100%;background:#D4AF5A;border-radius:1px;animation:v 1.1s ease-in-out infinite}
+  .C .clock{font:500 64px/1 "IBM Plex Mono",monospace;letter-spacing:-.03em;padding:0 18px;margin-top:18px}
+  .C .clock small{font:500 15px "IBM Plex Mono",monospace;color:#9A9890;letter-spacing:0}
+  .C .who{display:flex;gap:12px;align-items:center;padding:22px 18px 0}
+  .C .who .face{width:52px;height:52px;border-radius:10px;background:#2B3036;display:grid;place-items:center;font-weight:700;font-size:18px}
+  .C .who h3{font:700 21px/1.1 Archivo,sans-serif;font-stretch:112%}
+  .C .pts{margin:20px 18px 0;border-top:1px solid #25292D}
+  .C .pts div{display:grid;grid-template-columns:30px 1fr;padding:10px 0;border-bottom:1px solid #25292D;font-size:14.5px}
+  .C .pts div span{font:500 13px "IBM Plex Mono",monospace;color:#9A9890}
+  .C .pts div.cur{color:#EEE9DF}.C .pts div.cur span{color:#D4AF5A}
+  .C .ctlbar{position:absolute;left:18px;right:18px;bottom:24px;display:flex;gap:10px}
+  .C .ctlbar .k{flex:1;height:56px;border-radius:10px;background:#1F2226;display:grid;place-items:center;font-size:12px;color:#C9C6BE;gap:2px;padding-top:6px}
+
+  /* ---------- recommendation & system ---------- */
+  .rec{margin-top:80px;border-top:2px solid var(--board-ink);padding-top:34px;display:grid;grid-template-columns:1fr 1fr;gap:56px}
+  .rec h2{font:500 36px/1.1 Newsreader,serif;letter-spacing:-.015em}
+  .rec p{margin-top:14px;max-width:62ch}
+  .tok{width:100%;border-collapse:collapse;font-size:14px;margin-top:6px}
+  .tok td{padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
+  .tok td:first-child{font-family:"IBM Plex Mono",monospace;font-size:12.5px;color:var(--board-soft);width:44%}
+  .chip{display:inline-block;width:16px;height:16px;border-radius:4px;vertical-align:-3px;margin-right:8px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+  h3.k{font:600 15px "Instrument Sans",sans-serif;margin-top:28px}
+  .note{margin-top:28px;font-size:14px;color:var(--board-soft);max-width:70ch}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/></symbol>
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3 0-3-1-5.5 1-8.5Z"/></symbol>
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2V5Z"/><path d="M4 20a2 2 0 0 0 2 1h13v-3"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4V5Z"/></symbol>
+  <symbol id="i-head" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11m0-6.5a1.5 1.5 0 0 1 3 0V11m0-5a1.5 1.5 0 0 1 3 0v7c0 4-2.5 8-7 8-3 0-4.5-1.5-6-4l-2-3.5a1.5 1.5 0 0 1 2.6-1.5L8 13"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M12 3v12M7 8l5-5 5 5M5 14v6h14v-6"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Z"/><path d="M10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.5-7.5-10A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7.5 3c0 5.5-7.5 10-7.5 10Z"/></symbol>
+</svg>
+
+<h1>Awaken Prayer Watch: three directions</h1>
+<p class="lede">Each concept shows the two screens that decide the app: Today (Home) and the live prayer screen. The same content runs through all three, so you are comparing the feeling, not the data. Pick one, or tell me what to take from another, and I will design every screen in that direction before any code.</p>
+<p class="read">APP READ: devotional community and learning app for church members of every age, calm and reverent, premium without luxury. Android first-class (Flutter), iOS none. Posture: one brand look, standard Android navigation underneath.<br>DIALS: expression 6 · motion 4 · density 3. Content is branded; the bottom bar, back and system sheets stay native.</p>
+
+<!-- ======================= A ======================= -->
+<section class="concept">
+  <div class="copy">
+    <h2>A · Night Watch</h2>
+    <div class="tag">The weekend as one long night, kept hour by hour.</div>
+    <p>Built on what is uniquely true about a prayer watch: it happens through the night, in the four watches people have kept for centuries (evening, midnight, cockcrow, morning). Midnight navy is the room, warm ivory is the text, and muted gold is used for one thing only: the lamp. Wherever the gold is, someone is praying right now.</p>
+    <p>Home opens on the person praying this minute, then a single line of the night with the lamp moving along it. The live screen is quiet: a face, a ring that breathes with their voice, a slow serif timer, and the prayer points below.</p>
+    <dl>
+      <dt>Signature</dt><dd>The lamp on the line of the night (Home) and the breathing voice ring (Live)</dd>
+      <dt>Type</dt><dd>Newsreader (display, timer) + Instrument Sans (interface)</dd>
+      <dt>Theme</dt><dd>Dark by default for the watch; an ivory light theme for daytime reading (Academy, Messages)</dd>
+      <dt>Feels like</dt><dd>Keeping vigil in a dim sanctuary</dd>
+    </dl>
+    <div class="swatches">
+      <div class="sw" style="background:#0E1A2B"><span>#0E1A2B</span></div>
+      <div class="sw" style="background:#18283E"><span>#18283E</span></div>
+      <div class="sw" style="background:#F3EDE1"><span>#F3EDE1</span></div>
+      <div class="sw" style="background:#D8B46A"><span>#D8B46A</span></div>
+      <div class="sw" style="background:#8FA89A"><span>#8FA89A</span></div>
+    </div>
+  </div>
+  <div class="phones">
+    <div>
+      <div class="phone A">
+        <div class="status"><span class="tnum">02:38</span><span>● ▲ 82%</span></div>
+        <div class="hdr"><span class="soft" style="font-size:14px">Saturday night · third watch</span><div class="av">TI</div></div>
+        <div class="now">
+          <span class="live"><i></i>PRAYING NOW · 37 listening</span>
+          <h3>Ndapewa Shikongo is praying for the families of our city</h3>
+          <div class="when" style="margin-top:8px">02:00 to 03:00 · 22 minutes left</div>
+          <div class="listen"><span class="btn pri"><svg class="i"><use href="#i-head"/></svg>Listen in</span><span class="soft" style="font-size:14px">Next: Johannes N.</span></div>
+        </div>
+        <div class="night">
+          <div class="bar"><b class="done"></b><b class="done"></b><b class="cur"></b><b></b></div>
+          <div class="lamp"></div>
+          <div class="lbl"><span>Evening</span><span>Midnight</span><span>Cockcrow</span><span>Morning</span></div>
+        </div>
+        <div class="sec">
+          <h4>Your watch</h4>
+          <div class="row mine"><span>Sunday 04:00 to 05:00</span><span class="tnum">in 25 h</span></div>
+          <div class="row"><span>Foundations of Prayer · class 3</span><span class="soft">Tue 19:00</span></div>
+        </div>
+        <div class="focus">
+          <span class="soft" style="font-size:13px">Tonight's focus</span>
+          <p>"Watch and pray, that ye enter not into temptation." Matthew 26:41</p>
+        </div>
+        <div class="nav">
+          <div class="on"><span class="pill"><svg class="i"><use href="#i-home"/></svg></span>Today</div>
+          <div><span class="pill"><svg class="i"><use href="#i-flame"/></svg></span>Watch</div>
+          <div><span class="pill"><svg class="i"><use href="#i-book"/></svg></span>Academy</div>
+          <div><span class="pill"><svg class="i"><use href="#i-chat"/></svg></span>Messages</div>
+        </div>
+      </div>
+      <div class="cap">Today</div>
+    </div>
+    <div>
+      <div class="phone A liveview">
+        <div class="status"><span class="tnum">02:38</span><span>● ▲ 82%</span></div>
+        <div class="top"><span class="round"><svg class="i"><use href="#i-down"/></svg></span><span class="live"><i></i>LIVE · 37 listening</span><span class="round"><svg class="i"><use href="#i-share"/></svg></span></div>
+        <div class="who"><div class="ring r2"></div><div class="ring"></div><div class="face">NS</div></div>
+        <div class="name"><h3>Ndapewa Shikongo</h3><div class="soft" style="font-size:13.5px;margin-top:4px">Third watch · 02:00 to 03:00</div></div>
+        <div class="timer tnum">38:12<small>praying · 22 min left in this hour</small></div>
+        <ul class="points">
+          <li><b>i</b>Peace in homes across the city</li>
+          <li class="cur"><b>ii</b>Young people finishing school this year</li>
+          <li><b>iii</b>The sick in our congregation</li>
+        </ul>
+        <div class="dock">
+          <div class="ctl"><span class="round"><svg class="i"><use href="#i-heart"/></svg></span>Amen</div>
+          <div class="ctl"><span class="round" style="width:64px;height:64px;background:#D8B46A;color:#0E1A2B"><svg class="i" style="width:26px;height:26px"><use href="#i-head"/></svg></span>Listening</div>
+          <div class="ctl"><span class="round"><svg class="i"><use href="#i-hand"/></svg></span>Ask to join</div>
+        </div>
+      </div>
+      <div class="cap">Live prayer (listener)</div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= B ======================= -->
+<section class="concept">
+  <div class="copy">
+    <h2>B · Book of Hours</h2>
+    <div class="tag">The watch set like a printed order of prayer.</div>
+    <p>A light, paper-warm direction drawn from devotional books: ivory pages, charcoal ink, and a deep red used the way old prayer books used red ink, for the hour and the heading. Gold appears as a thin line under the voice. It reads more than it shines.</p>
+    <p>Home is the order of the watch: each hour listed with its name, the way a service sheet lists its parts. The live screen is a page you read while listening, with prayer points set large and the waveform as a single gold line under the name. It suits older members best and is the calmest to read at length.</p>
+    <dl>
+      <dt>Signature</dt><dd>Red rubric hours and drop initials on prayer points</dd>
+      <dt>Type</dt><dd>EB Garamond (display, prayer text) + Source Sans 3 (interface)</dd>
+      <dt>Theme</dt><dd>Light by default; a dark "candlelight" theme for the night hours</dd>
+      <dt>Feels like</dt><dd>A well-made devotional book</dd>
+    </dl>
+    <div class="swatches">
+      <div class="sw" style="background:#F5EFE3"><span>#F5EFE3</span></div>
+      <div class="sw" style="background:#221D17"><span>#221D17</span></div>
+      <div class="sw" style="background:#8E2F22"><span>#8E2F22</span></div>
+      <div class="sw" style="background:#B08D4A"><span>#B08D4A</span></div>
+      <div class="sw" style="background:#1D2B44"><span>#1D2B44</span></div>
+    </div>
+  </div>
+  <div class="phones">
+    <div>
+      <div class="phone B">
+        <div class="status"><span class="tnum">02:38</span><span>● ▲ 82%</span></div>
+        <div class="hdr"><div><h2>The Weekend Watch</h2><div class="d">Friday 18:00 to Sunday 06:00</div></div><div class="av">TI</div></div>
+        <div class="open">
+          <div class="k">Now praying</div>
+          <h3>Ndapewa Shikongo</h3>
+          <div class="line"><span class="btn pri"><svg class="i"><use href="#i-head"/></svg>Listen</span><div class="wave"><i></i><i style="animation-delay:-.2s"></i><i style="animation-delay:-.5s"></i><i style="animation-delay:-.1s"></i><i style="animation-delay:-.7s"></i><i style="animation-delay:-.3s"></i><i style="animation-delay:-.9s"></i><i style="animation-delay:-.4s"></i><i style="animation-delay:-.6s"></i><i style="animation-delay:-.15s"></i><i style="animation-delay:-.8s"></i><i style="animation-delay:-.35s"></i></div><span class="soft tnum" style="font-size:13px">37</span></div>
+        </div>
+        <div class="order">
+          <div class="watch">The third watch</div>
+          <div class="o"><span class="h">i</span><span>Martha Amutenya</span><span class="s tnum">00:00</span></div>
+          <div class="o"><span class="h">ii</span><span>Tangeni Iipinge</span><span class="s tnum">01:00</span></div>
+          <div class="o"><span class="h">iii</span><span><b style="font-weight:600">Ndapewa Shikongo</b> · <span class="rub">now</span></span><span class="s tnum">02:00</span></div>
+          <div class="watch">The fourth watch</div>
+          <div class="o"><span class="h">i</span><span>Johannes Nghipandulwa</span><span class="s tnum">03:00</span></div>
+          <div class="o mine"><span class="h">ii</span><span><b style="font-weight:600">You</b> · Sunday</span><span class="s tnum">04:00</span></div>
+        </div>
+        <div class="nav">
+          <div class="on"><span class="pill"><svg class="i"><use href="#i-home"/></svg></span>Today</div>
+          <div><span class="pill"><svg class="i"><use href="#i-flame"/></svg></span>Watch</div>
+          <div><span class="pill"><svg class="i"><use href="#i-book"/></svg></span>Academy</div>
+          <div><span class="pill"><svg class="i"><use href="#i-chat"/></svg></span>Messages</div>
+        </div>
+      </div>
+      <div class="cap">Today</div>
+    </div>
+    <div>
+      <div class="phone B">
+        <div class="status"><span class="tnum">02:38</span><span>● ▲ 82%</span></div>
+        <div class="hdr" style="align-items:center;border:0;padding-bottom:0"><svg class="i"><use href="#i-down"/></svg><span class="rub" style="font-weight:600;font-size:13px;letter-spacing:.04em">LIVE · 37 LISTENING</span><svg class="i"><use href="#i-share"/></svg></div>
+        <div class="page">
+          <div class="k">The third watch, third hour</div>
+          <h3>Ndapewa Shikongo</h3>
+          <div class="meta"><span class="t tnum">38:12</span><span>22 minutes left</span></div>
+          <div class="wave"><i></i><i style="animation-delay:-.2s"></i><i style="animation-delay:-.5s"></i><i style="animation-delay:-.1s"></i><i style="animation-delay:-.7s"></i><i style="animation-delay:-.3s"></i><i style="animation-delay:-.9s"></i><i style="animation-delay:-.4s"></i><i style="animation-delay:-.6s"></i><i style="animation-delay:-.15s"></i><i style="animation-delay:-.8s"></i><i style="animation-delay:-.35s"></i><i style="animation-delay:-.25s"></i><i style="animation-delay:-.55s"></i><i style="animation-delay:-.05s"></i><i style="animation-delay:-.65s"></i><i style="animation-delay:-.45s"></i><i style="animation-delay:-.75s"></i><i style="animation-delay:-.12s"></i><i style="animation-delay:-.32s"></i><i style="animation-delay:-.52s"></i><i style="animation-delay:-.72s"></i></div>
+          <div class="pp">
+            <p>Peace in homes across the city.</p>
+            <p class="cur">Young people finishing school this year, that they would be kept.</p>
+            <p>The sick in our congregation.</p>
+            <div class="ref">Matthew 26:41</div>
+          </div>
+        </div>
+        <div class="foot"><span class="btn pri" style="flex:1;justify-content:center"><svg class="i"><use href="#i-head"/></svg>Listening</span><span class="ghost"><svg class="i"><use href="#i-hand"/></svg>Join</span><span class="ghost"><svg class="i"><use href="#i-heart"/></svg></span></div>
+      </div>
+      <div class="cap">Live prayer (listener)</div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= C ======================= -->
+<section class="concept">
+  <div class="copy">
+    <h2>C · Signal</h2>
+    <div class="tag">A church on the air, all weekend.</div>
+    <p>Treats the watch as a live broadcast the church owns, in keeping with your radio and TV work. Charcoal and ivory, a wide confident typeface, and times set in a measuring monospace. Gold is the signal; a warm on-air red marks who is live.</p>
+    <p>Home is a rundown: who is on now, a strip of the whole weekend in hour blocks, and what is next. The live screen is dominated by the voice itself, a wide waveform with a large running clock. It is the most energetic of the three and the most "media".</p>
+    <dl>
+      <dt>Signature</dt><dd>The full-width live waveform and the 36-hour strip</dd>
+      <dt>Type</dt><dd>Archivo, wide cut (display) + IBM Plex Mono (times, counts)</dd>
+      <dt>Theme</dt><dd>Dark by default; a light "studio daylight" theme</dd>
+      <dt>Feels like</dt><dd>The church's own radio station</dd>
+    </dl>
+    <div class="swatches">
+      <div class="sw" style="background:#141618"><span>#141618</span></div>
+      <div class="sw" style="background:#1D2023"><span>#1D2023</span></div>
+      <div class="sw" style="background:#EEE9DF"><span>#EEE9DF</span></div>
+      <div class="sw" style="background:#D4AF5A"><span>#D4AF5A</span></div>
+      <div class="sw" style="background:#E2643F"><span>#E2643F</span></div>
+    </div>
+  </div>
+  <div class="phones">
+    <div>
+      <div class="phone C">
+        <div class="status"><span class="tnum">02:38</span><span>● ▲ 82%</span></div>
+        <div class="hdr"><h2>Weekend Watch</h2><div class="av">TI</div></div>
+        <div class="air">
+          <div class="row1"><span class="onair"><i></i>ON AIR</span><span class="mono soft" style="font-size:13px">37 listening</span></div>
+          <h3>Ndapewa Shikongo</h3>
+          <div class="soft" style="font-size:13.5px;margin-top:4px">For the families of our city · until 03:00</div>
+          <div class="scope"><i></i><i style="animation-delay:-.2s"></i><i style="animation-delay:-.5s"></i><i style="animation-delay:-.1s"></i><i style="animation-delay:-.7s"></i><i style="animation-delay:-.3s"></i><i style="animation-delay:-.9s"></i><i style="animation-delay:-.4s"></i><i style="animation-delay:-.6s"></i><i style="animation-delay:-.15s"></i><i style="animation-delay:-.8s"></i><i style="animation-delay:-.35s"></i><i style="animation-delay:-.25s"></i><i style="animation-delay:-.55s"></i><i style="animation-delay:-.05s"></i><i style="animation-delay:-.65s"></i><i style="animation-delay:-.45s"></i><i style="animation-delay:-.75s"></i><i style="animation-delay:-.12s"></i><i style="animation-delay:-.32s"></i><i style="animation-delay:-.52s"></i><i style="animation-delay:-.72s"></i><i style="animation-delay:-.42s"></i><i style="animation-delay:-.62s"></i></div>
+          <div style="margin-top:14px"><span class="btn pri"><svg class="i"><use href="#i-head"/></svg>Tune in</span></div>
+        </div>
+        <div class="strip"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="c"></i><i></i><i></i><i class="m"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="mono soft" style="font-size:11px;margin:6px 18px 0;display:flex;justify-content:space-between"><span>FRI 18</span><span>SAT 06</span><span>SAT 18</span><span>SUN 06</span></div>
+        <div class="rundown">
+          <h4 style="margin-top:6px">Next up</h4>
+          <div class="rd"><span class="tm">03:00</span><span>Johannes Nghipandulwa</span><span class="soft" style="font-size:13px">Sat</span></div>
+          <div class="rd mine"><span class="tm">04:00</span><b style="font-weight:700">You</b><span class="mono" style="font-size:13px;color:#D4AF5A">SUN</span></div>
+          <div class="rd"><span class="tm">19:00</span><span>Academy · Foundations of Prayer 3</span><span class="soft" style="font-size:13px">Tue</span></div>
+        </div>
+        <div class="nav">
+          <div class="on"><span class="pill"><svg class="i"><use href="#i-home"/></svg></span>Today</div>
+          <div><span class="pill"><svg class="i"><use href="#i-flame"/></svg></span>Watch</div>
+          <div><span class="pill"><svg class="i"><use href="#i-book"/></svg></span>Academy</div>
+          <div><span class="pill"><svg class="i"><use href="#i-chat"/></svg></span>Messages</div>
+        </div>
+      </div>
+      <div class="cap">Today</div>
+    </div>
+    <div>
+      <div class="phone C">
+        <div class="status"><span class="tnum">02:38</span><span>● ▲ 82%</span></div>
+        <div class="hdr"><svg class="i"><use href="#i-down"/></svg><span class="onair"><i></i>ON AIR · 37</span><svg class="i"><use href="#i-share"/></svg></div>
+        <div class="who"><div class="face">NS</div><div><h3>Ndapewa Shikongo</h3><div class="soft" style="font-size:13.5px;margin-top:3px">Third watch · 02:00 to 03:00</div></div></div>
+        <div class="bigscope"><i></i><i style="animation-delay:-.2s"></i><i style="animation-delay:-.5s"></i><i style="animation-delay:-.1s"></i><i style="animation-delay:-.7s"></i><i style="animation-delay:-.3s"></i><i style="animation-delay:-.9s"></i><i style="animation-delay:-.4s"></i><i style="animation-delay:-.6s"></i><i style="animation-delay:-.15s"></i><i style="animation-delay:-.8s"></i><i style="animation-delay:-.35s"></i><i style="animation-delay:-.25s"></i><i style="animation-delay:-.55s"></i><i style="animation-delay:-.05s"></i><i style="animation-delay:-.65s"></i><i style="animation-delay:-.45s"></i><i style="animation-delay:-.75s"></i><i style="animation-delay:-.12s"></i><i style="animation-delay:-.32s"></i><i style="animation-delay:-.52s"></i><i style="animation-delay:-.72s"></i><i style="animation-delay:-.42s"></i><i style="animation-delay:-.62s"></i><i style="animation-delay:-.22s"></i><i style="animation-delay:-.82s"></i><i style="animation-delay:-.02s"></i><i style="animation-delay:-.38s"></i></div>
+        <div class="clock tnum">38:12 <small>/ 60:00</small></div>
+        <div class="pts">
+          <div><span>01</span>Peace in homes across the city</div>
+          <div class="cur"><span>02</span>Young people finishing school this year</div>
+          <div><span>03</span>The sick in our congregation</div>
+        </div>
+        <div class="ctlbar">
+          <div class="k"><svg class="i"><use href="#i-heart"/></svg>Amen</div>
+          <div class="k" style="background:#D4AF5A;color:#141618;font-weight:700"><svg class="i"><use href="#i-head"/></svg>Listening</div>
+          <div class="k"><svg class="i"><use href="#i-hand"/></svg>Join</div>
+        </div>
+      </div>
+      <div class="cap">Live prayer (listener)</div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= RECOMMENDATION ======================= -->
+<section class="rec">
+  <div>
+    <h2>Recommended: A · Night Watch</h2>
+    <p>It is the only concept whose structure comes from the thing itself. A prayer watch is kept through the night, and members open this app at 02:00 in a dark room, so a dark navy world with one warm light is both the most meaningful choice and the kindest to the eyes. The four watches give the schedule a shape that a plain list of hours does not, and the "lamp" gives the gold a single job, which keeps it from turning into decoration.</p>
+    <p>From B I would keep the ivory light theme for reading-heavy screens (Academy lessons, Messages) so long text never sits on navy. From C I would keep tabular numerals for every time and count. Nothing else crosses over: one direction, one system.</p>
+    <p>Where B would be the better pick: if most of your members are older and pray mainly in the daytime. Tell me and I will develop B instead.</p>
+  </div>
+  <div>
+    <h3 class="k" style="margin-top:0">Night Watch tokens (dark / light)</h3>
+    <table class="tok">
+      <tr><td>background</td><td><span class="chip" style="background:#0E1A2B"></span>#0E1A2B &nbsp;/&nbsp; <span class="chip" style="background:#F6F1E7"></span>#F6F1E7</td></tr>
+      <tr><td>surface</td><td><span class="chip" style="background:#18283E"></span>#18283E &nbsp;/&nbsp; <span class="chip" style="background:#EDE6D8"></span>#EDE6D8</td></tr>
+      <tr><td>text-primary</td><td><span class="chip" style="background:#F3EDE1"></span>#F3EDE1 &nbsp;/&nbsp; <span class="chip" style="background:#14202F"></span>#14202F</td></tr>
+      <tr><td>text-secondary</td><td><span class="chip" style="background:#A9B2BF"></span>#A9B2BF &nbsp;/&nbsp; <span class="chip" style="background:#5A6372"></span>#5A6372</td></tr>
+      <tr><td>lamp (accent, live only)</td><td><span class="chip" style="background:#D8B46A"></span>#D8B46A &nbsp;/&nbsp; <span class="chip" style="background:#8A6A28"></span>#8A6A28</td></tr>
+      <tr><td>yours (your slot, done)</td><td><span class="chip" style="background:#8FA89A"></span>#8FA89A &nbsp;/&nbsp; <span class="chip" style="background:#4D6B5C"></span>#4D6B5C</td></tr>
+      <tr><td>hairline</td><td><span class="chip" style="background:#1F2E44"></span>#1F2E44 &nbsp;/&nbsp; <span class="chip" style="background:#DCD3C3"></span>#DCD3C3</td></tr>
+      <tr><td>danger (end, leave)</td><td><span class="chip" style="background:#E07A5F"></span>#E07A5F &nbsp;/&nbsp; <span class="chip" style="background:#A63D2A"></span>#A63D2A</td></tr>
+    </table>
+    <h3 class="k">Type scale (Newsreader / Instrument Sans)</h3>
+    <table class="tok">
+      <tr><td>display · Newsreader 500</td><td>44 / timer only</td></tr>
+      <tr><td>title · Newsreader 500</td><td>28 (screen), 22 (section)</td></tr>
+      <tr><td>body · Instrument Sans 400</td><td>16, line 1.5, scales freely</td></tr>
+      <tr><td>label · Instrument Sans 600</td><td>14 / 12.5, capped at 1.3x on chrome</td></tr>
+    </table>
+    <h3 class="k">Shape and space</h3>
+    <table class="tok">
+      <tr><td>spacing</td><td>4 · 8 · 12 · 16 · 20 · 24 · 32 · 48; screen edge 20</td></tr>
+      <tr><td>radius</td><td>8 inputs · 12 sheets and media · full for buttons and faces</td></tr>
+      <tr><td>elevation</td><td>two levels; dark mode lifts by surface tone, not shadow</td></tr>
+      <tr><td>targets</td><td>48 dp minimum, primary actions 56 to 64 dp</td></tr>
+    </table>
+  </div>
+</section>
+<p class="note">These are static concept frames. Motion is suggested (the lamp, the breathing ring and the waveforms move gently and stop when the phone asks for reduced motion). The full breakdown of every screen, navigation, motion rules and the technical plan is in design-proposal.md next to this file.</p>
+
+</body>
+</html>
