@@ -13,6 +13,7 @@ import { welcomeRoutes } from './routes/welcome.js';
 import { reachRoutes } from './routes/reach.js';
 import { reachHubRoutes } from './routes/reach_hub.js';
 import { reachMoreRoutes } from './routes/reach_more.js';
+import { pwRoutes } from './routes/pw.js';
 import { startReachSweeps } from './reach/sweeps.js';
 import { attachLiveIngest } from './live_ingest.js';
 import { pool } from './db/pool.js';
@@ -52,6 +53,7 @@ await app.register(welcomeRoutes);
 await app.register(reachRoutes);
 await app.register(reachHubRoutes);
 await app.register(reachMoreRoutes);
+await app.register(pwRoutes);
 
 app.get('/health', async () => {
   await pool.query('select 1');

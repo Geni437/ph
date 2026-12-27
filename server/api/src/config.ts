@@ -42,6 +42,13 @@ export const config = {
   // Remote live ingest (wss://<api host>/api/live/ingest/<key>) republishes to
   // the relay on this same box. Defaults to the local RTMP port.
   liveRtmpLocal: process.env.LIVE_RTMP_LOCAL ?? 'rtmp://127.0.0.1:1935',
+  // Awaken Prayer Watch: members sign in with Supabase; the API verifies their
+  // access tokens (JWKS, else a cached /auth/v1/user check) and reads slots
+  // through Supabase REST with the member's own token.
+  supabaseUrl: process.env.SUPABASE_URL?.replace(/\/$/, ''),
+  supabaseAnonKey: process.env.SUPABASE_ANON_KEY,
+  // Test mode only: accept HS256 tokens signed with this secret.
+  pwTestJwtSecret: process.env.NODE_ENV === 'test' ? process.env.PW_TEST_JWT_SECRET : undefined,
 };
 
 // start-api.bat ships with the placeholder uncommented so a copied-unedited
