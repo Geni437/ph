@@ -84,6 +84,11 @@ final List<DesktopNavItem> desktopNavItems = [
     route: AdminRoutes.prayer,
   ),
   const DesktopNavItem(
+    label: 'Prayer Watch',
+    icon: Icons.nights_stay_outlined,
+    route: AdminRoutes.prayerWatch,
+  ),
+  const DesktopNavItem(
     label: 'Events',
     icon: Icons.event_outlined,
     route: AdminRoutes.events,

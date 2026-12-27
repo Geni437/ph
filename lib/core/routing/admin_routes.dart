@@ -52,6 +52,9 @@ abstract final class AdminRoutes {
   /// Community → Prayer requests.
   static const String prayer = '/prayer';
 
+  /// Community → Prayer Watch (weekend watches and their hours).
+  static const String prayerWatch = '/prayer-watch';
+
   /// Community → Events.
   static const String events = '/events';
   static const String testimonies = '/testimonies';

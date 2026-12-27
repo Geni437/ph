@@ -19,6 +19,7 @@ import '../modules/giving/giving_desktop_screen.dart';
 import '../modules/guide/programme_guide.dart';
 import '../modules/live_tv/live_tv_desktop_screen.dart';
 import '../modules/prayer/prayer_desktop_screen.dart';
+import '../modules/prayer_watch/prayer_watch_screen.dart';
 import '../modules/producer/studio_desktop_screen.dart';
 import '../modules/prophetic_seed/prophetic_seed_desktop_screen.dart';
 import '../modules/radio/radio_desktop_screen.dart';
@@ -90,6 +91,7 @@ GoRouter desktopAdminRouter(Ref ref) {
         desktopPage(AdminRoutes.giving, const GivingDesktopScreen()),
         desktopPage(AdminRoutes.propheticSeed, const PropheticSeedDesktopScreen()),
         desktopPage(AdminRoutes.prayer, const PrayerDesktopScreen()),
+        desktopPage(AdminRoutes.prayerWatch, const PrayerWatchScreen()),
         desktopPage(AdminRoutes.events, const EventsDesktopScreen()),
         desktopPage(AdminRoutes.testimonies, const TestimoniesDesktopScreen()),
         desktopPage(AdminRoutes.reports, const ReportsDesktopScreen()),
