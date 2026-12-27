@@ -23,6 +23,9 @@ export const config = {
   // directly and embedding a secret in a distributed app doesn't protect
   // anything anyway.
   apiAuthToken: process.env.API_AUTH_TOKEN,
+  // Awaken Reach phones' own key for /api/reach/* (registrations, church
+  // texts, opt-outs). Unset: those routes answer 503.
+  reachApiToken: process.env.REACH_API_TOKEN,
   // The TV service's status port, which works out the playlist plan.
   tvStatusUrl: process.env.TV_STATUS_URL ?? 'http://127.0.0.1:8004',
   maxUploadBytes: Number(process.env.MAX_UPLOAD_BYTES ?? 5 * 1024 * 1024 * 1024), // 5GB
