@@ -69,12 +69,10 @@ export function textsDue(
   for (const r of [...regs].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())) {
     const age = now.getTime() - r.createdAt.getTime();
     if ((r.kind === 'partner' || r.welcomeOk) && age >= 0 && age <= WELCOME_MAX_AGE_MS) {
-      add({
-        key: `welcome:${r.id}`,
-        kind: r.kind === 'partner' ? 'welcome_partner' : 'welcome_visitor',
-        e164: r.e164,
-        name: r.name,
-      });
+      // Once per number and kind: someone who scans again next week is
+      // not welcomed twice (a visitor who later partners is thanked once).
+      const kind = r.kind === 'partner' ? 'welcome_partner' : 'welcome_visitor';
+      add({ key: `${kind}:${r.e164}`, kind, e164: r.e164, name: r.name });
     }
     if (newest.get(r.e164) !== r || r.kind !== 'visitor') continue;
     const since = dayNumber(date) - dayNumber(localDate(r.createdAt));

@@ -115,13 +115,14 @@ export async function reachRoutes(app: FastifyInstance) {
     const keys = Array.isArray(request.body?.keys)
       ? request.body.keys.filter((k): k is string => typeof k === 'string' && k.length > 0 && k.length <= 200)
       : [];
-    if (keys.length) {
-      await pool.query(
-        'insert into reach_texts_sent (key) select unnest($1::text[]) on conflict do nothing',
-        [keys],
-      );
-    }
-    return reply.code(204).send();
+    // Only the keys this call claimed: a second phone asking for the same
+    // key gets nothing back and must not send.
+    if (!keys.length) return { claimed: [] };
+    const { rows } = await pool.query<{ key: string }>(
+      'insert into reach_texts_sent (key) select unnest($1::text[]) on conflict do nothing returning key',
+      [keys],
+    );
+    return { claimed: rows.map((r) => r.key) };
   });
 
   app.delete<{ Params: { key: string } }>('/api/reach/texts/sent/:key', async (request, reply) => {

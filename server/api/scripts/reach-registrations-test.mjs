@@ -102,11 +102,14 @@ if (process.env.SKIP_REACH !== '1') {
 
   const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Windhoek' });
   const due = await call('GET', `/api/reach/texts?date=${today}`, null, { auth: true });
-  const wKey = `welcome:${sel.id}`;
+  const wKey = 'welcome_visitor:+264813330001';
   check(due.status === 200 && due.body.some((t) => t.key === wKey && t.kind === 'welcome_visitor' && t.name === 'Selma Visitor'),
     'welcome due');
-  check(due.body.some((t) => t.key === `welcome:${daniel.id}` && t.kind === 'welcome_partner'), 'partner welcome due');
-  await call('POST', '/api/reach/texts/sent', { keys: [wKey] }, { auth: true });
+  check(due.body.some((t) => t.key === 'welcome_partner:+264813330002' && t.kind === 'welcome_partner'), 'partner welcome due');
+  const claim1 = await call('POST', '/api/reach/texts/sent', { keys: [wKey] }, { auth: true });
+  const claim2 = await call('POST', '/api/reach/texts/sent', { keys: [wKey] }, { auth: true });
+  check(claim1.status === 200 && claim1.body.claimed.includes(wKey) && claim2.body.claimed.length === 0,
+    'a key is claimed by one sender only', JSON.stringify([claim1.body, claim2.body]));
   const due2 = await call('GET', `/api/reach/texts?date=${today}`, null, { auth: true });
   check(!due2.body.some((t) => t.key === wKey), 'welcome due once');
 
@@ -114,9 +117,19 @@ if (process.env.SKIP_REACH !== '1') {
   const due3 = await call('GET', `/api/reach/texts?date=${today}`, null, { auth: true });
   check(due3.body.some((t) => t.key === wKey), 'failed send frees the key');
 
+  // Selma comes back next week: a new row (past the 24 h window), no second welcome.
+  await call('POST', '/api/reach/texts/sent', { keys: [wKey] }, { auth: true });
+  await pool.query(
+    `insert into reach_registrations (kind, name, e164, welcome_ok, invite_ok, texts_ok, created_at)
+     values ('visitor', 'Selma Visitor', '+264813330001', true, true, false, now() - interval '1 minute')`);
+  const back = await call('GET', `/api/reach/texts?date=${today}`, null, { auth: true });
+  check(!back.body.some((t) => t.kind === 'welcome_visitor' && t.e164 === '+264813330001'),
+    'coming back next week gets no second welcome');
+  await pool.query(`delete from reach_registrations where e164 = '+264813330001' and id <> $1`, [sel.id]);
+
   await pool.query(`update reach_registrations set created_at = now() - interval '4 days' where id = $1`, [daniel.id]);
   const due4 = await call('GET', `/api/reach/texts?date=${today}`, null, { auth: true });
-  check(!due4.body.some((t) => t.key === `welcome:${daniel.id}`), 'stale welcome is not due');
+  check(!due4.body.some((t) => t.key === 'welcome_partner:+264813330002'), 'stale welcome is not due');
 
   // Invitations: Selma registered "now"; pretend the dates around a Saturday.
   await pool.query(`update reach_registrations set created_at = '2026-12-27T09:00:00+02' where id = $1`, [sel.id]);
@@ -143,10 +156,13 @@ if (process.env.SKIP_REACH !== '1') {
 
 // ---- last: the rate limit (WELCOME_RATE_LIMIT=3), one IP ----
 const statuses = [];
+for (let i = 0; i < 3; i++) {
+  await call('POST', '/api/welcome', { kind: 'visitor', name: `Typo ${i}`, phone: '12' }, { ip: '10.9.9.9' });
+}
 for (let i = 0; i < 4; i++) {
   statuses.push((await call('POST', '/api/welcome', { kind: 'visitor', name: `Rate ${i}`, phone: `081444000${i}` }, { ip: '10.9.9.9' })).status);
 }
-check(statuses.slice(0, 3).every((s) => s === 201) && statuses[3] === 429, 'rate limit', statuses.join(','));
+check(statuses.slice(0, 3).every((s) => s === 201) && statuses[3] === 429, 'rate limit counts only valid registrations', statuses.join(','));
 
 await pool.end();
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');

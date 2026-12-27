@@ -53,9 +53,8 @@ declare
   v_month smallint := case when p_birth_month is not null and p_birth_day is not null then p_birth_month end;
   v_day smallint := case when p_birth_month is not null and p_birth_day is not null then p_birth_day end;
 begin
-  if not public.is_follow_up_member() then
-    raise exception 'not on the follow-up team' using errcode = '42501';
-  end if;
+  -- Writes partners, so editors only (not view-only team members).
+  perform public.reach_require_member();
   if p_ref is null or p_e164 !~ '^\+[0-9]{8,15}$' or char_length(trim(coalesce(p_name, ''))) = 0 then
     raise exception 'bad registration' using errcode = '22023';
   end if;
@@ -77,14 +76,17 @@ begin
       select id into v_id from public.reach_partners where e164 = p_e164 order by created_at limit 1;
     end if;
     if v_id is not null then
+      -- A registration without a pledge leaves the partner's pledge as it
+      -- is; whether a partner is active stays the admins' call.
       update public.reach_partners set
-        pledge_cents = p_pledge_cents,
-        pledge_monthly = v_monthly,
-        pledge_day = case when v_monthly then p_pledge_day end,
-        texts_ok = v_monthly and coalesce(p_texts_ok, false),
+        pledge_cents = coalesce(p_pledge_cents, pledge_cents),
+        pledge_monthly = case when p_pledge_cents is null then pledge_monthly else v_monthly end,
+        pledge_day = case when p_pledge_cents is null then pledge_day
+                          when v_monthly then p_pledge_day end,
+        texts_ok = case when p_pledge_cents is null then texts_ok
+                        else v_monthly and coalesce(p_texts_ok, false) end,
         birth_month = coalesce(v_month, birth_month),
         birth_day = case when v_month is not null then v_day else birth_day end,
-        active = true,
         source_ref = coalesce(source_ref, p_ref)
       where id = v_id;
       return 'updated';
@@ -105,9 +107,8 @@ grant execute on function public.reach_register(text, text, text, text, int, int
 create or replace function public.reach_texts_off(p_e164 text)
 returns void language plpgsql security definer set search_path = public as $$
 begin
-  if not public.is_follow_up_member() then
-    raise exception 'not on the follow-up team' using errcode = '42501';
-  end if;
+  -- Writes partners, so editors only (not view-only team members).
+  perform public.reach_require_member();
   update public.reach_partners set texts_ok = false where e164 = p_e164 and texts_ok;
 end $$;
 revoke all on function public.reach_texts_off(text) from public, anon;
