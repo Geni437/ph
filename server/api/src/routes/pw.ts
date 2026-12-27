@@ -37,14 +37,16 @@ export async function pwRoutes(app: FastifyInstance) {
     const last = new Map(rows.map((r) => [r.slot_id as string, r]));
     const now = Date.now();
     return {
-      slots: slots.map((s) => ({ slotId: s.id, state: slotStatus(s.startsAt.getTime(), s.endsAt.getTime(), now, last.get(s.id)) })),
+      slots: slots.map((s) => ({ slotId: s.id, state: slotStatus(s.startsAt.getTime(), s.endsAt.getTime(), now, last.get(s.id), liveByWatch.get(request.params.id)?.slotId === s.id) })),
     };
   });
 }
 
-/** live | done | dropped | not_started | upcoming, per the spec's status rule. */
-export function slotStatus(start: number, end: number, now: number, last?: { ended_at: Date | null; end_reason: string | null }) {
-  if (last && !last.ended_at) return 'live';
+/** live | done | dropped | not_started | upcoming, per the spec's status rule.
+ *  An open session row that this API isn't running (left by a restart) is dropped. */
+export function slotStatus(start: number, end: number, now: number, last?: { ended_at: Date | null; end_reason: string | null }, liveHere = false) {
+  if (liveHere) return 'live';
+  if (last && !last.ended_at) return 'dropped';
   if (last && (last.end_reason === 'ended' || last.end_reason === 'handover')) return 'done';
   if (last && now >= end) return 'dropped';
   if (now < start + 5 * 60_000) return 'upcoming';

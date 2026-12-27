@@ -90,11 +90,13 @@ class _PrayerWatchScreenState extends ConsumerState<PrayerWatchScreen> {
     }
   }
 
-  Future<void> _generate(String watchId) async {
+  /// Regenerates the slots; false when the office declined to remove assigned hours.
+  Future<bool> _generate(String watchId) async {
     try {
       await _repo.generateSlots(watchId);
+      return true;
     } on AssignedSlotsException catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       final bool ok = await showAdminConfirmDialog(
         context,
         title: '${e.count} assigned ${e.count == 1 ? 'person' : 'people'} will lose their hour',
@@ -102,8 +104,9 @@ class _PrayerWatchScreenState extends ConsumerState<PrayerWatchScreen> {
         confirmLabel: 'Remove their hours',
         isDestructive: true,
       );
-      if (!ok) return;
+      if (!ok) return false;
       await _repo.generateSlots(watchId, confirm: true);
+      return true;
     }
   }
 
@@ -117,10 +120,24 @@ class _PrayerWatchScreenState extends ConsumerState<PrayerWatchScreen> {
         final PwWatchRow saved = await _repo.saveWatch(draft);
         if (!mounted) return;
         Navigator.of(context).pop();
-        await _generate(saved.id);
+        final bool applied = await _generate(saved.id);
+        if (!applied && existing != null) {
+          // Cancel leaves the watch exactly as it was, so its times still match its slots.
+          await _repo.saveWatch(
+            PwWatchDraft(
+              id: existing.id,
+              title: existing.title,
+              focus: existing.focus,
+              startsAt: existing.startsAt,
+              endsAt: existing.endsAt,
+              slotMinutes: existing.slotMinutes,
+            ),
+          );
+        }
         await _loadWatches();
         await _select(saved.id);
-        if (mounted) showAdminDesktopToast(context, existing == null ? 'Watch created' : 'Watch saved');
+        if (!mounted) return;
+        showAdminDesktopToast(context, !applied ? 'No changes made' : existing == null ? 'Watch created' : 'Watch saved');
       },
     ),
   );

@@ -14,6 +14,7 @@ class FakePrayerWatchRepository implements PrayerWatchRepository {
   final Map<String, List<PwSlotRow>> slots = {};
   final Map<String, PwSlotState> states = {};
   final List<String> calls = [];
+  final List<PwWatchDraft> drafts = [];
   int assignedLossOnNextGenerate = 0;
   int _ids = 0;
 
@@ -23,6 +24,7 @@ class FakePrayerWatchRepository implements PrayerWatchRepository {
   @override
   Future<PwWatchRow> saveWatch(PwWatchDraft d) async {
     calls.add('save:${d.title}');
+    drafts.add(d);
     final PwWatchRow row = PwWatchRow(
       id: d.id ?? 'w${++_ids}',
       title: d.title,
@@ -128,11 +130,12 @@ Future<FakePrayerWatchRepository> _withWatch(WidgetTester tester) async {
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
-  test('Prayer Watch sits in the Community group right after Events', () {
-    final int events = desktopNavItems.indexWhere((i) => i.route == AdminRoutes.events);
-    expect(desktopNavItems[events + 1].label, 'Prayer Watch');
-    expect(desktopNavItems[events + 1].route, AdminRoutes.prayerWatch);
-    expect(desktopNavItems[events + 1].section, isNull);
+  test('Prayer Watch ends the Community group, after Testimonies', () {
+    final int testimonies = desktopNavItems.indexWhere((i) => i.route == AdminRoutes.testimonies);
+    expect(desktopNavItems[testimonies + 1].label, 'Prayer Watch');
+    expect(desktopNavItems[testimonies + 1].route, AdminRoutes.prayerWatch);
+    expect(desktopNavItems[testimonies + 1].section, isNull);
+    expect(desktopNavItems[testimonies + 2].section, 'People & giving');
   });
 
   test('watch names follow the night hours', () {
@@ -183,6 +186,28 @@ void main() {
     await tester.tap(find.text('Remove their hours'));
     await tester.pumpAndSettle();
     expect(repo.calls.last, 'generate:w1:confirm=true');
+  });
+
+  testWidgets('cancelling the removal puts the watch back as it was', (tester) async {
+    final FakePrayerWatchRepository repo = await _withWatch(tester);
+    final PwWatchRow before = repo.watches.single;
+    repo.drafts.clear();
+    repo.assignedLossOnNextGenerate = 3;
+    await tester.tap(find.text('Edit'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save watch'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(repo.calls.where((c) => c.startsWith('generate:')), isEmpty);
+    expect(repo.drafts, hasLength(2), reason: 'the edit is saved, then the previous watch is saved back');
+    final PwWatchDraft restored = repo.drafts.last;
+    expect(restored.id, before.id);
+    expect(restored.startsAt, before.startsAt);
+    expect(restored.endsAt, before.endsAt);
+    expect(restored.slotMinutes, before.slotMinutes);
+    expect(restored.title, before.title);
+    expect(find.text('No changes made'), findsOneWidget);
   });
 
   testWidgets('publishing marks the watch published', (tester) async {

@@ -89,14 +89,14 @@ final List<DesktopNavItem> desktopNavItems = [
     route: AdminRoutes.events,
   ),
   const DesktopNavItem(
-    label: 'Prayer Watch',
-    icon: Icons.nights_stay_outlined,
-    route: AdminRoutes.prayerWatch,
-  ),
-  const DesktopNavItem(
     label: 'Testimonies',
     icon: Icons.auto_awesome_outlined,
     route: AdminRoutes.testimonies,
+  ),
+  const DesktopNavItem(
+    label: 'Prayer Watch',
+    icon: Icons.nights_stay_outlined,
+    route: AdminRoutes.prayerWatch,
   ),
   const DesktopNavItem(
     section: 'People & giving',

@@ -213,13 +213,9 @@ class SupabasePrayerWatchRepository implements PrayerWatchRepository {
 
   @override
   Future<void> savePoints(String slotId, List<String> points) async {
-    await _db.from('pw_prayer_points').delete().eq('slot_id', slotId);
+    // One transaction on the server: a failure leaves the old points in place.
     final List<String> clean = points.map((p) => p.trim()).where((p) => p.isNotEmpty).take(10).toList();
-    if (clean.isEmpty) return;
-    await _db.from('pw_prayer_points').insert([
-      for (int i = 0; i < clean.length; i++)
-        {'slot_id': slotId, 'position': i, 'body': clean[i].length > 200 ? clean[i].substring(0, 200) : clean[i]},
-    ]);
+    await _db.rpc<int>('pw_set_points', params: {'p_slot': slotId, 'p_bodies': clean});
   }
 
   @override

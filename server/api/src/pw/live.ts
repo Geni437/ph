@@ -5,25 +5,26 @@
 // The mix is written every 20 ms into FFmpeg, which publishes AAC to the
 // relay at /live/pw-<watchId>; listeners play the relay's HLS. Only the
 // joiner and the person praying exchange raw audio (they need low latency).
-import { spawn, type ChildProcess } from 'node:child_process';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { config } from '../config.js';
 import { pool } from '../db/pool.js';
-import { signPublish } from '../live_ingest.js';
 import { bearerFrom, verifySupabaseToken, type PwUser } from './auth.js';
 import { mixFrames, toFrame } from './mix.js';
-import { getSlot, getWatchSlots, type PwSlot } from './slots.js';
+import { createPacer } from './pace.js';
+import { startPublisher, type Publisher } from './publisher.js';
+import { getDisplayName, getSlot, getWatchSlots, LookupError, type PwSlot } from './slots.js';
 import { idle, liveByWatch, type LiveSnapshot } from './state.js';
 
 export const PATH_RE = /^\/api\/pw\/live\/([0-9a-f-]{36})$/i;
 const DROP_MS = Number(process.env.PW_DROP_MS ?? 20_000);
 const EARLY_MS = 10 * 60_000;
 const MAX_QUEUE = 25; // half a second of audio per input
+const AMEN_GAP_MS = 1000; // one amen per listener per second
+const ASK_GAP_MS = 10_000; // one ask toast per listener per 10 s
+const SILENCE = new Int16Array(320);
 
 type Log = { info: (o: object, m: string) => void; warn: (o: object, m: string) => void };
-type Publisher = { write: (frame: Int16Array) => void; stop: () => void };
 
 type Current = {
   slot: PwSlot;
@@ -48,6 +49,7 @@ class Session {
   tick: NodeJS.Timeout;
   heartbeat: NodeJS.Timeout;
   token: string;
+  private pacer = createPacer(Date.now());
 
   constructor(readonly watchId: string, token: string, private log: Log) {
     this.token = token;
@@ -78,6 +80,8 @@ class Session {
 
   addListener(ws: WebSocket, user: PwUser, name: string) {
     this.listeners.set(ws, { userId: user.userId, name });
+    let lastAmen = 0;
+    let lastAsk = 0;
     if (this.cur && this.listeners.size > this.cur.peak) this.cur.peak = this.listeners.size;
     ws.on('message', (data, isBinary) => {
       const cur = this.cur;
@@ -94,10 +98,15 @@ class Session {
       }
       const msg = parse(data);
       if (!msg || !cur) return;
+      const now = Date.now();
       if (msg.type === 'amen') {
+        if (now - lastAmen < AMEN_GAP_MS) return;
+        lastAmen = now;
         cur.amens++;
         this.broadcast();
       } else if (msg.type === 'ask') {
+        if (now - lastAsk < ASK_GAP_MS) return;
+        lastAsk = now;
         cur.asks.set(user.userId, ws);
         const pray = this.prayBySlot.get(cur.slot.id);
         if (pray) send(pray, JSON.stringify({ type: 'ask', userId: user.userId, name }));
@@ -123,7 +132,10 @@ class Session {
     }
     this.prayBySlot.set(slot.id, ws);
     ws.on('message', (data, isBinary) => {
-      if (isBinary) return void this.onPrayFrame(slot, data as Buffer);
+      if (isBinary) {
+        if (this.prayBySlot.get(slot.id) !== ws) return; // a replaced device
+        return void this.onPrayFrame(slot, data as Buffer);
+      }
       const msg = parse(data);
       const cur = this.cur;
       if (!msg || !cur || cur.slot.id !== slot.id) return;
@@ -225,7 +237,7 @@ class Session {
         for (const ws of this.listeners.keys()) send(ws, h);
       }
     }
-    // Keep publishing silence briefly so the next person can pick up the same stream.
+    // Keep the publisher (writing silence) briefly so the next person picks up the same stream.
     this.stopTimer = setTimeout(() => {
       if (!this.cur) {
         this.publisher?.stop();
@@ -233,15 +245,23 @@ class Session {
       }
     }, 5000);
     this.broadcast();
+    this.maybeDispose();
   }
 
   private onTick() {
-    const cur = this.cur;
-    if (!cur) return;
     const now = Date.now();
+    const frames = this.pacer.due(now);
+    const cur = this.cur;
+    if (!cur) {
+      // Between people (the 5 s handover window): keep the stream fed with silence.
+      if (this.publisher) for (let i = 0; i < frames; i++) this.publisher.write(SILENCE);
+      return;
+    }
     if (now - cur.lastPrayAt > DROP_MS) return void this.end('dropped');
     if (now >= cur.slot.endsAt.getTime()) return void this.end('handover');
-    this.publisher?.write(mixFrames(cur.prayQ.shift() ?? null, cur.joinQ.shift() ?? null));
+    for (let i = 0; i < frames; i++) {
+      this.publisher?.write(mixFrames(cur.prayQ.shift() ?? null, cur.joinQ.shift() ?? null));
+    }
   }
 
   maybeDispose() {
@@ -256,34 +276,6 @@ class Session {
 }
 
 const sessions = new Map<string, Session>();
-
-function startPublisher(watchId: string, log: Log): Publisher {
-  if (process.env.PW_FFMPEG === 'stub' || !config.rtmpPublishSecret) {
-    return { write: () => {}, stop: () => {} };
-  }
-  const key = `pw-${watchId}`;
-  const target = `${config.liveRtmpLocal}/live/${key}?sign=${signPublish(`/live/${key}`, 6 * 60 * 60)}`;
-  const ffmpeg: ChildProcess = spawn(
-    config.ffmpegPath,
-    ['-hide_banner', '-loglevel', 'error', '-f', 's16le', '-ar', '16000', '-ac', '1', '-i', 'pipe:0',
-      '-c:a', 'aac', '-b:a', '48k', '-ar', '48000', '-f', 'flv', target],
-    { stdio: ['pipe', 'ignore', 'pipe'], windowsHide: true },
-  );
-  ffmpeg.stdin?.on('error', () => {});
-  ffmpeg.stderr?.on('data', (d: Buffer) => log.warn({ watchId, ffmpeg: d.toString().slice(0, 300) }, 'pw publisher'));
-  ffmpeg.on('exit', (code) => log.info({ watchId, code }, 'pw publisher stopped'));
-  return {
-    write: (frame) => {
-      if (ffmpeg.stdin && !ffmpeg.stdin.destroyed && ffmpeg.stdin.writableLength < 512 * 1024) {
-        ffmpeg.stdin.write(Buffer.from(frame.buffer, frame.byteOffset, frame.byteLength));
-      }
-    },
-    stop: () => {
-      ffmpeg.stdin?.end();
-      setTimeout(() => ffmpeg.kill(), 2000).unref();
-    },
-  };
-}
 
 function push(q: Int16Array[], f: Int16Array) {
   q.push(f);
@@ -319,14 +311,23 @@ export function attachPwLive(server: Server, log: Log) {
       const tok = bearerFrom(req);
       const user = tok ? await verifySupabaseToken(tok) : null;
       if (!user) return refuse(socket, 401, 'Unauthorized');
-      const slot = await getSlot(match[1], user.token).catch(() => null);
+      let slot: PwSlot | null;
+      try {
+        slot = await getSlot(match[1], user.token);
+      } catch (e) {
+        if (e instanceof LookupError) return refuse(socket, 503, 'Service Unavailable');
+        throw e;
+      }
       if (!slot) return refuse(socket, 404, 'Not Found');
       const role = url.searchParams.get('role') === 'pray' ? 'pray' : 'listen';
       const now = Date.now();
       if (role === 'pray' && (slot.memberId !== user.userId || now < slot.startsAt.getTime() - EARLY_MS || now >= slot.endsAt.getTime())) {
         return refuse(socket, 403, 'Forbidden');
       }
-      const name = (url.searchParams.get('name') ?? 'A member').slice(0, 60);
+      // The name shown in "asks to join" comes from their own profile, never the URL.
+      const name = role === 'listen'
+        ? ((await getDisplayName(user.userId, user.token).catch(() => null)) ?? 'A member').slice(0, 60)
+        : '';
       wss.handleUpgrade(req, socket, head, (ws) => {
         ws.on('error', () => {});
         let session = sessions.get(slot.watchId);
