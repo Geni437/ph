@@ -12,8 +12,9 @@ const check = (ok, label, detail = '') => {
   if (!ok) failures++;
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${label}${detail ? ` ${detail}` : ''}`);
 };
+let ipSeq = 1;
 const call = async (method, path, body, { user = 'u-admin', name = 'Admin', auth = true } = {}) => {
-  const headers = { 'x-reach-user': user, 'x-reach-name': name };
+  const headers = { 'x-reach-user': user, 'x-reach-name': name, 'cf-connecting-ip': `10.9.0.${ipSeq++}` };
   if (body) headers['content-type'] = 'application/json';
   if (auth) headers.authorization = `Bearer ${token}`;
   const res = await fetch(`${api}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
@@ -28,7 +29,7 @@ const call = async (method, path, body, { user = 'u-admin', name = 'Admin', auth
 };
 const sweep = () => call('POST', '/api/reach/_sweep', {});
 
-for (const t of ['reach_outbox', 'reach_inbox', 'reach_inbox_reads', 'reach_inbox_assign', 'reach_phone_status',
+for (const t of ['reach_schedule_runs', 'reach_schedules', 'reach_checkins', 'reach_codes', 'reach_teams', 'reach_outbox', 'reach_inbox', 'reach_inbox_reads', 'reach_inbox_assign', 'reach_phone_status',
   'reach_registrations', 'reach_optouts']) {
   await pool.query(`delete from ${t}`);
 }
@@ -149,7 +150,118 @@ check((await call('GET', '/api/reach/inbox')).body.find((t) => t.e164 === '+2648
 const reply = await call('POST', '/api/reach/outbox', { items: [{ e164: '+264810000001', name: 'Anna', body: 'Bless you' }], replyTo: '+264810000001' });
 check(reply.body?.queued === 1, 'a reply queues through the church phone');
 
-// ---- Task 2 ----
+// ---- Task 2: scheduled texts ----
+const tz = 'Africa/Windhoek';
+const localToday = new Date().toLocaleDateString('en-CA', { timeZone: tz });
+const weekday = new Date(`${localToday}T12:00:00Z`).getUTCDay();
+await pool.query('delete from reach_outbox');
+await pool.query(`insert into reach_registrations (kind, name, e164, welcome_ok) values
+  ('visitor', 'No Consent', '+264810000011', false),
+  ('visitor', 'Opted Visitor', '+264810000012', true)`);
+await pool.query(`insert into reach_optouts (e164, source) values ('+264810000012', 'stop') on conflict do nothing`);
+
+const badSched = await call('POST', '/api/reach/schedules', { name: 'x', time: '25:00', audience: 'visitors', body: 'Hi' });
+check(badSched.status === 400, 'schedule refuses a bad time');
+const vs = await call('POST', '/api/reach/schedules', {
+  name: 'Sunday invite', weekday, date: null, time: '00:00', audience: 'visitors', recipients: [],
+  body: 'Hi {name}, see you Sunday. Reply STOP to opt out.', active: true,
+});
+check(vs.status === 200 && typeof vs.body?.id === 'string', 'schedule saved', JSON.stringify(vs.body));
+const preview = await call('GET', `/api/reach/schedules/${vs.body.id}/preview`);
+check(preview.body?.count === 1, 'visitors audience uses consent and opt-outs', JSON.stringify(preview.body));
+// Saved today after its time: it must not fire until the next occurrence.
+await sweep();
+check(Number((await pool.query('select count(*) from reach_outbox where schedule_id = $1', [vs.body.id])).rows[0].count) === 0,
+  'a schedule saved after today\'s time waits for the next one');
+await pool.query(`update reach_schedules set created_at = now() - interval '8 days' where id = $1`, [vs.body.id]);
+await sweep();
+await sweep();
+const fired = (await pool.query('select e164, body from reach_outbox where schedule_id = $1', [vs.body.id])).rows;
+check(fired.length === 1 && fired[0].e164 === '+264810000006' && fired[0].body.startsWith('Hi Anna,'),
+  'schedule expands once per occurrence', JSON.stringify(fired));
+
+const ls = await call('POST', '/api/reach/schedules', {
+  name: 'Partners', weekday: null, date: localToday, time: '00:00', audience: 'list',
+  recipients: [{ e164: '+264810000007', name: 'Daniel Demo' }, { e164: '+264810000012', name: 'Opted' }],
+  body: 'Thank you {name}', active: true,
+});
+await pool.query(`update reach_schedules set created_at = now() - interval '1 day' where id = $1`, [ls.body.id]);
+check((await call('GET', `/api/reach/schedules/${ls.body.id}/preview`)).body?.count === 1, 'list preview leaves out opt-outs');
+await sweep();
+const lf = (await pool.query('select body from reach_outbox where schedule_id = $1', [ls.body.id])).rows;
+check(lf.length === 1 && lf[0].body === 'Thank you Daniel', 'list audience sends to the snapshot');
+const list = await call('GET', '/api/reach/schedules');
+check(list.status === 200 && list.body.length === 2 && list.body.some((x) => x.lastRun === localToday), 'schedules list shows the last run');
+check((await call('PUT', `/api/reach/schedules/${ls.body.id}`, { ...ls.body, name: 'Partners renamed', weekday: null, date: localToday,
+  time: '09:30', audience: 'list', recipients: [], body: 'Hi', active: false })).status === 204, 'schedule updated');
+check((await call('DELETE', `/api/reach/schedules/${ls.body.id}`)).status === 204 &&
+  (await call('GET', '/api/reach/schedules')).body.length === 1, 'schedule deleted');
+
+// ---- Task 2: teams ----
+check((await call('POST', '/api/reach/teams', { code: 'North Team!', name: 'North' })).status === 400, 'team code must be simple');
+check((await call('POST', '/api/reach/teams', { code: 'north', name: 'North team' })).status === 204, 'team saved');
+const page = await call('GET', '/welcome?team=north');
+check(String(page.body).includes('name="team"'), 'welcome page carries team');
+const tReg = await call('POST', '/api/welcome', { kind: 'visitor', name: 'Team Joiner', phone: '0810000021', welcomeOk: true, team: 'north' });
+const tReg2 = await call('POST', '/api/welcome', { kind: 'visitor', name: 'Team Two', phone: '0810000022', team: 'north' });
+const tReg3 = await call('POST', '/api/welcome', { kind: 'visitor', name: 'No Team', phone: '0810000023', team: 'nosuch' });
+const teamRows = (await pool.query(`select e164, team from reach_registrations where e164 in ('+264810000021','+264810000022','+264810000023') order by e164`)).rows;
+check(tReg.status === 201 && teamRows[0]?.team === 'north' && teamRows[1]?.team === 'north' && teamRows[2]?.team === null,
+  'team registration counted', JSON.stringify(teamRows));
+check(typeof tReg.body?.checkinCode === 'string' && /^[A-HJ-NP-Z2-9]{6}$/.test(tReg.body.checkinCode), 'registration gets a check-in code', JSON.stringify(tReg.body));
+check(String(page.body).includes('check-in code'), 'welcome page shows the check-in code');
+
+// ---- Task 2: codes and check-ins ----
+const code1 = await call('POST', '/api/reach/codes', { e164: '0810000021', name: 'Team Joiner' });
+check(code1.body?.code === tReg.body.checkinCode, 'code is stable per number');
+const code2 = await call('POST', '/api/reach/codes', { e164: '+264810000031', name: 'Walk In' });
+check(/^[A-HJ-NP-Z2-9]{6}$/.test(code2.body?.code ?? '') && code2.body.code !== code1.body.code, 'new number gets a new code');
+const svg = await call('GET', `/checkin/${code1.body.code}.svg`, null, { auth: false });
+check(svg.status === 200 && svg.type.includes('image/svg+xml') && String(svg.body).includes('<svg'), 'checkin svg is served');
+check((await call('GET', '/checkin/NOPE00.svg', null, { auth: false })).status === 404, 'unknown code has no svg');
+
+check((await call('GET', '/api/reach/checkins/today')).body?.count === 0, 'no check-ins yet');
+const ci1 = await call('POST', '/api/reach/checkins', { code: `AWAKEN:${code1.body.code}` }, { user: 'u-ben', name: 'Ben' });
+check(ci1.status === 200 && ci1.body?.status === 'checked_in' && ci1.body?.name === 'Team Joiner' && ci1.body?.count === 1,
+  'checkin by code from registration', JSON.stringify(ci1.body));
+const ci2 = await call('POST', '/api/reach/checkins', { code: code1.body.code });
+check(ci2.body?.status === 'repeat' && ci2.body?.at === ci1.body.at && ci2.body?.count === 1, 'check-in counts unique, flags repeat');
+const ci3 = await call('POST', '/api/reach/checkins', { e164: '0810000099' });
+check(ci3.body?.status === 'checked_in' && ci3.body?.name === 'Visitor 099' && ci3.body?.count === 2, 'manual check-in by number');
+check((await call('POST', '/api/reach/checkins', { code: 'ZZZZZZ' })).status === 404, 'unknown code is refused');
+const today = await call('GET', '/api/reach/checkins/today');
+check(today.body?.count === 2 && today.body?.last?.name === 'Visitor 099', 'today summary', JSON.stringify(today.body));
+check((await call('GET', `/api/reach/checkins/summary?date=${localToday}`)).body?.count === 2, 'summary by date');
+const ls2 = await call('GET', '/api/reach/attendance/last-sunday');
+check(ls2.status === 200 && /^\d{4}-\d{2}-\d{2}$/.test(ls2.body?.date) && new Date(`${ls2.body.date}T12:00:00Z`).getUTCDay() === 0,
+  'last sunday is a sunday', JSON.stringify(ls2.body));
+
+const perf = await call('GET', `/api/reach/teams/performance?from=${localToday}&to=${localToday}`);
+const north = perf.body?.teams?.find((t) => t.code === 'north');
+check(perf.body?.total === 2 && north?.joined === 2 && north?.visited === 1, 'visited needs a check-in', JSON.stringify(perf.body));
+check((await call('DELETE', '/api/reach/teams/north')).status === 204 && (await call('GET', '/api/reach/teams')).body.length === 0, 'team removed');
+
+// ---- Task 2: backups ----
+const { execFileSync } = await import('node:child_process');
+let selftest = '';
+try {
+  selftest = execFileSync(process.execPath, ['--import', 'tsx', 'scripts/backup-selftest.ts'], { encoding: 'utf8' });
+} catch (e) {
+  selftest = String(e.stdout ?? e.message);
+}
+check(selftest.includes('backup encryption ok'), 'backup encryption round-trip', selftest.trim().split('\n').pop());
+const b0 = await call('GET', '/api/reach/backup');
+check(b0.status === 200 && b0.body?.protection === 'Encrypted' && b0.body?.frequency === 'Daily' && 'lastAt' in b0.body,
+  'backup status', JSON.stringify(b0.body));
+if (process.env.PG_DUMP_PATH && process.env.PSQL_PATH) {
+  const run = await call('POST', '/api/reach/backup');
+  check(run.status === 200 && run.body?.sizeBytes > 0, 'backup now', JSON.stringify(run.body));
+  const test = await call('POST', '/api/reach/backup/test');
+  check(test.body?.ok === true && test.body.tables.every((t) => t.live === t.restored), 'backup round-trip', JSON.stringify(test.body));
+} else {
+  console.log('note: PG_DUMP_PATH/PSQL_PATH not set, the real dump and restore were not run here');
+}
+
 
 console.log(failures ? `\n${failures} failed` : '\nall passed');
 await pool.end();

@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { pool } from '../db/pool.js';
+import { codeFor } from '../reach/codes.js';
 import { parseRegistration } from '../reach/registration.js';
 import { welcomePage } from '../reach/welcome_page.js';
 
@@ -62,6 +63,11 @@ export async function welcomeRoutes(app: FastifyInstance) {
     if (!parsed.ok) return reply.code(400).send({ error: parsed.error });
     record(hash, Date.now());
     const r = parsed.value;
+    // An outreach team's QR link (/welcome?team=north) credits that team.
+    const teamCode = typeof body.team === 'string' && /^[a-z0-9-]{2,20}$/.test(body.team) ? body.team : null;
+    const team = teamCode
+      ? (await pool.query<{ code: string }>('select code from reach_teams where code = $1 and active', [teamCode])).rows[0]?.code ?? null
+      : null;
     const values = [
       r.kind, r.name, r.e164, r.birthMonth, r.birthDay, r.welcomeOk, r.inviteOk,
       r.partnerType, r.pledgeCents, r.pledgeDay, r.textsOk, hash,
@@ -79,20 +85,21 @@ export async function welcomeRoutes(app: FastifyInstance) {
       await pool.query(
         `update reach_registrations set kind = $2, name = $3, birth_month = $5, birth_day = $6,
                 welcome_ok = $7, invite_ok = $8, partner_type = $9, pledge_cents = $10, pledge_day = $11,
-                texts_ok = $12, ip_hash = $13, updated_at = now(), imported_at = null
+                texts_ok = $12, ip_hash = $13, team = coalesce($14, team), updated_at = now(), imported_at = null
           where id = $1 and e164 = $4`,
-        [id, ...values],
+        [id, ...values, team],
       );
     } else {
       const made = await pool.query<{ id: string }>(
         `insert into reach_registrations
            (kind, name, e164, birth_month, birth_day, welcome_ok, invite_ok,
-            partner_type, pledge_cents, pledge_day, texts_ok, ip_hash)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) returning id`,
-        values,
+            partner_type, pledge_cents, pledge_day, texts_ok, ip_hash, team)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) returning id`,
+        [...values, team],
       );
       id = made.rows[0].id;
     }
-    return reply.code(201).send({ id, firstName: r.name.split(' ')[0] });
+    const checkinCode = await codeFor(pool, r.e164, r.name);
+    return reply.code(201).send({ id, firstName: r.name.split(' ')[0], checkinCode });
   });
 }

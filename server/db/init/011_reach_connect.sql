@@ -66,3 +66,73 @@ create table if not exists reach_phone_status (
   app_version text not null default '',
   last_seen   timestamptz not null default now()
 );
+
+-- Texts sent on a timetable: weekly (weekday 0 = Sunday) or on one date, at
+-- a church-time HH:MM. Audience "visitors" is worked out at send time from
+-- registrations that agreed; "list" is the snapshot saved with it.
+create table if not exists reach_schedules (
+  id         uuid primary key default gen_random_uuid(),
+  name       text not null check (char_length(name) between 1 and 80),
+  weekday    smallint check (weekday between 0 and 6),
+  on_date    date,
+  at_time    text not null check (at_time ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'),
+  audience   text not null check (audience in ('visitors', 'list')),
+  recipients jsonb not null default '[]'::jsonb,
+  body       text not null check (char_length(body) between 1 and 1000),
+  active     boolean not null default true,
+  created_by text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check ((weekday is null) <> (on_date is null))
+);
+
+-- One row per occurrence that went out ("schedule:<id>:<date>").
+create table if not exists reach_schedule_runs (
+  key         text primary key,
+  schedule_id uuid not null,
+  run_date    date not null,
+  queued      integer not null default 0,
+  created_at  timestamptz not null default now()
+);
+
+-- Outreach teams; their QR link is /welcome?team=<code>.
+create table if not exists reach_teams (
+  code       text primary key check (code ~ '^[a-z0-9-]{2,20}$'),
+  name       text not null check (char_length(name) between 1 and 60),
+  active     boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table reach_registrations add column if not exists team text;
+
+-- Each person's check-in code (QR "AWAKEN:<code>"), one per number.
+create table if not exists reach_codes (
+  e164       text primary key,
+  code       text not null unique check (code ~ '^[A-HJ-NP-Z2-9]{6}$'),
+  name       text not null default '',
+  created_at timestamptz not null default now()
+);
+
+-- Sunday check-ins; a repeat scan is kept but flagged, and not counted.
+create table if not exists reach_checkins (
+  id           uuid primary key default gen_random_uuid(),
+  service_date date not null,
+  e164         text not null,
+  name         text not null default '',
+  code         text,
+  at           timestamptz not null default now(),
+  by_user      text,
+  by_name      text,
+  repeat       boolean not null default false
+);
+create index if not exists reach_checkins_date on reach_checkins (service_date, e164);
+
+-- Nightly encrypted backups of these tables, and recovery tests.
+create table if not exists reach_backups (
+  id         uuid primary key default gen_random_uuid(),
+  kind       text not null check (kind in ('backup', 'test')),
+  at         timestamptz not null default now(),
+  file       text,
+  size_bytes bigint,
+  ok         boolean not null,
+  detail     jsonb
+);

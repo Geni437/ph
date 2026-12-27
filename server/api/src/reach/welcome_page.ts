@@ -69,6 +69,11 @@ export const welcomePage = String.raw`<!doctype html>
   .done { text-align: center; padding-top: 30px; }
   .done .tick { width: 84px; height: 84px; margin: 0 auto 18px; border-radius: 50%; background: var(--accent); color: #fff;
     display: grid; place-items: center; }
+  .code { margin: 26px auto 0; max-width: 300px; padding: 18px; border: 1px solid var(--rule); border-radius: 18px; }
+  .code-label { margin: 0 0 10px; font-weight: 700; }
+  .code img { display: block; margin: 0 auto; width: 200px; height: 200px; }
+  .code-text { margin: 10px 0 4px; font-size: 26px; font-weight: 800; letter-spacing: .18em; }
+  .code-hint { margin: 0; color: var(--muted); font-size: 14px; }
   .hp { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   [hidden] { display: none !important; }
 </style>
@@ -82,6 +87,7 @@ export const welcomePage = String.raw`<!doctype html>
 
   <form id="f" novalidate>
     <input class="hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <input type="hidden" name="team" value="">
 
     <section class="step on" id="s-choose">
       <h1 class="center">Welcome to Awaken City Church</h1>
@@ -160,6 +166,12 @@ export const welcomePage = String.raw`<!doctype html>
       <div class="tick"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17l9-10"/></svg></div>
       <h1 id="done-title">Thank you!</h1>
       <p class="lead">Welcome to Awaken City Church.</p>
+      <div class="code" id="code-box" hidden>
+        <p class="code-label">Your check-in code</p>
+        <img id="code-qr" alt="" width="200" height="200">
+        <p class="code-text" id="code-text"></p>
+        <p class="code-hint">Show it at the welcome desk on Sunday. A screenshot works too.</p>
+      </div>
     </section>
   </form>
 </main>
@@ -227,7 +239,8 @@ export const welcomePage = String.raw`<!doctype html>
       phone: f.phone.value.trim(),
       birthDay: bday.value ? Number(bday.value) : null,
       birthMonth: bmonth.value ? Number(bmonth.value) : null,
-      website: f.website.value
+      website: f.website.value,
+      team: f.team.value || undefined
     };
     if (state.kind === 'visitor') {
       data.welcomeOk = f.welcomeOk.checked;
@@ -296,6 +309,12 @@ export const welcomePage = String.raw`<!doctype html>
       try { body = JSON.parse(xhr.responseText || '{}'); } catch (x) {}
       if (xhr.status === 201) {
         $('#done-title').textContent = 'Thank you, ' + (body.firstName || 'friend') + '!';
+        if (body.checkinCode) {
+          $('#code-qr').src = '/checkin/' + body.checkinCode + '.svg';
+          $('#code-qr').alt = 'Check-in code ' + body.checkinCode;
+          $('#code-text').textContent = body.checkinCode;
+          $('#code-box').hidden = false;
+        }
         show('done');
       } else if (xhr.status === 429) {
         fail('Too many tries from this network. Please wait a little and try again.');
@@ -306,6 +325,8 @@ export const welcomePage = String.raw`<!doctype html>
     xhr.onerror = xhr.ontimeout = function () { fail("Couldn't send. Check your connection and try again."); };
     xhr.send(JSON.stringify(payload()));
   });
+  var team = (/[?&]team=([a-z0-9-]{2,20})(?:&|$)/.exec(location.search) || [])[1];
+  if (team) f.team.value = team;
   sync();
 })();
 </script>
