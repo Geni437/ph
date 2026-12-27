@@ -10,7 +10,8 @@ export const check = (ok, label, detail = '') => {
 };
 export const done = () => {
   console.log(failures ? `${failures} FAILED` : 'all ok');
-  process.exit(failures ? 1 : 0);
+  process.exitCode = failures ? 1 : 0;
+  setTimeout(() => process.exit(process.exitCode), 200).unref();
 };
 const b64 = (o) => Buffer.from(typeof o === 'string' ? o : JSON.stringify(o)).toString('base64url');
 /** HS256 Supabase-style access token. */
