@@ -15,7 +15,7 @@ export NODE_ENV=test PORT=$AP PW_TEST_JWT_SECRET=test-secret PW_FFMPEG=stub PW_D
 echo '{"slots":[]}' > "$PW_TEST_FIXTURE"
 npx tsx src/index.ts > /tmp/pw-api.log 2>&1 & APIPID=$!
 for i in $(seq 1 60); do curl -s "http://127.0.0.1:$AP/health" >/dev/null && break; sleep 0.5; done
-API_URL="http://127.0.0.1:$AP" DATABASE_URL=$DATABASE_URL node "$1"; RC=$?
+API_URL="http://127.0.0.1:$AP" DATABASE_URL=$DATABASE_URL npx tsx "$1"; RC=$?
 stop_port() { for p in $(netstat -ano | grep -E "[:.]$1 " | grep LISTENING | awk '{print $5}' | sort -u); do taskkill //PID $p //T //F >/dev/null 2>&1; done; }
 stop_port $AP; stop_port $DBP; kill $APIPID $DB 2>/dev/null
 [ $RC -ne 0 ] && tail -30 /tmp/pw-api.log

@@ -53,6 +53,8 @@ export function attachLiveIngest(server: Server, log: { info: (o: object, m: str
 
   server.on('upgrade', (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     const url = new URL(req.url ?? '/', 'http://x');
+    // Prayer Watch sockets are answered by pw/live.ts on the same server.
+    if (url.pathname.startsWith('/api/pw/')) return;
     const match = PATH_RE.exec(url.pathname);
     if (!match) {
       // Nothing else in this API accepts upgrades; don't leave the socket hanging.

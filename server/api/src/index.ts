@@ -16,6 +16,7 @@ import { reachMoreRoutes } from './routes/reach_more.js';
 import { pwRoutes } from './routes/pw.js';
 import { startReachSweeps } from './reach/sweeps.js';
 import { attachLiveIngest } from './live_ingest.js';
+import { attachPwLive } from './pw/live.js';
 import { pool } from './db/pool.js';
 import { resumeTranscodes } from './transcode.js';
 import { backfillDurations } from './durations.js';
@@ -61,6 +62,7 @@ app.get('/health', async () => {
 });
 
 attachLiveIngest(app.server, app.log);
+attachPwLive(app.server, app.log);
 if (process.env.NODE_ENV !== 'test') startReachSweeps(pool, app.log);
 
 app.listen({ port: config.port, host: '0.0.0.0' }, (err) => {
