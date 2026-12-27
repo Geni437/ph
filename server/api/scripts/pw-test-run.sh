@@ -10,8 +10,9 @@ export DATABASE_URL="postgres://postgres@127.0.0.1:$DBP/postgres"
 DEV_DB_PORT=$DBP npx tsx scripts/dev-db.ts > /tmp/pw-db.log 2>&1 & DB=$!
 for i in $(seq 1 60); do grep -q listening /tmp/pw-db.log 2>/dev/null && break; sleep 0.5; done
 export NODE_ENV=test PORT=$AP PW_TEST_JWT_SECRET=test-secret PW_FFMPEG=stub PW_DROP_MS=1500 \
-  PW_TEST_ADMINS=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa PW_TEST_FIXTURE="$PWD/scripts/pw-fixture.json" \
+  PW_TEST_ADMINS=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa PW_TEST_FIXTURE="$(mktemp).json" \
   MEDIA_STORAGE_DIR="$(mktemp -d)" RTMP_PUBLISH_SECRET=test-rtmp LIVE_HLS_BASE=https://hls.test
+echo '{"slots":[]}' > "$PW_TEST_FIXTURE"
 npx tsx src/index.ts > /tmp/pw-api.log 2>&1 & APIPID=$!
 for i in $(seq 1 60); do curl -s "http://127.0.0.1:$AP/health" >/dev/null && break; sleep 0.5; done
 API_URL="http://127.0.0.1:$AP" DATABASE_URL=$DATABASE_URL node "$1"; RC=$?
