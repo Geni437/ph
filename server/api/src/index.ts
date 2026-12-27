@@ -9,6 +9,7 @@ import { radioRoutes } from './routes/radio.js';
 import { snapshotRoutes } from './routes/snapshot.js';
 import { liveRoutes } from './routes/live.js';
 import { tvSectionRoutes } from './routes/tv_sections.js';
+import { welcomeRoutes } from './routes/welcome.js';
 import { attachLiveIngest } from './live_ingest.js';
 import { pool } from './db/pool.js';
 import { resumeTranscodes } from './transcode.js';
@@ -43,6 +44,7 @@ await app.register(radioRoutes);
 await app.register(snapshotRoutes);
 await app.register(liveRoutes);
 await app.register(tvSectionRoutes);
+await app.register(welcomeRoutes);
 
 app.get('/health', async () => {
   await pool.query('select 1');
