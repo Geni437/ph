@@ -11,6 +11,8 @@ import { liveRoutes } from './routes/live.js';
 import { tvSectionRoutes } from './routes/tv_sections.js';
 import { welcomeRoutes } from './routes/welcome.js';
 import { reachRoutes } from './routes/reach.js';
+import { reachHubRoutes } from './routes/reach_hub.js';
+import { startReachSweeps } from './reach/sweeps.js';
 import { attachLiveIngest } from './live_ingest.js';
 import { pool } from './db/pool.js';
 import { resumeTranscodes } from './transcode.js';
@@ -47,6 +49,7 @@ await app.register(liveRoutes);
 await app.register(tvSectionRoutes);
 await app.register(welcomeRoutes);
 await app.register(reachRoutes);
+await app.register(reachHubRoutes);
 
 app.get('/health', async () => {
   await pool.query('select 1');
@@ -54,6 +57,7 @@ app.get('/health', async () => {
 });
 
 attachLiveIngest(app.server, app.log);
+if (process.env.NODE_ENV !== 'test') startReachSweeps(pool, app.log);
 
 app.listen({ port: config.port, host: '0.0.0.0' }, (err) => {
   if (err) {

@@ -9,7 +9,7 @@ import { textsDue, type Reg } from '../reach/texts_due.js';
 // Reach, the automatic texts due for the church phone, and the opt-out
 // list. All behind REACH_API_TOKEN (its own key, not the admin's).
 
-function denied(request: FastifyRequest, reply: FastifyReply): boolean {
+export function denied(request: FastifyRequest, reply: FastifyReply): boolean {
   const expected = config.reachApiToken;
   if (!expected) {
     reply.code(503).send({ error: 'Reach API is not configured' });
