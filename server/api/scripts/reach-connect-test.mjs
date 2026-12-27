@@ -189,7 +189,8 @@ await pool.query(`update reach_schedules set created_at = now() - interval '1 da
 check((await call('GET', `/api/reach/schedules/${ls.body.id}/preview`)).body?.count === 1, 'list preview leaves out opt-outs');
 await sweep();
 const lf = (await pool.query('select body from reach_outbox where schedule_id = $1', [ls.body.id])).rows;
-check(lf.length === 1 && lf[0].body === 'Thank you Daniel', 'list audience sends to the snapshot');
+check(lf.length === 1 && lf[0].body === 'Thank you Daniel\nReply STOP to opt out.', 'list audience sends to the snapshot, with the opt-out line', JSON.stringify(lf));
+check(fired[0].body.split('STOP').length === 2, 'a body that already says STOP gets no second line', fired[0].body);
 const list = await call('GET', '/api/reach/schedules');
 check(list.status === 200 && list.body.length === 2 && list.body.some((x) => x.lastRun === localToday), 'schedules list shows the last run');
 check((await call('PUT', `/api/reach/schedules/${ls.body.id}`, { ...ls.body, name: 'Partners renamed', weekday: null, date: localToday,

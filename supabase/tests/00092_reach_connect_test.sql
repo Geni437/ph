@@ -218,6 +218,9 @@ do $$ declare a uuid; ok boolean := false; list json; begin
   perform public.reach_blessing_confirm(a, 4500, 'MTC-123');
   if not public.reach_blessing_sms_sent(a) then raise exception 'FAIL: gift sms marked once'; end if;
   if public.reach_blessing_sms_sent(a) then raise exception 'FAIL: gift sms only once'; end if;
+  -- The church server couldn't take it: undo, so the text can go later.
+  perform public.reach_blessing_sms_unsent(a);
+  if not public.reach_blessing_sms_sent(a) then raise exception 'FAIL: gift sms can go again after undo'; end if;
 end $$;
 
 select pg_temp.act_as('00000000-0000-4000-a092-0000000000a3');
@@ -226,6 +229,23 @@ do $$ declare m json; b uuid; begin
   if (m->>'spent')::int <> 4500 or (m->>'holds')::int <> 0 then raise exception 'FAIL: confirm releases difference (%)', m; end if;
   select id into b from public.reach_blessings where person_e164 = '+264818880012';
   perform public.reach_blessing_approve(b);                -- 4500 + 5000 fits in 10000 now
+end $$;
+
+-- Approved last month, not bought yet: it still holds money now.
+select pg_temp.as_owner();
+update public.reach_blessings set approved_at = now() - interval '40 days' where person_e164 = '+264818880012';
+select pg_temp.act_as('00000000-0000-4000-a092-0000000000a3');
+do $$ declare m json; begin
+  m := public.reach_blessing_month(to_char((now() at time zone 'Africa/Windhoek')::date, 'YYYY-MM'));
+  if (m->>'holds')::int <> 5000 then raise exception 'FAIL: older approval still holds (%)', m; end if;
+end $$;
+-- Unsure whether it went through: the money may be gone, so it still counts.
+select pg_temp.as_owner();
+update public.reach_blessings set status = 'review' where person_e164 = '+264818880012';
+select pg_temp.act_as('00000000-0000-4000-a092-0000000000a3');
+do $$ declare m json; begin
+  m := public.reach_blessing_month(to_char((now() at time zone 'Africa/Windhoek')::date, 'YYYY-MM'));
+  if (m->>'holds')::int <> 5000 then raise exception 'FAIL: review gift still holds (%)', m; end if;
 end $$;
 
 select 'all 00092 tests passed' as result;

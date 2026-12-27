@@ -368,14 +368,18 @@ begin
   return v;
 end $$;
 
--- Spent = what was paid this month; holds = approved, not bought yet.
+-- Spent = what was paid this month. Holds = every gift approved but not
+-- bought yet, or bought-but-unsure ('review'), whenever it was approved: it
+-- will be paid from the month it is bought in, so the current month carries
+-- it. Past months show no holds.
 create or replace function public.reach_blessing_totals(p_month text)
 returns table (budget int, spent int, holds int) language sql stable security definer set search_path = public as $$
   select coalesce((select b.budget_cents from public.reach_blessing_budget b where b.month = p_month), 50000),
          coalesce((select sum(cost_cents) from public.reach_blessings
                     where status = 'purchased' and to_char(purchased_at at time zone 'Africa/Windhoek', 'YYYY-MM') = p_month), 0)::int,
-         coalesce((select sum(limit_cents) from public.reach_blessings
-                    where status = 'approved' and to_char(approved_at at time zone 'Africa/Windhoek', 'YYYY-MM') = p_month), 0)::int;
+         case when p_month = to_char(public.reach_church_today(), 'YYYY-MM') then
+           coalesce((select sum(limit_cents) from public.reach_blessings where status in ('approved', 'review')), 0)::int
+         else 0 end;
 $$;
 revoke all on function public.reach_blessing_totals(text) from public, anon, authenticated;
 
@@ -454,6 +458,15 @@ begin
   return found;
 end $$;
 
+-- Undo the mark when the church server couldn't take the text, so it can go later.
+create or replace function public.reach_blessing_sms_unsent(p_id uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  perform public.reach_require_member();
+  update public.reach_blessings set sms_sent_at = null, updated_at = now()
+   where id = p_id and sms_sent_at is not null and sms_sent_at > now() - interval '10 minutes';
+end $$;
+
 create or replace function public.reach_blessing_month(p_month text)
 returns json language plpgsql stable security definer set search_path = public as $$
 declare t record;
@@ -517,7 +530,7 @@ begin
     'reach_device_revoke(uuid)', 'reach_care_list()', 'reach_care_get(uuid)',
     'reach_care_save(uuid, uuid, text, date, text, text)',
     'reach_blessing_request(text, text, uuid)', 'reach_blessing_approve(uuid)', 'reach_blessing_decline(uuid)',
-    'reach_blessing_confirm(uuid, int, text)', 'reach_blessing_mark(uuid, text)', 'reach_blessing_sms_sent(uuid)',
+    'reach_blessing_confirm(uuid, int, text)', 'reach_blessing_mark(uuid, text)', 'reach_blessing_sms_sent(uuid)', 'reach_blessing_sms_unsent(uuid)',
     'reach_blessing_month(text)', 'reach_blessing_set_budget(text, int)', 'reach_blessings_year()',
     'reach_blessings_for_purchase()'] loop
     execute format('revoke all on function public.%s from public, anon', f);

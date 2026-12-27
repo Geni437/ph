@@ -55,6 +55,43 @@ const dbUrl = () => {
   return url;
 };
 
+/** Connection details for pg_dump/psql through the environment, so the
+ *  password is never on a command line (where error texts would show it). */
+export function pgEnv(url: string): NodeJS.ProcessEnv {
+  const u = new URL(url);
+  return {
+    ...process.env,
+    PGHOST: u.hostname || 'localhost',
+    PGPORT: u.port || '5432',
+    PGUSER: decodeURIComponent(u.username),
+    PGPASSWORD: decodeURIComponent(u.password),
+    PGDATABASE: decodeURIComponent(u.pathname.replace(/^\//, '')),
+  };
+}
+
+/** An error text safe to store and show: no connection string, no password. */
+export function scrub(text: string, url = process.env.DATABASE_URL ?? ''): string {
+  let out = text;
+  if (url) {
+    out = out.split(url).join('[database]');
+    try {
+      const u = new URL(url);
+      for (const p of [u.password, decodeURIComponent(u.password)]) {
+        if (p) out = out.split(p).join('***');
+      }
+    } catch {
+      // not a URL; the whole string is already removed
+    }
+  }
+  return out.replace(/postgres(ql)?:\/\/[^\s]+/g, '[database]');
+}
+
+const failure = (err: unknown) => {
+  const e = err as { stderr?: Buffer | string; message?: string };
+  const stderr = e?.stderr ? String(e.stderr).trim() : '';
+  return scrub(stderr || String(e?.message ?? err)).slice(0, 300);
+};
+
 export async function reachTables(pool: Pool): Promise<string[]> {
   const { rows } = await pool.query<{ t: string }>(
     `select table_name as t from information_schema.tables
@@ -68,9 +105,9 @@ export async function reachTables(pool: Pool): Promise<string[]> {
 export async function backupNow(pool: Pool): Promise<{ file: string; sizeBytes: number }> {
   try {
     const tables = await reachTables(pool);
-    const args = ['--format=plain', '--no-owner', '--no-privileges', '--dbname', dbUrl()];
+    const args = ['--format=plain', '--no-owner', '--no-privileges'];
     for (const t of tables) args.push('--table', `public.${t}`);
-    const { stdout } = await run(pgDump(), args, { maxBuffer: 1024 * 1024 * 1024, encoding: 'buffer' });
+    const { stdout } = await run(pgDump(), args, { maxBuffer: 1024 * 1024 * 1024, encoding: 'buffer', env: pgEnv(dbUrl()) });
     const sealed = encrypt(stdout as Buffer, secret());
     await mkdir(backupDir(), { recursive: true });
     const name = `reach-${new Date().toISOString().replace(/[:.]/g, '-')}.rcb`;
@@ -84,9 +121,9 @@ export async function backupNow(pool: Pool): Promise<{ file: string; sizeBytes: 
   } catch (err) {
     await pool.query(
       `insert into reach_backups (kind, ok, detail) values ('backup', false, $1)`,
-      [JSON.stringify({ error: String((err as Error).message ?? err).slice(0, 300) })],
+      [JSON.stringify({ error: failure(err) })],
     );
-    throw err;
+    throw new Error(failure(err));
   }
 }
 
@@ -124,7 +161,12 @@ export async function testRecovery(pool: Pool) {
   const result: { name: string; live: number; restored: number }[] = [];
   try {
     await writeFile(scratch, sql);
-    await run(psql(), ['--dbname', dbUrl(), '-v', 'ON_ERROR_STOP=1', '-q', '-f', scratch], { maxBuffer: 64 * 1024 * 1024 });
+    await run(psql(), ['-v', 'ON_ERROR_STOP=1', '-q', '-f', scratch], {
+      maxBuffer: 64 * 1024 * 1024,
+      env: pgEnv(dbUrl()),
+    }).catch((err) => {
+      throw new Error(failure(err));
+    });
     for (const t of tables) {
       const restored = Number(
         (await pool.query(`select count(*) from ${RESTORE_SCHEMA}."${t}"`).catch(() => ({ rows: [{ count: -1 }] }))).rows[0].count,

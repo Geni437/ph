@@ -41,7 +41,12 @@ export function dueToday(s: ScheduleRow, today: string, now: Date): boolean {
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'friend';
-export const fill = (body: string, name: string) => body.replace(/\{name\}/g, firstName(name));
+export const OPT_OUT_LINE = 'Reply STOP to opt out.';
+/** The text for one person; every scheduled text tells people how to stop. */
+export const fill = (body: string, name: string) => {
+  const text = body.replace(/\{name\}/g, firstName(name)).trimEnd();
+  return /\bSTOP\b/i.test(text) ? text : `${text}\n${OPT_OUT_LINE}`;
+};
 
 /** Who the schedule would text now, before opt-outs. */
 export async function audienceOf(pool: Pool, s: ScheduleRow): Promise<OutItem[]> {
