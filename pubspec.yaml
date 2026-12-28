@@ -47,6 +47,7 @@ dependencies:
   youtube_player_iframe: ^6.0.2
 
 dev_dependencies:
+  http: ^1.6.0
   build_runner: ^2.15.1
   drift_dev: ^2.31.0
   flutter_launcher_icons: ^0.14.4

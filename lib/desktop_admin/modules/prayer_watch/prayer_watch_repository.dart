@@ -176,7 +176,7 @@ class SupabasePrayerWatchRepository implements PrayerWatchRepository {
         .from('pw_slots')
         .select('id, starts_at, ends_at, member_id, profiles(display_name), pw_prayer_points(position, body)')
         .eq('watch_id', watchId)
-        .order('starts_at');
+        .order('starts_at', ascending: true);
     return rows.map((raw) {
       final Map<String, dynamic> r = raw as Map<String, dynamic>;
       final List<dynamic> pts = (r['pw_prayer_points'] as List<dynamic>? ?? [])
@@ -206,7 +206,7 @@ class SupabasePrayerWatchRepository implements PrayerWatchRepository {
         .from('profiles')
         .select('id, display_name')
         .ilike('display_name', '%$q%')
-        .order('display_name')
+        .order('display_name', ascending: true)
         .limit(20);
     return rows.map((r) => PwMember(id: r['id'] as String, name: r['display_name'] as String)).toList();
   }
