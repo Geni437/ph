@@ -16,6 +16,8 @@ import '../../../features/bible_study/domain/entities/bible_study_lesson.dart';
 import '../../widgets/admin_data_table.dart';
 import '../../widgets/admin_status_chip.dart';
 import '../../widgets/admin_form_dialog.dart';
+import 'resources/resources_panel.dart';
+import 'resources/resources_providers.dart';
 
 /// Master-detail: courses on the left, the selected course's days on the
 /// right — a genuinely different shape from every other content module,
@@ -52,10 +54,13 @@ class _BibleStudyDesktopScreenState extends ConsumerState<BibleStudyDesktopScree
     final bool confirmed = await showAdminConfirmDialog(
       context,
       title: 'Delete this course?',
-      message: 'Every day in it will be deleted too. This cannot be undone.',
+      message: 'Every day and resource in it will be deleted too. This cannot be undone.',
       isDestructive: true,
     );
     if (!confirmed) return;
+    // Files live outside the database (bucket PDFs, media server audio and
+    // video), so they go first; the rows themselves cascade with the course.
+    await ref.read(resourcesRepositoryProvider).removeFilesForCourse(id);
     await ref.read(bibleStudyCourseDeleteViewModelProvider(id).notifier).delete();
     if (_selectedCourseId == id) setState(() => _selectedCourseId = null);
   }
@@ -93,10 +98,11 @@ class _BibleStudyDesktopScreenState extends ConsumerState<BibleStudyDesktopScree
     final bool confirmed = await showAdminConfirmDialog(
       context,
       title: 'Delete this day?',
-      message: 'This cannot be undone.',
+      message: 'Its resources will be deleted too. This cannot be undone.',
       isDestructive: true,
     );
     if (!confirmed) return;
+    await ref.read(resourcesRepositoryProvider).removeFilesForLesson(id);
     await ref.read(bibleStudyLessonDeleteViewModelProvider(id).notifier).delete();
   }
 
@@ -244,60 +250,73 @@ class _DaysPanel extends ConsumerWidget {
           final List<BibleStudyLesson> days = allLessons.where((l) => l.courseId == courseId).toList()
             ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Name the course whose days these are; the table's own toolbar
-              // carries the count and the add button.
-              SizedBox(
-                height: 36,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    courseTitle == null ? 'Days' : 'Days in $courseTitle',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Expanded(
-                child: AdminDataTable<BibleStudyLesson>(
-                  rows: days,
-                  rowId: (l) => l.id,
-                  onRowTap: (l) => onEditDay(courseId, days, existingLesson: l),
-                  emptyMessage: 'No days yet. Add day 1 to get started.',
-                  actions: [
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add day'),
-                      onPressed: () => onAddDay(courseId, days),
-                    ),
-                  ],
-                  columns: [
-                    DataTableColumnSpec<BibleStudyLesson>(
-                      label: 'Day',
-                      flex: 0,
-                      cellBuilder: (l) => Text('${days.indexOf(l) + 1}'),
-                    ),
-                    DataTableColumnSpec<BibleStudyLesson>(
-                      label: 'Title',
-                      cellBuilder: (l) => Text(l.title),
-                    ),
-                    DataTableColumnSpec<BibleStudyLesson>(
-                      label: 'Scripture',
-                      cellBuilder: (l) => Text(l.scriptureReference ?? '—'),
-                    ),
-                    DataTableColumnSpec<BibleStudyLesson>(
-                      label: '',
-                      cellBuilder: (l) => RowDeleteButton(onPressed: () => onDeleteDay(l.id)),
-                    ),
-                  ],
-                ),
+          final Widget daysTable = AdminDataTable<BibleStudyLesson>(
+            rows: days,
+            rowId: (l) => l.id,
+            onRowTap: (l) => onEditDay(courseId, days, existingLesson: l),
+            emptyMessage: 'No days yet. Add day 1 to get started.',
+            actions: [
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 40)),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add day'),
+                onPressed: () => onAddDay(courseId, days),
               ),
             ],
+            columns: [
+              DataTableColumnSpec<BibleStudyLesson>(
+                label: 'Day',
+                flex: 0,
+                cellBuilder: (l) => Text('${days.indexOf(l) + 1}'),
+              ),
+              DataTableColumnSpec<BibleStudyLesson>(
+                label: 'Title',
+                cellBuilder: (l) => Text(l.title),
+              ),
+              DataTableColumnSpec<BibleStudyLesson>(
+                label: 'Scripture',
+                cellBuilder: (l) => Text(l.scriptureReference ?? '—'),
+              ),
+              DataTableColumnSpec<BibleStudyLesson>(
+                label: '',
+                cellBuilder: (l) => RowDeleteButton(onPressed: () => onDeleteDay(l.id)),
+              ),
+            ],
+          );
+
+          // Days and Resources of one course. Resources are read by the
+          // Prayer Watch app's Academy, not the member app.
+          return DefaultTabController(
+            key: ValueKey<String>(courseId),
+            length: 2,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  courseTitle ?? 'Course',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const TabBar(
+                  isScrollable: true,
+                  tabAlignment: TabAlignment.start,
+                  tabs: [
+                    Tab(text: 'Days'),
+                    Tab(text: 'Resources'),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.md),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      daysTable,
+                      ResourcesPanel(courseId: courseId, days: days),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),

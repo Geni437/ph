@@ -83,6 +83,10 @@ String _errorMessage(Object error) {
 /// The 24/7 channel (`server/tv`): what's in the library, what's scheduled.
 /// Filler loops whenever nothing is scheduled; a scheduled programme plays
 /// from its start time until it ends or the next entry starts.
+/// Whether a media item of [contentType] can be put on TV. Radio audio and
+/// Academy (Bible Study) lessons stay out of the TV library.
+bool showsInTvLibrary(String contentType) => !const {'radio_track', 'jingle', 'study'}.contains(contentType);
+
 class TvChannelTab extends ConsumerStatefulWidget {
   const TvChannelTab({super.key});
 
@@ -148,7 +152,7 @@ class _TvChannelTabState extends ConsumerState<TvChannelTab> {
     final asyncLibrary = ref.watch(mediaServerItemsProvider);
     final asyncSchedule = ref.watch(tvScheduleProvider);
     final List<MediaServerItem> library = (asyncLibrary.value ?? const [])
-        .where((item) => item.contentType != 'radio_track' && item.contentType != 'jingle')
+        .where((item) => showsInTvLibrary(item.contentType))
         .toList();
     final List<MediaServerItem> schedulable = library.where((item) => item.isReady).toList();
     refreshLibraryOnUploads(ref);

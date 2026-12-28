@@ -44,7 +44,7 @@ void main() {
     );
   });
 
-  test('a course\'s resources are listed in their set order', () async {
+  test("a course's resources are listed in their set order", () async {
     await repo.list('c1');
     final Uri u = seen.single.url;
     expect(u.queryParameters['order'], startsWith('sort_order.asc'));
