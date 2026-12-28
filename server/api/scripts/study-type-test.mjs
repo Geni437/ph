@@ -16,4 +16,5 @@ const made = await post({ title: 'Day 1 teaching', contentType: 'study' });
 check(made.status === 201 && made.body.content_type === 'study', 'creates a study item', `${made.status} ${JSON.stringify(made.body)}`);
 check((await post({ title: 'x', contentType: 'nope' })).status === 400, 'still refuses an unknown type');
 if (made.status === 201) await fetch(`${api}/api/media/${made.body.id}`, { method: 'DELETE' });
-process.exit(failures ? 1 : 0);
+process.exitCode = failures ? 1 : 0;
+setTimeout(() => process.exit(process.exitCode), 200).unref();
