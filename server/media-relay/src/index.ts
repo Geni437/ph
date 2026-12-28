@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process';
 import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { redact } from './redact.js';
+import { hlsOptionsFor, restreamsToSocial } from './stream_rules.js';
 // node-media-server ships no type definitions (plain JS, no `.d.ts`) — required
 // via a thin typed wrapper below rather than sprinkled `any` at every call site.
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -105,12 +106,8 @@ const restreamProcesses = new Map<string, RestreamEntry>();
 // Only the `live` app (the Broadcast Studio's services) goes to Facebook/YouTube.
 // The 24/7 TV channel publishes under `tv` and must stay HLS-only, or it would
 // restream to the church's social pages around the clock.
-// live/radio (a presenter's microphone) and live/radiodesk (the admin app's
-// sound desk) are radio sources server/radio carries on the radio channel,
-// not video services, so they stay off social too.
-const RADIO_SOURCES = ['radio', 'radiodesk'];
-function restreamsToSocial(session: PublishSession): boolean {
-  return session.streamApp === 'live' && !RADIO_SOURCES.includes(session.streamName);
+function socialFor(session: PublishSession): boolean {
+  return restreamsToSocial(session.streamApp, session.streamName);
 }
 
 // ffmpeg runs with cwd = the stream's HLS directory, so paths here are
@@ -120,25 +117,10 @@ function restreamsToSocial(session: PublishSession): boolean {
 // restarting at index0.ts would let viewers of the next broadcast get the
 // previous broadcast's cached segments.
 //
-// Window sizing: 4 s segments (two 2 s GOPs; stream copy cuts on the first
-// keyframe past hls_time) x 10 listed = a 40 s live window. The Members App
-// deliberately plays ~16-20 s behind the live edge with a deep forward
-// buffer, so on a slow uplink it needs listed segments that are still well
-// inside the window. The old 6 x 2 s (12 s) window rolled segments off
-// before slow viewers fetched them (404s). hls_delete_threshold keeps 10
-// more unlisted segments (another 40 s) on disk, so a player that fetched
-// the playlist a while ago can still download what it saw listed.
-const HLS_OPTIONS = [
-  'hls_time=4',
-  'hls_list_size=10',
-  'hls_delete_threshold=10',
-  'hls_flags=delete_segments+independent_segments',
-].join(':');
-
-function teeDestination(social: boolean): string {
+function teeDestination(social: boolean, name: string): string {
   const sessionPrefix = Date.now().toString(36);
   const legs = [
-    `[f=hls:${HLS_OPTIONS}:hls_segment_filename=${sessionPrefix}_%d.ts]index.m3u8`,
+    `[f=hls:${hlsOptionsFor(name)}:hls_segment_filename=${sessionPrefix}_%d.ts]index.m3u8`,
   ];
   if (social && FACEBOOK_RTMP_URL) legs.push(`[f=flv]${FACEBOOK_RTMP_URL}`);
   if (social && YOUTUBE_RTMP_URL) legs.push(`[f=flv]${YOUTUBE_RTMP_URL}`);
@@ -181,7 +163,7 @@ function startRestream(session: PublishSession): void {
     '-map', '0:v:0?',
     '-map', '0:a:0?',
     '-f', 'tee',
-    teeDestination(restreamsToSocial(session)),
+    teeDestination(socialFor(session), session.streamName),
   ], { cwd: outputDir });
 
   ffmpeg.stderr.on('data', (chunk: Buffer) => {
@@ -197,7 +179,7 @@ function startRestream(session: PublishSession): void {
   });
 
   restreamProcesses.set(key, { sessionId: session.id, ffmpeg });
-  const social = restreamsToSocial(session);
+  const social = socialFor(session);
   const destinations = ['HLS', social && FACEBOOK_RTMP_URL && 'Facebook', social && YOUTUBE_RTMP_URL && 'YouTube']
     .filter(Boolean)
     .join(', ');
