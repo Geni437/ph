@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:kingdom_platform/core/error/failure.dart';
+import 'package:kingdom_platform/core/error/result.dart';
 import 'package:kingdom_platform/desktop_admin/modules/bible_study/bible_study_desktop_screen.dart';
+import 'package:kingdom_platform/desktop_admin/modules/bible_study/resources/bible_study_resource.dart';
 import 'package:kingdom_platform/desktop_admin/modules/bible_study/resources/resources_panel.dart';
 import 'package:kingdom_platform/desktop_admin/modules/bible_study/resources/resources_providers.dart';
 import 'package:kingdom_platform/desktop_admin/theme/desktop_theme.dart';
@@ -18,10 +21,14 @@ void main() {
   late FakeResourcesRepository resources;
   String? courseDeletedWhenFilesRemoved = 'not called';
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(WidgetTester tester, {bool deleteFails = false}) async {
     await tester.binding.setSurfaceSize(const Size(1400, 900));
-    study = FakeBibleStudyRepository();
-    resources = _OrderCheckingResources(() => courseDeletedWhenFilesRemoved = study.lastDeletedCourseId);
+    study = deleteFails ? _DeleteFails() : FakeBibleStudyRepository();
+    resources = _OrderCheckingResources(() => courseDeletedWhenFilesRemoved = study.lastDeletedCourseId)
+      ..items.addAll(const [
+        BibleStudyResource(id: 'r1', courseId: 'c1', kind: ResourceKind.pdf, title: 'Workbook', url: 'https://x.test/a.pdf', sortOrder: 0),
+        BibleStudyResource(id: 'r2', courseId: 'c1', lessonId: 'l1', kind: ResourceKind.video, title: 'Teaching', url: 'https://x.test/v', mediaId: 'm1', sortOrder: 1),
+      ]);
     await tester.pumpWidget(ProviderScope(
       overrides: [
         bibleStudyRepositoryProvider.overrideWithValue(study),
@@ -38,29 +45,38 @@ void main() {
     await tester.tap(find.text('Resources'));
     await tester.pumpAndSettle();
     expect(find.byType(ResourcesPanel), findsOneWidget);
-    expect(find.text('No resources yet'), findsOneWidget);
+    expect(find.text('Workbook'), findsOneWidget);
   });
 
-  testWidgets('deleting a course removes its resource files first', (tester) async {
-    await pump(tester);
+  Future<void> deleteCourse(WidgetTester tester) async {
     await tester.tap(find.byType(PopupMenuButton<String>).first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
-    expect(resources.calls, ['files:course:c1']);
-    expect(courseDeletedWhenFilesRemoved, isNull);
-    expect(study.lastDeletedCourseId, 'c1');
+  }
+
+  testWidgets('a deleted course takes its resource files with it, after the course is gone', (tester) async {
+    await pump(tester);
+    await deleteCourse(tester);
+    expect(resources.calls, ['read:course:c1', 'files:r1,r2']);
+    expect(courseDeletedWhenFilesRemoved, 'c1');
   });
 
-  testWidgets('deleting a day removes its resource files', (tester) async {
+  testWidgets('a course that fails to delete keeps its files', (tester) async {
+    await pump(tester, deleteFails: true);
+    await deleteCourse(tester);
+    expect(resources.calls, ['read:course:c1']);
+  });
+
+  testWidgets('a deleted day takes its resource files with it', (tester) async {
     await pump(tester);
     await tester.tap(find.byTooltip('Delete').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
-    expect(resources.calls, ['files:lesson:l1']);
+    expect(resources.calls, ['read:lesson:l1', 'files:r2']);
   });
 }
 
@@ -69,8 +85,13 @@ class _OrderCheckingResources extends FakeResourcesRepository {
   final void Function() onCourseFiles;
 
   @override
-  Future<void> removeFilesForCourse(String courseId) async {
+  Future<void> removeFiles(List<BibleStudyResource> rows) async {
     onCourseFiles();
-    await super.removeFilesForCourse(courseId);
+    await super.removeFiles(rows);
   }
+}
+
+class _DeleteFails extends FakeBibleStudyRepository {
+  @override
+  Future<Result<void>> deleteCourse(String courseId) async => const Result.failure(Failure.network());
 }

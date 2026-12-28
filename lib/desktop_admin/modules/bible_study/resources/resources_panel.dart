@@ -4,13 +4,16 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/config/env.dart';
 import '../../../../core/theming/app_spacing.dart';
 import '../../../../core/widgets/admin_confirm_dialog.dart';
 import '../../../../core/widgets/premium_toast.dart';
 import '../../../../features/bible_study/domain/entities/bible_study_lesson.dart';
+import '../../../../features/live_church/data/datasources/media_upload.dart';
 import '../../../../features/live_church/presentation/providers/media_server_provider.dart';
 import '../../../widgets/admin_form_dialog.dart';
 import '../../../widgets/media_item_actions.dart';
+import 'add_media_resource.dart';
 import 'bible_study_resource.dart';
 import 'resources_providers.dart';
 import 'resources_repository.dart';
@@ -65,14 +68,16 @@ class ResourcesPanel extends ConsumerWidget {
   }
 
   void _watchUpload(BuildContext context, WidgetRef ref, String title, Future<void> upload) {
-    showPremiumToast(context, 'Uploading "$title". It will appear here when it is done.');
+    showPremiumToast(context, 'Uploading "$title". Members see it once the upload finishes.');
     unawaited(upload.then(
       (_) {
-        ref.invalidate(courseResourcesProvider(courseId));
-        if (context.mounted) showPremiumToast(context, 'Added "$title"');
+        if (context.mounted) showPremiumToast(context, 'Uploaded "$title"');
       },
       onError: (Object e) {
-        if (context.mounted) showPremiumToast(context, '"$title": ${mediaErrorMessage(e)}');
+        if (!context.mounted) return;
+        // A failed upload removed its row; a paused one stays to resume.
+        if (e is! MediaUploadPaused) ref.invalidate(courseResourcesProvider(courseId));
+        showPremiumToast(context, '"$title": ${mediaErrorMessage(e)}');
       },
     ));
   }
@@ -289,21 +294,20 @@ class _ResourceFormState extends ConsumerState<_ResourceForm> {
         case ResourceKind.video:
           final media = ref.read(mediaServerRemoteDataSourceProvider);
           final XFile file = _file!;
-          final ResourceKind kind = widget.kind;
-          final String courseId = widget.courseId;
-          final String? lessonId = _lessonId;
-          final int sortOrder = widget.sortOrder;
-          widget.onBackgroundUpload(
-            title,
-            media.uploadMedia(file: file, title: title, contentType: 'study').then(
-                  (up) => repo.create(
-                    courseId: courseId, lessonId: lessonId, kind: kind, title: title,
-                    url: up.url, mediaId: up.mediaItemId, sortOrder: sortOrder,
-                  ),
-                ),
+          final MediaResourceAdd added = await addMediaResource(
+            repo: repo,
+            createItem: (t) => media.createMediaItem(title: t, contentType: 'study'),
+            uploadInto: (id) => media.uploadMedia(file: file, title: title, contentType: 'study', replaceItemId: id),
+            deleteItem: media.deleteMediaItem,
+            keepOnError: (e) => e is MediaUploadPaused,
+            mediaBase: Env.mediaServerBaseUrl,
+            courseId: widget.courseId,
+            lessonId: _lessonId,
+            kind: widget.kind,
+            title: title,
+            sortOrder: widget.sortOrder,
           );
-          if (mounted) Navigator.of(context).pop();
-          return;
+          widget.onBackgroundUpload(title, added.upload);
       }
       ref.invalidate(courseResourcesProvider(widget.courseId));
       if (mounted) Navigator.of(context).pop();

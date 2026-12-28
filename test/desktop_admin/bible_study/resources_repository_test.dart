@@ -73,19 +73,30 @@ void main() {
     expect(seen.any((r) => r.method == 'DELETE' && r.url.path.endsWith('/bible_study_resources')), isTrue);
   });
 
-  test('before a course is deleted, all its files are removed', () async {
-    rows = [row('r1', 'pdf', path: 'c1/a.pdf'), row('r2', 'video', media: 'm1'), row('r3', 'link')];
-    await repo.removeFilesForCourse('c1');
-    expect(seen.first.url.queryParameters['course_id'], 'eq.c1');
+  test("a course's and a day's resources can be read before they are deleted", () async {
+    rows = [row('r1', 'pdf', path: 'c1/a.pdf')];
+    expect((await repo.forCourse('c1')).single.id, 'r1');
+    expect(seen.last.url.queryParameters['course_id'], 'eq.c1');
+    await repo.forLesson('l1');
+    expect(seen.last.url.queryParameters['lesson_id'], 'eq.l1');
+  });
+
+  test('removing files takes the PDFs and the media items', () async {
+    await repo.removeFiles([
+      BibleStudyResource.fromRow(row('r1', 'pdf', path: 'c1/a.pdf')),
+      BibleStudyResource.fromRow(row('r2', 'video', media: 'm1')),
+      BibleStudyResource.fromRow(row('r3', 'link')),
+    ]);
     expect(seen.any((r) => r.url.path.startsWith('/storage/') && r.body.contains('c1/a.pdf')), isTrue);
     expect(mediaDeleted, ['m1']);
   });
 
-  test('before a day is deleted, its files are removed', () async {
-    rows = [row('r2', 'audio', lesson: 'l1', media: 'm2')];
-    await repo.removeFilesForLesson('l1');
-    expect(seen.first.url.queryParameters['lesson_id'], 'eq.l1');
-    expect(mediaDeleted, ['m2']);
+  test('a read that fails gives no rows rather than an error', () async {
+    repo = ResourcesRepository(
+      SupabaseClient('http://supabase.test', 'anon', httpClient: MockClient((req) async =>
+          http.Response('{"message":"down"}', 500, headers: {'content-type': 'application/json'}, request: req))),
+    );
+    expect(await repo.forCourse('c1'), isEmpty);
   });
 
   test('a file that will not delete does not stop the course delete', () async {
@@ -99,7 +110,7 @@ void main() {
       })),
       deleteMedia: (id) async => throw Exception('media server down'),
     );
-    await expectLater(repo.removeFilesForCourse('c1'), completes);
+    await expectLater(repo.removeFiles(rows.map(BibleStudyResource.fromRow).toList()), completes);
   });
 
   test('reorder writes each position', () async {

@@ -59,10 +59,21 @@ class _BibleStudyDesktopScreenState extends ConsumerState<BibleStudyDesktopScree
     );
     if (!confirmed) return;
     // Files live outside the database (bucket PDFs, media server audio and
-    // video), so they go first; the rows themselves cascade with the course.
-    await ref.read(resourcesRepositoryProvider).removeFilesForCourse(id);
-    await ref.read(bibleStudyCourseDeleteViewModelProvider(id).notifier).delete();
-    if (_selectedCourseId == id) setState(() => _selectedCourseId = null);
+    // video). Note them, delete the course (its rows cascade), and only then
+    // remove the files, so a failed delete leaves everything working.
+    final resources = ref.read(resourcesRepositoryProvider);
+    final rows = await resources.forCourse(id);
+    final viewModel = bibleStudyCourseDeleteViewModelProvider(id);
+    // Held open so the result is still there to read once delete() ends.
+    final sub = ref.listenManual(viewModel, (_, _) {});
+    try {
+      await ref.read(viewModel.notifier).delete();
+      if (sub.read().hasError) return;
+    } finally {
+      sub.close();
+    }
+    await resources.removeFiles(rows);
+    if (mounted && _selectedCourseId == id) setState(() => _selectedCourseId = null);
   }
 
   Future<void> _openLessonForm(
@@ -102,8 +113,18 @@ class _BibleStudyDesktopScreenState extends ConsumerState<BibleStudyDesktopScree
       isDestructive: true,
     );
     if (!confirmed) return;
-    await ref.read(resourcesRepositoryProvider).removeFilesForLesson(id);
-    await ref.read(bibleStudyLessonDeleteViewModelProvider(id).notifier).delete();
+    final resources = ref.read(resourcesRepositoryProvider);
+    final rows = await resources.forLesson(id);
+    final viewModel = bibleStudyLessonDeleteViewModelProvider(id);
+    // Held open so the result is still there to read once delete() ends.
+    final sub = ref.listenManual(viewModel, (_, _) {});
+    try {
+      await ref.read(viewModel.notifier).delete();
+      if (sub.read().hasError) return;
+    } finally {
+      sub.close();
+    }
+    await resources.removeFiles(rows);
   }
 
   @override

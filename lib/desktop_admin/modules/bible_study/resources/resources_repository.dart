@@ -26,7 +26,7 @@ class ResourcesRepository {
     return rows.map(BibleStudyResource.fromRow).toList();
   }
 
-  Future<void> create({
+  Future<BibleStudyResource> create({
     required String courseId,
     required ResourceKind kind,
     required String title,
@@ -36,7 +36,7 @@ class ResourcesRepository {
     String? mediaId,
     String? storagePath,
   }) async {
-    await _client.from(_table).insert({
+    final Map<String, dynamic> row = await _client.from(_table).insert({
       'course_id': courseId,
       'lesson_id': lessonId,
       'kind': kind.name,
@@ -45,7 +45,8 @@ class ResourcesRepository {
       'media_id': mediaId,
       'storage_path': storagePath,
       'sort_order': sortOrder,
-    });
+    }).select().single();
+    return BibleStudyResource.fromRow(row);
   }
 
   Future<void> reorder(List<String> idsInOrder) async {
@@ -71,22 +72,23 @@ class ResourcesRepository {
     await _client.from(_table).delete().eq('id', r.id);
   }
 
-  Future<void> removeFilesForCourse(String courseId) async {
-    await _removeFilesWhere('course_id', courseId);
-  }
+  /// A course's resources, read before it is deleted so their files can go
+  /// after it. Empty when the read fails: a delete must not wait on it.
+  Future<List<BibleStudyResource>> forCourse(String courseId) => _where('course_id', courseId);
 
-  Future<void> removeFilesForLesson(String lessonId) async {
-    await _removeFilesWhere('lesson_id', lessonId);
-  }
+  Future<List<BibleStudyResource>> forLesson(String lessonId) => _where('lesson_id', lessonId);
 
-  Future<void> _removeFilesWhere(String column, String value) async {
+  Future<List<BibleStudyResource>> _where(String column, String value) async {
     try {
       final List<Map<String, dynamic>> rows = await _client.from(_table).select().eq(column, value);
-      await _removeFiles(rows.map(BibleStudyResource.fromRow).toList());
+      return rows.map(BibleStudyResource.fromRow).toList();
     } on Object catch (e) {
-      debugPrint('Resource cleanup for $column=$value failed: $e');
+      debugPrint('Could not read resources for $column=$value: $e');
+      return const [];
     }
   }
+
+  Future<void> removeFiles(List<BibleStudyResource> items) => _removeFiles(items);
 
   /// Never throws: a file left behind must not block deleting its course.
   Future<void> _removeFiles(List<BibleStudyResource> items) async {

@@ -11,7 +11,7 @@ class FakeResourcesRepository implements ResourcesRepository {
       (items.where((r) => r.courseId == courseId).toList()..sort((a, b) => a.sortOrder.compareTo(b.sortOrder)));
 
   @override
-  Future<void> create({
+  Future<BibleStudyResource> create({
     required String courseId,
     required ResourceKind kind,
     required String title,
@@ -22,11 +22,16 @@ class FakeResourcesRepository implements ResourcesRepository {
     String? storagePath,
   }) async {
     calls.add('create:${kind.name}:$title:$url:${lessonId ?? 'course'}');
-    items.add(BibleStudyResource(
+    if (failCreate) throw Exception('insert refused');
+    final BibleStudyResource r = BibleStudyResource(
       id: 'n${items.length}', courseId: courseId, lessonId: lessonId, kind: kind,
-      title: title, url: url, sortOrder: sortOrder,
-    ));
+      title: title, url: url, mediaId: mediaId, sortOrder: sortOrder,
+    );
+    items.add(r);
+    return r;
   }
+
+  bool failCreate = false;
 
   @override
   Future<void> delete(BibleStudyResource r) async {
@@ -38,10 +43,20 @@ class FakeResourcesRepository implements ResourcesRepository {
   Future<void> reorder(List<String> idsInOrder) async => calls.add('reorder:${idsInOrder.join(',')}');
 
   @override
-  Future<void> removeFilesForCourse(String courseId) async => calls.add('files:course:$courseId');
+  Future<List<BibleStudyResource>> forCourse(String courseId) async {
+    calls.add('read:course:$courseId');
+    return items.where((r) => r.courseId == courseId).toList();
+  }
 
   @override
-  Future<void> removeFilesForLesson(String lessonId) async => calls.add('files:lesson:$lessonId');
+  Future<List<BibleStudyResource>> forLesson(String lessonId) async {
+    calls.add('read:lesson:$lessonId');
+    return items.where((r) => r.lessonId == lessonId).toList();
+  }
+
+  @override
+  Future<void> removeFiles(List<BibleStudyResource> rows) async =>
+      calls.add('files:${rows.map((r) => r.id).join(',')}');
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
