@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Courses, days and resources (PDF, audio, video, link) from Bible Study, managed in the desktop admin and shown in both the member app and the Prayer Watch app's Academy tab, with shared progress.
+**Goal:** Courses, days and resources (PDF, audio, video, link) from Bible Study, managed in the desktop admin and shown in the Prayer Watch app's Academy tab. The member app is not changed at all (user instruction 2026-12-28).
 
-**Architecture:** One new table `bible_study_resources` plus a public `course-resources` bucket. The existing Bible Study datasource and repository grow resource methods and delete files when courses or days are deleted. The desktop admin gets a Resources tab. Both apps read the same rows. Audio and video go through the media server with a new content type `study`, and play through the existing `resolvePlayback`.
+**Architecture:** One new table `bible_study_resources` plus a public `course-resources` bucket. Resource code lives in the desktop admin module only (`lib/desktop_admin/modules/bible_study/`), so `lib/features/bible_study` and every member-app file stay as they are. The admin removes a course's or day's resource files before it deletes the course or day. The Prayer Watch app reads the rows. Audio and video go through the media server with a new content type `study`, and play through the existing `resolvePlayback`.
 
 **Tech Stack:** Supabase (Postgres, RLS, Storage), Fastify media API, Flutter 3.41.6 + Riverpod 3 + supabase_flutter, video_player, just_audio, url_launcher.
 
@@ -12,6 +12,7 @@
 
 ## Global Constraints
 
+- Do not modify the member app: no edits under `lib/features/`, `lib/main.dart` flows, or member builds.
 - No costs, no paid or third-party services, no Supabase Realtime. Do not break existing Bible Study screens.
 - Every supabase-dart `.order()` passes `ascending: true` unless descending is meant.
 - Resource kinds: `pdf | audio | video | link`. Title 1 to 150 characters. Links must start with `https://`.
@@ -29,7 +30,7 @@
 4. Prayer Watch Academy offline: the last cached course list shows, not an error screen.
 5. Resources added to a day show only on that day; course-wide resources (lesson_id null) show on the course page.
 
-Each line has a test in the owning task (Tasks 1, 3, 5, 6).
+Each line has a test in the owning task (Tasks 1, 3, 6).
 
 ---
 
@@ -67,26 +68,23 @@ Audio/video rows store the media server file URL in `url` and the item id in `me
 - [ ] **Step 4:** Run the test — Expected: PASS.
 - [ ] **Step 5:** Commit.
 
-### Task 3: PH domain and data for resources
+### Task 3: Admin resources data (desktop admin module only)
 
 **Files:**
-- Create: `lib/features/bible_study/domain/entities/bible_study_resource.dart`
-- Modify: `bible_study_remote_datasource.dart`, `bible_study_repository.dart`, `bible_study_repository_impl.dart`
-- Modify: `test/features/bible_study/fakes/fake_bible_study_repository.dart`
-- Test: `test/features/bible_study/data/repositories/bible_study_resources_test.dart`, plus a provider test
+- Create: `lib/desktop_admin/modules/bible_study/resources/bible_study_resource.dart`, `resources_repository.dart`, `resources_providers.dart`
+- Test: `test/desktop_admin/bible_study/resources_repository_test.dart`
 
 **Interfaces:**
 - Produces:
   - `enum ResourceKind { pdf, audio, video, link }`; `class BibleStudyResource { id, courseId, lessonId?, kind, title, url, mediaId?, storagePath?, sortOrder; fromRow(Map); }`
-  - Datasource: `getResourceRows(String courseId)` (order `sort_order` ascending), `insertResource(Map)`, `updateResourceOrder(String id, int sortOrder)`, `deleteResourceRow(String id)`, `uploadResourcePdf(String path, Uint8List bytes) -> String publicUrl`, `removeResourceFiles(List<String> paths)`.
-  - Repository: `Future<Result<List<BibleStudyResource>>> getResources(String courseId)`, `createResource({...})`, `reorderResources(List<String> idsInOrder)`, `deleteResource(BibleStudyResource r)`.
-  - `deleteCourse(id)` and `deleteLesson(id)` first load affected resources, then remove bucket files and media items (via an injected `Future<void> Function(String mediaId)? deleteMedia`), swallowing and logging file-removal failures, then delete the row.
-  - Provider `bibleStudyResourcesProvider(courseId)` (FutureProvider.family).
+  - `ResourcesRepository(SupabaseClient, {Future<void> Function(String mediaId)? deleteMedia})`: `list(courseId)` (order `sort_order` ascending), `create({...})`, `reorder(List<String> idsInOrder)`, `delete(BibleStudyResource)`, `uploadPdf(courseId, fileName, bytes) -> (path, publicUrl)`, `removeFilesForCourse(courseId)`, `removeFilesForLesson(lessonId)`. File-removal failures are caught and logged, never thrown.
+  - `resourcesRepositoryProvider`, `courseResourcesProvider(courseId)`.
+  - The desktop screen's `_deleteCourse`/`_deleteLesson` call `removeFilesFor…` before the existing delete view model.
 
-- [ ] **Step 1:** Tests: `fromRow` parses all kinds and rejects unknown kind; `getResources` sorts by sortOrder; `deleteResource` removes the storage path for pdf and calls deleteMedia for audio/video; `deleteCourse` with a pdf + video resource removes both files then the course; `deleteCourse` still deletes the course when file removal throws (Review Focus 1).
+- [ ] **Step 1:** Tests (MockClient, as in `prayer_watch_queries_test.dart`): list request uses `sort_order.asc`; `fromRow` parses all kinds and rejects unknown; `delete` removes the storage object for pdf and calls deleteMedia for video; `removeFilesForCourse` with a pdf + video row removes both; a storage failure does not throw (Review Focus 1).
 - [ ] **Step 2:** Run — Expected: FAIL (missing types).
 - [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run the bible_study tests — Expected: PASS; existing bible_study tests still pass.
+- [ ] **Step 4:** Run — Expected: PASS.
 - [ ] **Step 5:** Commit.
 
 ### Task 4: Desktop admin Resources tab
@@ -97,29 +95,13 @@ Audio/video rows store the media server file URL in `url` and the item id in `me
 - Test: `test/desktop_admin/bible_study/resources_panel_test.dart`
 
 **Interfaces:**
-- Consumes: Task 3 repository + provider; `mediaServerRemoteDataSourceProvider.uploadMedia(contentType: 'study')`.
+- Consumes: Task 3 `ResourcesRepository` + `courseResourcesProvider`; `mediaServerRemoteDataSourceProvider.uploadMedia(contentType: 'study')`.
 - UI: list of resources (kind icon, title, "Day N" or "Whole course"), Add menu: PDF (file picker, ≤20 MB, uploads to bucket), Audio/Video (upload with progress), Link (title + https URL validation). Up/down reorder. Delete with `showAdminConfirmDialog`.
 
 - [ ] **Step 1:** Widget tests with the fake repo: shows rows in order; link form rejects `http://` with an inline error; delete asks to confirm then calls `deleteResource`; empty state "No resources yet" with an Add button.
 - [ ] **Step 2:** Run — Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run — Expected: PASS; `flutter analyze` clean for touched files.
-- [ ] **Step 5:** Commit.
-
-### Task 5: Member app resources
-
-**Files:**
-- Create: `lib/features/bible_study/presentation/widgets/resource_list.dart`, `resource_opener.dart`
-- Modify: `course_lessons_screen.dart` (Resources section for course-wide rows; per-day rows under the selected day)
-- Test: `test/features/bible_study/presentation/resource_list_test.dart`
-
-**Interfaces:**
-- `ResourceOpener.open(context, resource)`: pdf/link → `launchUrl(externalApplication)`; audio/video → `resolvePlayback(url)`; `preparing` → snackbar "Still being prepared"; error → "This resource can't be opened right now"; else push a player screen (chewie for video, just_audio for audio).
-
-- [ ] **Step 1:** Tests: course-wide vs per-day split (Review Focus 5); preparing shows "Still being prepared" (Review Focus 3); a thrown error shows the error copy.
-- [ ] **Step 2:** Run — Expected: FAIL.
-- [ ] **Step 3:** Implement.
-- [ ] **Step 4:** Run bible_study tests — Expected: PASS.
 - [ ] **Step 5:** Commit.
 
 ### Task 6: Prayer Watch Academy
@@ -142,8 +124,7 @@ Audio/video rows store the media server file URL in `url` and the item id in `me
 ### Task 7: Release builds
 
 - [ ] PW: bump to `1.0.0+4`, `flutter build apk --release`, install on the S24 (R5CX12F0PYR), copy to `Desktop\Awaken Prayer Watch 1.0.0 (4).apk`, delete the (3) APK.
-- [ ] PH: bump to `1.0.0+27`; Windows admin installer `1.0.0.27` per the installer memory recipe (PowerShell, capital `C:`, clear ephemeral and stamps first, not alongside an Android build); remove older installers from the Desktop.
-- [ ] Member app Play bundle `1.0.0+27` (`--dart-define-from-file=env/supabase.json`), one named `.aab`.
+- [ ] PH: bump to `1.0.0+27` (admin installer only; no member build); Windows admin installer `1.0.0.27` per the installer memory recipe (PowerShell, capital `C:`, clear ephemeral and stamps first, not alongside an Android build); remove older installers from the Desktop.
 - [ ] Full PH suite: same 19 pre-existing failures only. Commit version bumps.
 
 ## Final checks
