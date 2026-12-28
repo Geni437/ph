@@ -51,7 +51,7 @@ npm run build
 
    `https://media-api.kingdomplatformchurch.site/api/pw/watch/<id>/live`
 
-   You should see something like `{"live":false,"slotId":null,...,"hlsUrl":"https://media-live.../live/pw-<id>/index.m3u8"}`. If `hlsUrl` is `null`, `LIVE_HLS_BASE` is missing from `start-api.bat`.
+   You should see something like `{"live":false,"slotId":null,...,"hlsUrl":"https://media-live.../hls/live/pw-<id>/index.m3u8"}`. If `hlsUrl` is `null`, `LIVE_HLS_BASE` is missing from `start-api.bat`.
 3. A request without signing in, such as `.../api/pw/me/stats`, should answer `401`. That is correct: the app sends the member's sign-in.
 4. In the admin's Prayer Watch screen, the live status column fills in within 15 seconds. If it shows an error, `SUPABASE_URL` or `SUPABASE_ANON_KEY` is wrong or missing.
 

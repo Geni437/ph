@@ -17,5 +17,5 @@ export const liveByWatch = new Map<string, LiveSnapshot>();
 export const idle = (): LiveSnapshot => ({ live: false, slotId: null, memberName: null, startedAt: null, listeners: 0, amens: 0, pointIndex: 0 });
 
 export function hlsUrlFor(watchId: string): string | null {
-  return config.liveHlsBase ? `${config.liveHlsBase.replace(/\/$/, '')}/live/pw-${watchId}/index.m3u8` : null;
+  return config.liveHlsBase ? `${config.liveHlsBase.replace(/\/$/, '')}/hls/live/pw-${watchId}/index.m3u8` : null;
 }

@@ -9,7 +9,7 @@ stop_early $DBP $AP
 export DATABASE_URL="postgres://postgres@127.0.0.1:$DBP/postgres"
 DEV_DB_PORT=$DBP npx tsx scripts/dev-db.ts > /tmp/pw-db.log 2>&1 & DB=$!
 for i in $(seq 1 60); do grep -q listening /tmp/pw-db.log 2>/dev/null && break; sleep 0.5; done
-export NODE_ENV=test PORT=$AP PW_TEST_JWT_SECRET=test-secret PW_FFMPEG=stub PW_DROP_MS=1500 \
+export NODE_ENV=test PORT=$AP PW_TEST_JWT_SECRET=test-secret PW_FFMPEG=stub PW_DROP_MS=1500 PW_CLASS_GRACE_MS=1000 \
   PW_TEST_ADMINS=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa PW_TEST_FIXTURE="$(mktemp).json" \
   MEDIA_STORAGE_DIR="$(mktemp -d)" RTMP_PUBLISH_SECRET=test-rtmp LIVE_HLS_BASE=https://hls.test
 echo '{"slots":[]}' > "$PW_TEST_FIXTURE"

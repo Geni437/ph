@@ -31,5 +31,5 @@ r = await get(`/api/pw/watch/${W}/status`, token(member));
 check(r.status === 403, 'member is refused status', String(r.status));
 r = await get(`/api/pw/watch/${W}/live`, token(member));
 check(r.status === 200 && r.body?.live === false, 'nobody live yet', JSON.stringify(r.body));
-check(r.body?.hlsUrl === `https://hls.test/live/pw-${W}/index.m3u8`, 'hls url per watch', r.body?.hlsUrl);
+check(r.body?.hlsUrl === `https://hls.test/hls/live/pw-${W}/index.m3u8`, 'hls url per watch', r.body?.hlsUrl);
 done();

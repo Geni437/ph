@@ -3,8 +3,27 @@ import { pool } from '../db/pool.js';
 import { isAdmin, requireMember } from '../pw/auth.js';
 import { getWatchSlots } from '../pw/slots.js';
 import { hlsUrlFor, idle, liveByWatch } from '../pw/state.js';
+import { classHlsUrl, getClass, liveByClass } from '../pw/classes.js';
+import { LookupError } from '../pw/slots.js';
 
 export async function pwRoutes(app: FastifyInstance) {
+  // An Academy class right now. The HLS address is only handed out here, to
+  // signed-in members who can see the class.
+  app.get<{ Params: { id: string } }>('/api/pw/class/:id/live', async (request, reply) => {
+    const user = await requireMember(request, reply);
+    if (!user) return;
+    let row;
+    try {
+      row = await getClass(request.params.id, user.token);
+    } catch (e) {
+      if (e instanceof LookupError) return reply.code(503).send({ error: 'Try again shortly' });
+      throw e;
+    }
+    if (!row) return reply.code(404).send({ error: 'Not found' });
+    const now = liveByClass.get(row.id) ?? { live: false, speakerName: null, attendees: 0 };
+    return { ...now, hlsUrl: now.live ? classHlsUrl(row.id) : null };
+  });
+
   app.get('/api/pw/me/stats', async (request, reply) => {
     const user = await requireMember(request, reply);
     if (!user) return;

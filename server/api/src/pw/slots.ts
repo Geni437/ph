@@ -19,8 +19,8 @@ const toSlot = (r: RawSlot): PwSlot => ({ ...r, startsAt: new Date(r.startsAt), 
 /** Supabase could not answer (network, timeout, 5xx): not the same as "no such row". */
 export class LookupError extends Error {}
 
-type Fixture = { slots?: RawSlot[]; names?: Record<string, string>; fail?: boolean };
-function fixtureFile(): Fixture | null {
+type Fixture = { slots?: RawSlot[]; names?: Record<string, string>; classes?: Array<Record<string, unknown>>; fail?: boolean };
+export function fixtureFile(): Fixture | null {
   if (!config.pwTestJwtSecret || !process.env.PW_TEST_FIXTURE) return null;
   const fx = JSON.parse(readFileSync(process.env.PW_TEST_FIXTURE, 'utf8')) as Fixture;
   if (fx.fail) throw new LookupError('test fixture failure');
@@ -41,7 +41,7 @@ async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   return value;
 }
 
-async function rest(path: string, token: string): Promise<unknown[]> {
+export async function rest(path: string, token: string): Promise<unknown[]> {
   if (!config.supabaseUrl || !config.supabaseAnonKey) return [];
   let res: Response;
   try {
