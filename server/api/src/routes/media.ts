@@ -15,10 +15,10 @@ import {
 import { getTvSection, nextOrderInSection } from '../db/tv_sections.js';
 import { removeUploadsFor } from '../storage_sweep.js';
 
-// Mirrors media_items' content_type check constraint (db/init/001, 002, 003, 006) —
+// Mirrors media_items' content_type check constraint (db/init/001, 002, 003, 006, 013) —
 // validated here too so a bad value fails with a 400, not a raw Postgres
 // check-constraint violation (500).
-const VALID_CONTENT_TYPES = ['sermon', 'message', 'other', 'radio_track', 'tv_filler', 'jingle'];
+const VALID_CONTENT_TYPES = ['sermon', 'message', 'other', 'radio_track', 'tv_filler', 'jingle', 'study'];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Removes an item's stored file and its transcoded copies (files/<id>/). */
