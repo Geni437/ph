@@ -110,6 +110,15 @@ class ClassSession {
       if (isBinary) return;
       const msg = parse(data);
       if (!msg) return;
+      if (msg.type === 'token' && typeof msg.token === 'string') {
+        // The desktop sends its refreshed sign-in so status writes at the
+        // end of a long class aren't made with an expired token.
+        const fresh = msg.token;
+        void verifySupabaseToken(fresh).then((u) => {
+          if (u && u.userId === user.userId) this.token = u.token;
+        });
+        return;
+      }
       if (msg.type === 'start' && !this.live) {
         this.live = true;
         void setStatus(this.id, 'live', this.token, this.log);
@@ -231,6 +240,15 @@ export function attachPwClasses(server: Server, log: Log) {
         throw e;
       }
       if (!row || row.status === 'cancelled') return refuse(socket, 404, 'Not Found');
+      if (row.status === 'ended' && !sessions.get(row.id)?.live) {
+        // Over for good: say so (a phone that missed the end stops waiting)
+        // and never open a room that a start could bring back to life.
+        return wss.handleUpgrade(req, socket, head, (ws) => {
+          ws.on('error', () => {});
+          ws.send(JSON.stringify({ type: 'ended' }));
+          ws.close(1000, 'ended');
+        });
+      }
       const name = role === 'member'
         ? ((await getDisplayName(user.userId, user.token).catch(() => null)) ?? 'A member').slice(0, 60)
         : '';

@@ -5,13 +5,17 @@ import WebSocket from 'ws';
 import { api, check, done, get, token } from './pw-test-lib.mjs';
 
 const K = '77777777-0000-0000-0000-00000000000a';
+const E = '77777777-0000-0000-0000-00000000000e';
 const admin = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
 const ann = '11111111-1111-1111-1111-111111111111';
 const ben = '55555555-5555-5555-5555-555555555555';
 writeFileSync(process.env.PW_TEST_FIXTURE, JSON.stringify({
   slots: [],
   names: { [ann]: 'Ann Shilongo', [ben]: 'Ben Iipinge' },
-  classes: [{ id: K, title: 'Day 3 class', status: 'scheduled', starts_at: new Date().toISOString(), minutes: 60 }],
+  classes: [
+    { id: K, title: 'Day 3 class', status: 'scheduled', starts_at: new Date().toISOString(), minutes: 60 },
+    { id: E, title: 'Day 1 class', status: 'ended', starts_at: new Date().toISOString(), minutes: 60 },
+  ],
 }));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const wsUrl = (role, user, id = K) => `${api.replace('http', 'ws')}/api/pw/class/${id}?role=${role}&access_token=${token(user)}`;
@@ -92,4 +96,15 @@ t2.ws.close();
 await sleep(1500);
 check((await get(`/api/pw/class/${K}/live`, token(ann))).body.live === false, 'ends after the grace without the teacher');
 check(last(a, 'ended') !== undefined, 'members are told the class ended');
+
+// An ended class stays ended: whoever connects is told so, and start does nothing.
+const late = await open(wsUrl('member', ann, E));
+await sleep(150);
+check(last(late, 'ended') !== undefined, 'a member reaching an ended class is told it ended');
+const back = await open(wsUrl('teacher', admin, E));
+await sleep(150);
+check(last(back, 'ended') !== undefined, 'a teacher reaching an ended class is told it ended');
+if (back.ws.readyState === WebSocket.OPEN) send(back, { type: 'start' });
+await sleep(150);
+check((await get(`/api/pw/class/${E}/live`, token(ann))).body.live === false, 'an ended class cannot be started again');
 done();
