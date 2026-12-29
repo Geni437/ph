@@ -41,7 +41,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Name'), findsOneWidget);
-    expect(find.text('Sort Order'), findsOneWidget);
+    expect(find.text('Sort order'), findsOneWidget);
     expect(find.text('Active'), findsOneWidget);
     expect(find.text('Goal amount in dollars (optional)'), findsOneWidget);
     expect(find.text('Campaign ends at (optional)'), findsOneWidget);

@@ -51,7 +51,7 @@ void main() {
     expect(find.text(_dayTitleLabel), findsOneWidget);
     expect(find.text('Devotional'), findsOneWidget);
     expect(find.text('Supporting Scripture (optional)'), findsOneWidget);
-    expect(find.text('Add Day'), findsOneWidget);
+    expect(find.text('Add day'), findsOneWidget);
     expect(find.text('Delete'), findsNothing);
   });
 
@@ -67,7 +67,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Save Changes'), findsOneWidget);
+    expect(find.text('Save changes'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
     final titleField = tester.widget<TextFormField>(
       find
@@ -86,8 +86,8 @@ void main() {
       await tester.pumpWidget(wrap(repository: FakeBibleStudyRepository()));
       await tester.pumpAndSettle();
 
-      await tester.ensureVisible(find.text('Add Day'));
-      await tester.tap(find.text('Add Day'));
+      await tester.ensureVisible(find.text('Add day'));
+      await tester.tap(find.text('Add day'));
       await tester.pumpAndSettle();
 
       expect(find.text('Title is required.'), findsOneWidget);
@@ -126,8 +126,8 @@ void main() {
             .first,
         'God is the eternal Creator.',
       );
-      await tester.ensureVisible(find.text('Add Day'));
-      await tester.tap(find.text('Add Day'));
+      await tester.ensureVisible(find.text('Add day'));
+      await tester.tap(find.text('Add day'));
       await tester.pumpAndSettle();
 
       expect(repository.lastLessonSaveArgs?.id, isNull);
