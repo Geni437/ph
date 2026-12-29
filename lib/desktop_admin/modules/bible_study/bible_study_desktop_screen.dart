@@ -16,6 +16,9 @@ import '../../../features/bible_study/domain/entities/bible_study_lesson.dart';
 import '../../widgets/admin_data_table.dart';
 import '../../widgets/admin_status_chip.dart';
 import '../../widgets/admin_form_dialog.dart';
+import 'live_classes/classroom_window.dart';
+import 'live_classes/live_classes_panel.dart';
+import 'live_classes/live_classes_providers.dart';
 import 'resources/resources_panel.dart';
 import 'resources/resources_providers.dart';
 
@@ -305,11 +308,11 @@ class _DaysPanel extends ConsumerWidget {
             ],
           );
 
-          // Days and Resources of one course. Resources are read by the
-          // Prayer Watch app's Academy, not the member app.
+          // Days, Resources and Live classes of one course. Resources and
+          // classes are for the Prayer Watch app's Academy, not the member app.
           return DefaultTabController(
             key: ValueKey<String>(courseId),
-            length: 2,
+            length: 3,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -325,6 +328,7 @@ class _DaysPanel extends ConsumerWidget {
                   tabs: [
                     Tab(text: 'Days'),
                     Tab(text: 'Resources'),
+                    Tab(text: 'Live classes'),
                   ],
                 ),
                 const SizedBox(height: AppSpacing.md),
@@ -333,6 +337,15 @@ class _DaysPanel extends ConsumerWidget {
                     children: [
                       daysTable,
                       ResourcesPanel(courseId: courseId, days: days),
+                      LiveClassesPanel(
+                        courseId: courseId,
+                        days: days,
+                        onOpenClassroom: (c) async {
+                          final int i = days.indexWhere((d) => d.id == c.lessonId);
+                          await openClassroomWindow(context, c, i == -1 ? 'A day' : 'Day ${i + 1}');
+                          ref.invalidate(courseLiveClassesProvider(courseId));
+                        },
+                      ),
                     ],
                   ),
                 ),

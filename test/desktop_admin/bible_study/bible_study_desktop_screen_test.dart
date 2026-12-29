@@ -5,6 +5,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:kingdom_platform/core/error/failure.dart';
 import 'package:kingdom_platform/core/error/result.dart';
 import 'package:kingdom_platform/desktop_admin/modules/bible_study/bible_study_desktop_screen.dart';
+import 'package:kingdom_platform/desktop_admin/modules/bible_study/live_classes/live_classes_panel.dart';
+import 'package:kingdom_platform/desktop_admin/modules/bible_study/live_classes/live_classes_providers.dart';
 import 'package:kingdom_platform/desktop_admin/modules/bible_study/resources/bible_study_resource.dart';
 import 'package:kingdom_platform/desktop_admin/modules/bible_study/resources/resources_panel.dart';
 import 'package:kingdom_platform/desktop_admin/modules/bible_study/resources/resources_providers.dart';
@@ -13,6 +15,7 @@ import 'package:kingdom_platform/features/bible_study/data/repositories/bible_st
 
 import '../../features/bible_study/fakes/fake_bible_study_repository.dart';
 import 'fake_resources_repository.dart';
+import 'live_classes/fake_live_classes_repository.dart';
 
 void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
@@ -33,6 +36,7 @@ void main() {
       overrides: [
         bibleStudyRepositoryProvider.overrideWithValue(study),
         resourcesRepositoryProvider.overrideWithValue(resources),
+        liveClassesRepositoryProvider.overrideWithValue(FakeLiveClassesRepository()),
       ],
       child: MaterialApp(theme: DesktopTheme.light, home: const Scaffold(body: BibleStudyDesktopScreen())),
     ));
@@ -46,6 +50,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(ResourcesPanel), findsOneWidget);
     expect(find.text('Workbook'), findsOneWidget);
+  });
+
+  testWidgets('a course has a Live classes tab', (tester) async {
+    await pump(tester);
+    await tester.tap(find.text('Live classes'));
+    await tester.pumpAndSettle();
+    expect(find.byType(LiveClassesPanel), findsOneWidget);
+    expect(find.text('No live classes yet'), findsOneWidget);
   });
 
   Future<void> deleteCourse(WidgetTester tester) async {
