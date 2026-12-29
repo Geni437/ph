@@ -16,6 +16,10 @@ Future<void> showAdminFormDialog({
 }) {
   return showDialog<void>(
     context: context,
+    // On the page's own navigator (the menu shell's), not the app's root:
+    // forms close with `Navigator.of(pageContext).pop()`, which on the root
+    // would pop the page under the dialog and leave a black screen.
+    useRootNavigator: false,
     builder: (context) => Dialog(
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: width),
