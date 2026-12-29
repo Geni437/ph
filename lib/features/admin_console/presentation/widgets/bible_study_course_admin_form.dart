@@ -67,16 +67,14 @@ class _BibleStudyCourseAdminFormState extends ConsumerState<BibleStudyCourseAdmi
     }
     setState(() => _errorText = null);
 
-    final bool isEditing = widget.existingCourse != null;
     final data = <String, dynamic>{
       'title': title,
       'description': _description.text.trim().isEmpty ? null : _description.text.trim(),
       'image_url': _imageUrl.text.trim().isEmpty ? null : _imageUrl.text.trim(),
       'sort_order': int.tryParse(_sortOrder.text.trim()) ?? 0,
-      // A brand-new course always starts as a draft — there's nothing
-      // to show members yet. Publishing happens explicitly, once the
-      // admin has added its days.
-      'is_published': isEditing && _isPublished,
+      // Off by default, so a new course starts as a draft unless the
+      // admin switches Published on.
+      'is_published': _isPublished,
     };
 
     final notifier = ref.read(bibleStudyCourseFormViewModelProvider.notifier);
@@ -137,7 +135,15 @@ class _BibleStudyCourseAdminFormState extends ConsumerState<BibleStudyCourseAdmi
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         PremiumTextField(label: 'Title', controller: _title),
-        const SizedBox(height: AppSpacing.lg),
+        const SizedBox(height: AppSpacing.md),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Published'),
+          subtitle: const Text('Visible to members once turned on. Off keeps it a draft.'),
+          value: _isPublished,
+          onChanged: (value) => setState(() => _isPublished = value),
+        ),
+        const SizedBox(height: AppSpacing.md),
         PremiumTextField(
           label: 'Description (optional)',
           controller: _description,
@@ -155,16 +161,6 @@ class _BibleStudyCourseAdminFormState extends ConsumerState<BibleStudyCourseAdmi
           controller: _sortOrder,
           keyboardType: TextInputType.number,
         ),
-        if (isEditing) ...[
-          const SizedBox(height: AppSpacing.lg),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Published'),
-            subtitle: const Text('Visible to members once turned on.'),
-            value: _isPublished,
-            onChanged: (value) => setState(() => _isPublished = value),
-          ),
-        ],
         if (_errorText != null) ...[
           const SizedBox(height: AppSpacing.lg),
           Text(

@@ -42,10 +42,37 @@ void main() {
 
     expect(find.text('Title'), findsOneWidget);
     expect(find.text('Description (optional)'), findsOneWidget);
-    expect(find.text('Sort Order'), findsOneWidget);
+    expect(find.text('Sort order'), findsOneWidget);
     expect(find.text('Create Course'), findsOneWidget);
-    expect(find.text('Published'), findsNothing);
+    expect(find.text('Published'), findsOneWidget);
     expect(find.text('Delete'), findsNothing);
+  });
+
+  testWidgets('a new course is a draft unless Published is switched on', (
+    tester,
+  ) async {
+    final repository = FakeBibleStudyRepository();
+    await tester.pumpWidget(wrap(repository: repository));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find
+          .descendant(
+            of: find.widgetWithText(PremiumTextField, 'Title'),
+            matching: find.byType(TextFormField),
+          )
+          .first,
+      'Ready Study',
+    );
+    final toggle = find.widgetWithText(SwitchListTile, 'Published');
+    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    await tester.ensureVisible(toggle);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Create Course'));
+    await tester.tap(find.text('Create Course'));
+    await tester.pumpAndSettle();
+
+    expect(repository.lastCourseSaveArgs?.data['is_published'], isTrue);
   });
 
   testWidgets('prefills fields when editing an existing course', (
