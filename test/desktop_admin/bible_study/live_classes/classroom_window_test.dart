@@ -31,16 +31,28 @@ class FakeSocket implements ClassSocket {
 }
 
 class FakeMedia implements ClassMedia {
+  final StreamController<Uint8List> frameCtl = StreamController<Uint8List>.broadcast();
   @override
-  final SpeakerFeed feed = SpeakerFeed();
+  Stream<Uint8List> get frames => frameCtl.stream;
   @override
   bool isRunning = false;
+  @override
+  bool micMuted = false;
+  @override
+  bool speakerMuted = false;
   final List<String> calls = [];
+  final List<Uint8List> speaker = [];
   bool fail = false;
   Completer<void>? gate;
 
   @override
-  Future<void> start({required ClassCamera camera, required RadioInput mic, required String rtmpUrl, String? wsUrl, bool preview = true}) async {
+  void pushSpeaker(Uint8List frame) => speaker.add(frame);
+
+  @override
+  Future<void> startPreview(ClassCamera camera) async => calls.add('preview:${camera.path}');
+
+  @override
+  Future<void> start({required ClassCamera camera, required RadioInput mic, required String rtmpUrl, String? wsUrl}) async {
     await gate?.future;
     if (fail) throw Exception('camera busy');
     calls.add('start:${camera.path}:${mic.id}:$wsUrl');
@@ -53,6 +65,10 @@ class FakeMedia implements ClassMedia {
     isRunning = false;
   }
 }
+
+/// A 1x1 PNG, for a picture the test can decode.
+final Uint8List onePixel = base64Decode(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
 
 class FakeServices implements ClassroomServices {
   FakeServices({this.cams = const [ClassCamera(name: 'Integrated Camera', path: r'\\?\cam')]});
@@ -144,10 +160,9 @@ void main() {
   setUpAll(() => GoogleFonts.config.allowRuntimeFetching = false);
 
   testWidgets('opens with the first camera and microphone, ready to go live', (tester) async {
-    await pump(tester);
+    final FakeServices s = await pump(tester);
     expect(find.text('Prayer basics'), findsOneWidget);
-    expect(find.text('Integrated Camera'), findsOneWidget);
-    expect(find.text('Desk mic'), findsOneWidget);
+    expect(s.media.calls, [r'preview:\\?\cam'], reason: 'the camera shows in the page straight away');
     expect(find.text('Not live yet'), findsOneWidget);
     expect(tester.widget<FilledButton>(find.widgetWithText(FilledButton, 'Go live')).onPressed, isNotNull);
   });
@@ -165,7 +180,7 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, 'Go live'));
     await tester.pumpAndSettle();
     expect(s.publishKeys, ['class-0123456789ab']);
-    expect(s.media.calls, [r'start:\\?\cam:{MIC}:wss://api/ingest']);
+    expect(s.media.calls.last, r'start:\\?\cam:{MIC}:wss://api/ingest');
     expect(s.socket.sent, [{'type': 'start'}]);
     s.socket.state({'live': true, 'attendees': 2, 'names': ['Naomi', 'Boaz']});
     await settle(tester);
@@ -206,7 +221,7 @@ void main() {
     final FakeServices s = await pump(tester);
     s.socket.incoming.add(Uint8List(640));
     await settle(tester);
-    expect(s.media.feed.queued, 1);
+    expect(s.media.speaker, hasLength(1));
   });
 
   testWidgets('ending asks first, then ends for everyone', (tester) async {
@@ -287,5 +302,65 @@ void main() {
     await tester.pumpAndSettle();
     expect(s.media.isRunning, isFalse);
     expect(s.socket.sent.where((m) => m['type'] == 'start'), isEmpty);
+  });
+
+  testWidgets('the camera shows inside the classroom, not in a window of its own', (tester) async {
+    final FakeServices s = await pump(tester);
+    expect(find.byKey(const ValueKey('class-preview')), findsNothing);
+    s.media.frameCtl.add(onePixel);
+    await settle(tester);
+    expect(find.byKey(const ValueKey('class-preview')), findsOneWidget);
+  });
+
+  testWidgets('my mic mutes and unmutes from the control bar', (tester) async {
+    final FakeServices s = await pump(tester);
+    await tester.tap(find.byTooltip('Mute your mic'));
+    await tester.pump();
+    expect(s.media.micMuted, isTrue);
+    expect(find.text('Your mic is off'), findsOneWidget);
+    await tester.tap(find.byTooltip('Unmute your mic'));
+    await tester.pump();
+    expect(s.media.micMuted, isFalse);
+  });
+
+  testWidgets('the speaking member can be muted and unmuted', (tester) async {
+    final FakeServices s = await pump(tester);
+    s.socket.state({'live': true, 'attendees': 1, 'speakerId': 'u2', 'speakerName': 'Ruth', 'names': ['Ruth']});
+    await settle(tester);
+    await tester.tap(find.byTooltip('Mute Ruth'));
+    await tester.pump();
+    expect(s.media.speakerMuted, isTrue);
+    await tester.tap(find.byTooltip('Unmute Ruth'));
+    await tester.pump();
+    expect(s.media.speakerMuted, isFalse);
+  });
+
+  testWidgets('raised hands sit at the top of the people panel', (tester) async {
+    final FakeServices s = await pump(tester);
+    s.socket.state({
+      'live': true, 'attendees': 2,
+      'hands': [{'userId': 'u1', 'name': 'Naomi'}],
+      'names': ['Boaz', 'Naomi'],
+    });
+    await settle(tester);
+    expect(find.text('Raised hands (1)'), findsOneWidget);
+    expect(find.text('In the class (2)'), findsOneWidget);
+    expect(tester.getTopLeft(find.text('Raised hands (1)')).dy, lessThan(tester.getTopLeft(find.text('In the class (2)')).dy));
+  });
+
+  testWidgets('a different camera is previewed straight away', (tester) async {
+    final FakeServices s = await pump(tester, services: FakeServices(cams: const [
+      ClassCamera(name: 'Integrated Camera', path: 'a'),
+      ClassCamera(name: 'USB camera', path: 'b'),
+    ]));
+    await tester.tap(find.byTooltip('Camera and microphone'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Integrated Camera').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('USB camera').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(s.media.calls.last, 'preview:b');
   });
 }
