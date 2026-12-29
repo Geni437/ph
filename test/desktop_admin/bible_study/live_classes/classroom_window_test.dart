@@ -37,9 +37,11 @@ class FakeMedia implements ClassMedia {
   bool isRunning = false;
   final List<String> calls = [];
   bool fail = false;
+  Completer<void>? gate;
 
   @override
   Future<void> start({required ClassCamera camera, required RadioInput mic, required String rtmpUrl, String? wsUrl, bool preview = true}) async {
+    await gate?.future;
     if (fail) throw Exception('camera busy');
     calls.add('start:${camera.path}:${mic.id}:$wsUrl');
     isRunning = true;
@@ -58,6 +60,10 @@ class FakeServices implements ClassroomServices {
   final FakeSocket socket = FakeSocket();
   final FakeMedia media = FakeMedia();
   final List<String> publishKeys = [];
+  final List<String> statusWrites = [];
+
+  @override
+  Future<void> markStatus(String classId, AdminClassStatus status) async => statusWrites.add(status.name);
   void Function(String reason)? mediaEnded;
 
   @override
@@ -114,6 +120,24 @@ Future<FakeServices> pump(WidgetTester tester, {FakeServices? services}) async {
 Future<void> settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump();
+}
+
+Future<void> pumpRouted(WidgetTester tester, FakeServices s) async {
+  await tester.binding.setSurfaceSize(const Size(1280, 820));
+  await tester.pumpWidget(ProviderScope(
+    overrides: [classroomServicesProvider.overrideWithValue(s)],
+    child: MaterialApp(
+      theme: DesktopTheme.light,
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => openClassroomWindow(context, klass, 'Day 1'),
+          child: const Text('open'),
+        ),
+      ),
+    ),
+  ));
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -208,5 +232,60 @@ void main() {
     await settle(tester);
     expect(find.textContaining('The camera stopped'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Go live again'), findsOneWidget);
+  });
+
+  testWidgets('going live and ending write the class as live, then ended', (tester) async {
+    final FakeServices s = await pump(tester);
+    await tester.tap(find.widgetWithText(FilledButton, 'Go live'));
+    await tester.pumpAndSettle();
+    expect(s.statusWrites, ['live']);
+    await tester.tap(find.widgetWithText(FilledButton, 'End class'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('End class').last);
+    await tester.pumpAndSettle();
+    expect(s.statusWrites, ['live', 'ended']);
+  });
+
+  testWidgets('a class already live in the list can be ended from the classroom', (tester) async {
+    final FakeServices s = FakeServices();
+    await tester.binding.setSurfaceSize(const Size(1280, 820));
+    await tester.pumpWidget(ProviderScope(
+      overrides: [classroomServicesProvider.overrideWithValue(s)],
+      child: MaterialApp(
+        theme: DesktopTheme.light,
+        home: ClassroomWindow(
+          liveClass: AdminLiveClass(
+            id: klass.id, courseId: 'c1', lessonId: 'l1', title: klass.title,
+            startsAt: klass.startsAt, minutes: 60, status: AdminClassStatus.live,
+          ),
+          dayLabel: 'Day 1',
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(OutlinedButton, 'End class'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('End class').last);
+    await tester.pumpAndSettle();
+    expect(s.statusWrites, ['ended']);
+  });
+
+  testWidgets('leaving while the camera starts leaves nothing running', (tester) async {
+    final FakeServices s = FakeServices();
+    s.media.gate = Completer<void>();
+    await pumpRouted(tester, s);
+    await tester.tap(find.widgetWithText(FilledButton, 'Go live'));
+    await tester.pump();
+    // The Go live spinner never settles; step time instead.
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('End class').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('open'), findsOneWidget);
+    s.media.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(s.media.isRunning, isFalse);
+    expect(s.socket.sent.where((m) => m['type'] == 'start'), isEmpty);
   });
 }

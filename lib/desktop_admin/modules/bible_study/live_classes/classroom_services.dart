@@ -7,7 +7,9 @@ import '../../../../features/live_church/data/datasources/media_server_remote_da
 import '../../../../features/live_church/presentation/providers/media_server_provider.dart';
 import '../../../../features/live_production/data/radio_mic_broadcaster.dart';
 import 'class_broadcaster.dart';
+import 'live_class.dart';
 import 'live_classes_providers.dart';
+import 'live_classes_repository.dart';
 import 'teacher_link.dart';
 
 /// Everything the classroom reaches outside itself: this PC's cameras and
@@ -18,6 +20,7 @@ abstract class ClassroomServices {
   Future<List<RadioInput>> microphones();
   Future<({String rtmpUrl, String? wsUrl})> publishTarget(String streamKey);
   ClassMedia createMedia({required void Function(String reason) onEnded});
+  Future<void> markStatus(String classId, AdminClassStatus status);
   TeacherLink createLink(
     String classId, {
     required void Function(TeacherClassState state) onState,
@@ -30,10 +33,14 @@ abstract class ClassroomServices {
 }
 
 class LiveClassroomServices implements ClassroomServices {
-  LiveClassroomServices(this._media, this._token);
+  LiveClassroomServices(this._media, this._repo);
 
   final MediaServerRemoteDataSource _media;
-  final String? Function() _token;
+  final LiveClassesRepository _repo;
+  String? _token() => _repo.accessToken;
+
+  @override
+  Future<void> markStatus(String classId, AdminClassStatus status) => _repo.markStatus(classId, status);
 
   @override
   Future<List<ClassCamera>> cameras() => ClassBroadcaster.listCameras();
@@ -67,10 +74,10 @@ class LiveClassroomServices implements ClassroomServices {
         onAudio: onAudio,
         onEnded: onEnded,
         onConnection: onConnection,
+        token: _token,
       );
 }
 
 final Provider<ClassroomServices> classroomServicesProvider = Provider<ClassroomServices>((ref) {
-  final repo = ref.watch(liveClassesRepositoryProvider);
-  return LiveClassroomServices(ref.watch(mediaServerRemoteDataSourceProvider), () => repo.accessToken);
+  return LiveClassroomServices(ref.watch(mediaServerRemoteDataSourceProvider), ref.watch(liveClassesRepositoryProvider));
 });

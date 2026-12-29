@@ -154,6 +154,11 @@ class ClassBroadcaster implements ClassMedia {
       pipeline(cameraPath: camera.path, micId: mic.id, rtmpUrl: wsUrl == null ? rtmpUrl : null, preview: preview),
       environment: MixerEngineLauncher.gstreamerEnvironment(),
     );
+    if (_stopping) {
+      // stop() ran while GStreamer was launching.
+      p.kill();
+      return;
+    }
     _process = p;
     p.stderr.transform(const SystemEncoding().decoder).listen((chunk) {
       _stderr.add(chunk.trim());

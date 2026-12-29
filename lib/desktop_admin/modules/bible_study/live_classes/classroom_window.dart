@@ -52,8 +52,9 @@ class _ClassroomWindowState extends ConsumerState<ClassroomWindow> {
   bool? _roomConnected;
   String? _error;
 
-  /// The broadcast stopped by itself while the class was on.
-  bool _dropped = false;
+  /// The broadcast stopped by itself while the class was on, or the class
+  /// was already on air when the classroom opened.
+  late bool _dropped = widget.liveClass.status == AdminClassStatus.live;
 
   @override
   void initState() {
@@ -121,9 +122,16 @@ class _ClassroomWindowState extends ConsumerState<ClassroomWindow> {
       _phase = _Phase.starting;
       _error = null;
     });
+    // Left or ended while starting: whatever started must not keep running.
+    bool abandoned() => !mounted || _phase != _Phase.starting;
     try {
       final target = await _services.publishTarget(widget.liveClass.streamKey);
+      if (abandoned()) return;
       await _media.start(camera: camera, mic: mic, rtmpUrl: target.rtmpUrl, wsUrl: target.wsUrl, preview: _preview);
+      if (abandoned()) {
+        await _media.stop();
+        return;
+      }
     } on Object catch (e) {
       await _media.stop();
       if (mounted) {
@@ -135,6 +143,7 @@ class _ClassroomWindowState extends ConsumerState<ClassroomWindow> {
       return;
     }
     _link?.start();
+    unawaited(_services.markStatus(widget.liveClass.id, AdminClassStatus.live).catchError((Object _) {}));
     if (mounted) {
       setState(() {
         _phase = _Phase.live;
@@ -163,9 +172,15 @@ class _ClassroomWindowState extends ConsumerState<ClassroomWindow> {
 
   Future<void> _end() async {
     if (!await _confirmEnd()) return;
-    _link?.end();
-    await _media.stop();
+    await _endNow();
     if (mounted) setState(() => _phase = _Phase.ended);
+  }
+
+  Future<void> _endNow() async {
+    _phase = _Phase.ended;
+    _link?.end();
+    unawaited(_services.markStatus(widget.liveClass.id, AdminClassStatus.ended).catchError((Object _) {}));
+    await _media.stop();
   }
 
   bool get _onAir => _phase == _Phase.live || _phase == _Phase.starting;
@@ -189,8 +204,7 @@ class _ClassroomWindowState extends ConsumerState<ClassroomWindow> {
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
         if (!await _confirmEnd()) return;
-        _link?.end();
-        await _media.stop();
+        await _endNow();
         if (context.mounted) Navigator.of(context).pop();
       },
       child: Scaffold(

@@ -35,5 +35,8 @@ class FakeLiveClassesRepository implements LiveClassesRepository {
   }
 
   @override
+  Future<void> markStatus(String id, AdminClassStatus status) async => calls.add('status:$id:${status.name}');
+
+  @override
   Future<void> cancel(String id) async => calls.add('cancel:$id');
 }

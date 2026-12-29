@@ -86,6 +86,8 @@ class TeacherLink {
     required this.onEnded,
     this.onConnection,
     this.uriBuilder,
+    this.token,
+    this.tokenEvery = const Duration(minutes: 4),
     ClassSocket Function(Uri uri)? connect,
     this.retryDelay = const Duration(seconds: 1),
   }) : _connect = connect ?? WsClassSocket.new;
@@ -103,6 +105,12 @@ class TeacherLink {
   // ignore: avoid_positional_boolean_parameters
   final void Function(bool connected)? onConnection;
   final Duration retryDelay;
+
+  /// The current sign-in, sent to the room on connect and every [tokenEvery]
+  /// so the server's status writes at the end of a long class still work.
+  final String? Function()? token;
+  final Duration tokenEvery;
+  Timer? _tokenTimer;
   final ClassSocket Function(Uri uri) _connect;
 
   ClassSocket? _socket;
@@ -135,6 +143,9 @@ class TeacherLink {
       _connected = true;
       _attempt = 0;
       onConnection?.call(true);
+      _sendToken();
+      _tokenTimer?.cancel();
+      if (token != null) _tokenTimer = Timer.periodic(tokenEvery, (_) => _sendToken());
     }
     if (data is List<int>) {
       onAudio(data is Uint8List ? data : Uint8List.fromList(data));
@@ -152,11 +163,20 @@ class TeacherLink {
       case 'state':
         onState(TeacherClassState.fromJson(msg));
       case 'ended':
+        // Over for good: don't dial back in.
+        _closed = true;
+        _tokenTimer?.cancel();
         onEnded();
     }
   }
 
+  void _sendToken() {
+    final String? t = token?.call();
+    if (t != null && t.isNotEmpty) _send({'type': 'token', 'token': t});
+  }
+
   void _dropped() {
+    _tokenTimer?.cancel();
     unawaited(_sub?.cancel());
     _sub = null;
     _socket = null;
@@ -178,6 +198,7 @@ class TeacherLink {
   Future<void> close() async {
     _closed = true;
     _retry?.cancel();
+    _tokenTimer?.cancel();
     await _sub?.cancel();
     _sub = null;
     final ClassSocket? s = _socket;

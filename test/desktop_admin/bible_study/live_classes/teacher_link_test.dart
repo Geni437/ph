@@ -97,4 +97,35 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(made, hasLength(2));
   });
+
+  test('the link hands the server a fresh sign-in now and then', () async {
+    final FakeSocket s = FakeSocket();
+    int n = 0;
+    final TeacherLink link = TeacherLink(
+      uri: Uri.parse('wss://x'), connect: (_) => s,
+      onState: (_) {}, onAudio: (_) {}, onEnded: () {},
+      token: () => 'tok${++n}',
+      tokenEvery: const Duration(milliseconds: 20),
+    )..open();
+    s.incoming.add(jsonEncode({'type': 'state', 'live': false, 'attendees': 0, 'hands': <Object>[], 'names': <String>[]}));
+    await Future<void>.delayed(const Duration(milliseconds: 70));
+    final tokens = s.json.where((m) => m['type'] == 'token').map((m) => m['token']).toList();
+    expect(tokens.length, greaterThanOrEqualTo(2));
+    expect(tokens.first, 'tok1');
+    await link.close();
+  });
+
+  test('after the class ends the link stops coming back', () async {
+    final List<FakeSocket> made = [];
+    final TeacherLink link = TeacherLink(
+      uri: Uri.parse('wss://x'), connect: (_) => (made..add(FakeSocket())).last,
+      onState: (_) {}, onAudio: (_) {}, onEnded: () {},
+      retryDelay: const Duration(milliseconds: 10),
+    )..open();
+    made.first.incoming.add(jsonEncode({'type': 'ended'}));
+    await made.first.incoming.close();
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    expect(made, hasLength(1));
+    await link.close();
+  });
 }

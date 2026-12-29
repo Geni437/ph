@@ -53,6 +53,15 @@ class LiveClassesRepository {
     }).eq('id', id);
   }
 
+  /// Marks the class on air or over, with this app's own (always fresh)
+  /// sign-in; the media server writes the same as a fallback.
+  Future<void> markStatus(String id, AdminClassStatus status) async {
+    final String at = DateTime.now().toUtc().toIso8601String();
+    await _client.from(_table).update(status == AdminClassStatus.live
+        ? {'status': 'live', 'started_at': at, 'ended_at': null}
+        : {'status': status.name, 'ended_at': at}).eq('id', id);
+  }
+
   Future<void> cancel(String id) async {
     await _client.from(_table).update({'status': AdminClassStatus.cancelled.name}).eq('id', id);
   }

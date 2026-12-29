@@ -68,4 +68,16 @@ void main() {
     expect(seen.every((r) => r.method == 'PATCH' && r.url.queryParameters['id'] == 'eq.a'), isTrue);
     expect(jsonDecode(seen.last.body), {'status': 'cancelled'});
   });
+
+  test('marking live and ended stamps the times', () async {
+    await repo.markStatus('a', AdminClassStatus.live);
+    await repo.markStatus('a', AdminClassStatus.ended);
+    final live = jsonDecode(seen[0].body) as Map<String, dynamic>;
+    final ended = jsonDecode(seen[1].body) as Map<String, dynamic>;
+    expect(live['status'], 'live');
+    expect(live.containsKey('started_at') && live['ended_at'] == null, isTrue);
+    expect(ended['status'], 'ended');
+    expect(ended['ended_at'], isNotNull);
+    expect(seen.every((r) => r.method == 'PATCH' && r.url.queryParameters['id'] == 'eq.a'), isTrue);
+  });
 }
